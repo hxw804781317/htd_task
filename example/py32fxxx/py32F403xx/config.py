@@ -3,9 +3,9 @@ import os
 
 # toolchains options
 ARCH='arm'
-CPU='cortex-m3'
+CPU='cortex-m4'
 CROSS_TOOL='keil'
-PROJ_NAME='stm32f103xx'
+PROJ_NAME='py32f403xx'
 BUILD = 'debug'
 
 # bsp lib config

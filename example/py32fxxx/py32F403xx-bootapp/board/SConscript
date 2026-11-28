@@ -1,0 +1,22 @@
+from building import *
+import os
+
+cwd = GetCurrentDir()
+src = []
+CPPPATH = [cwd]
+
+# PY32F403xx
+CPPDEFINES = ['PY32F403xD']
+CPPDEFINES += ['PY32F403']
+
+src = Glob('*.c');
+# startup_py32f403xx.s
+src += Glob('startup_py32f403xx.s');
+
+
+group = DefineGroup('py32f403xx', src, depend = [''], CPPPATH = CPPPATH, CPPDEFINES = CPPDEFINES)
+list = os.listdir(cwd)
+for item in list:
+    if os.path.isfile(os.path.join(cwd, item, 'SConscript')):
+        group = group + SConscript(os.path.join(item, 'SConscript'))
+Return('group')
