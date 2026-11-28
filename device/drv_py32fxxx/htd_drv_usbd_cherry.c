@@ -1,9 +1,12 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #define DEBUG_LVL       4       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG       "usbd.cherry"
+#include "htd_device.h"
 #include "htd_drv_common.h"
 #include "htd_drv_clock.h"
 #include "htd_dev_usbd.h"
-#include "htd_device.h"
+
 
 
 //////////////////////////////////////////////////////////////////////
@@ -29,7 +32,7 @@
 
 
 
-#if defined(BSP_USING_USB_DEVICE) && 1
+#if defined(BSP_USING_USB_DEVICE) && defined(HTD_USING_CHERRYUSB) && 1
 //////////////////////////////////////////////////////////////////////
 #include "usbd_core.h"
 #include "usbd_cdc.h"

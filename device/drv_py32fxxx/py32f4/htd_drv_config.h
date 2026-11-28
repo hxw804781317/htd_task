@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #ifndef _HTD_DRV_CONFIG_PY32F4XX_H_
 #define _HTD_DRV_CONFIG_PY32F4XX_H_
 
