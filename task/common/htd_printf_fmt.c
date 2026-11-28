@@ -61,6 +61,9 @@ static void string_print(htd_printf_ctx_t * const p_ctx, char const * p_str, uin
 {
     uint32_t width = 0;
     char c;
+    if (p_str == NULL) {
+        p_str = "(null)";               // 与标准 printf 一致, 传 NULL 不能解引用
+    }
     if ((format_flags & HTD_FMT_FLAG_LEFT_JUSTIFY) == HTD_FMT_FLAG_LEFT_JUSTIFY) {
         while ((c = *p_str) != '\0') {
             p_str++;
@@ -94,18 +97,20 @@ static void unsigned_print(htd_printf_ctx_t * const p_ctx, uint32_t v, uint32_t 
     uint32_t div;
     uint32_t value;
     uint32_t width;
+    uint32_t ndigits;
+    uint32_t pad;
     char c;
 
-    // 计算数值长度
+    // 计算数值本身的位数
     value = v;
-    width = 1u;
+    ndigits = 1u;
     while (value >= base) {
         value = (value / base);
-        width++;
+        ndigits++;
     }
-    if (num_digits > width) {
-        width = num_digits;
-    }
+    // 精度不足的补 0 个数: 只补 '0', 不参与乘除(否则精度大于 10 时 value *= base 会溢出)
+    pad = (num_digits > ndigits) ? (num_digits - ndigits) : 0u;
+    width = ndigits + pad;
 
     // 打印前导字符
     if ((format_flags & HTD_FMT_FLAG_LEFT_JUSTIFY) == 0u) {
@@ -122,18 +127,18 @@ static void unsigned_print(htd_printf_ctx_t * const p_ctx, uint32_t v, uint32_t 
         }
     }
 
-    // 计算数值
-    value = 1;
-    while (1) {
-        if (num_digits > 1u) {
-            num_digits--;
-        } else {
-            div = v / value;
-            if (div < base) {
-                break;
-            }
-        }
+    // 精度补 0
+    while (pad > 0u) {
+        pad--;
+        buffer_add(p_ctx, '0');
+    }
+
+    // 计算除数 base^(ndigits-1): 最多 9 次乘, 不会溢出
+    value = 1u;
+    div = 1u;
+    while (div < ndigits) {
         value *= base;
+        div++;
     }
 
     // 输出数值
@@ -160,9 +165,10 @@ static void int_print(htd_printf_ctx_t * const p_ctx, int32_t v, uint32_t base, 
 {
     // 计算实际长度
     uint32_t width = 1;
-    int32_t number = (v < 0) ? -v : v;
-    while (number >= (int32_t)base) {
-        number = (number / (int32_t)base);
+    uint32_t mag = (v < 0) ? (0u - (uint32_t)v) : (uint32_t)v;
+    uint32_t number = mag;
+    while (number >= base) {
+        number = (number / base);
         width++;
     }
     if (num_digits > width) {
@@ -182,9 +188,8 @@ static void int_print(htd_printf_ctx_t * const p_ctx, int32_t v, uint32_t base, 
         }
     }
 
-    // 打印负号
+    // 打印符号
     if (v < 0) {
-        v = -v;
         buffer_add(p_ctx, '-');
     } else {
         if ((format_flags & HTD_FMT_FLAG_PRINT_SIGN) == HTD_FMT_FLAG_PRINT_SIGN) {
@@ -203,7 +208,7 @@ static void int_print(htd_printf_ctx_t * const p_ctx, int32_t v, uint32_t base, 
         }
     }
     //打印无符号整形数据
-    unsigned_print(p_ctx, (uint32_t)v, base, num_digits, field_width, format_flags);
+    unsigned_print(p_ctx, mag, base, num_digits, field_width, format_flags);
 }
 
 #ifdef HTD_PRINTF_SUPPORT_FLOAT
@@ -247,7 +252,11 @@ static void float_print(htd_printf_ctx_t * const p_ctx, double v, uint32_t digit
     /* Special cases */
     if (exp == HTD_FMT_DOUBLE_EXP_MASK) {
         if (width && (!(format & HTD_FMT_FLAG_LEFT_JUSTIFY))) {
-            fill_space(p_ctx, width - 3 - HTD_FMT_REQ_SIGN_SPACE(sign, format), false);
+            // width 比 "nan"/"inf" 还小时不能下溢, 否则会补出几百个空格
+            int32_t space = (int32_t)width - 3 - (int32_t)HTD_FMT_REQ_SIGN_SPACE(sign, format);
+            if (space > 0) {
+                fill_space(p_ctx, (uint8_t)space, false);
+            }
         }
 
         if (sign) {
@@ -365,17 +374,32 @@ static void float_print(htd_printf_ctx_t * const p_ctx, double v, uint32_t digit
         lead_len = 1;
     }
 
+    bool sign_printed = false;
     if (width && (!(format & HTD_FMT_FLAG_LEFT_JUSTIFY))) {
         int32_t space = width - lead_len - precision - HTD_FMT_REQ_SIGN_SPACE(sign, format) - 1;
         if (space > 0) {
-            fill_space(p_ctx, space, format & HTD_FMT_FLAG_PAD_ZERO);
+            if (format & HTD_FMT_FLAG_PAD_ZERO) {
+                // 零填充要打在符号之后, 否则会打成 "00000-1.00"
+                if (sign) {
+                    buffer_add(p_ctx, '-');
+                    sign_printed = true;
+                } else if (format & HTD_FMT_FLAG_PRINT_SIGN) {
+                    buffer_add(p_ctx, '+');
+                    sign_printed = true;
+                }
+                fill_space(p_ctx, space, true);
+            } else {
+                fill_space(p_ctx, space, false);
+            }
         }
     }
 
-    if (sign) {
-        buffer_add(p_ctx, '-');
-    } else if (format & HTD_FMT_FLAG_PRINT_SIGN) {
-        buffer_add(p_ctx, '+');
+    if (!sign_printed) {
+        if (sign) {
+            buffer_add(p_ctx, '-');
+        } else if (format & HTD_FMT_FLAG_PRINT_SIGN) {
+            buffer_add(p_ctx, '+');
+        }
     }
 
     int_print(p_ctx, lead, 10u, 0, 0,0);
@@ -507,9 +531,6 @@ static void htd_fprintf_fmt(htd_printf_ctx_t * const p_ctx, char const *p_fmt, v
         // 数值
         p_fmt += fprintf_num_digits_get(p_fmt, &num_digits);
         
-        //
-        // Filter out length modifier
-        //
         c = *p_fmt;
         for (;;) {
             if ((c == 'l') || (c == 'h')) {
@@ -519,8 +540,6 @@ static void htd_fprintf_fmt(htd_printf_ctx_t * const p_ctx, char const *p_fmt, v
                 break;
             }
         }
-        
-        /*lint -save -e64*/
         switch (c)  {
             case 'c': {
                 char c0;
@@ -571,8 +590,16 @@ static void htd_fprintf_fmt(htd_printf_ctx_t * const p_ctx, char const *p_fmt, v
             }
         #endif
             default: {
+                // 不认识的格式符: 原样输出
+                if (c != '\0') {
+                    buffer_add(p_ctx, '%');
+                    buffer_add(p_ctx, c);
+                }
                 break;
             }
+        }
+        if (c == '\0') {
+            break;
         }
         p_fmt++;
     }

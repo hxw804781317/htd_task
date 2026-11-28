@@ -31,8 +31,8 @@ typedef struct {
 
 
 #define MEMHEAP_FF_MAGIC                    0x15a015a0
-#define MEMHEAP_FF_MASK                     0xFFFFFFFE
 #define MEMHEAP_FF_USED                     0x01
+#define MEMHEAP_FF_MASK                     (~(uintptr_t)MEMHEAP_FF_USED)
 #define MEMHEAP_FF_ITEM_IS_USED(item)       ((item)->heap & MEMHEAP_FF_USED)
 #define MEMHEAP_FF_ITEM_USED_SET(item)      ((item)->heap |= MEMHEAP_FF_USED)
 #define MEMHEAP_FF_ITEM_FREED_SET(item)     ((item)->heap &= MEMHEAP_FF_MASK)
@@ -66,18 +66,21 @@ static void *memheap_ff_alloc(htd_memheap_dev_t *p_dev, size_t size, void* fun)
 {
     memheap_ff_t *p_heap = p_dev->p_heap;
     ASSERT(p_heap != NULL);
+    if (size > p_heap->mem_size) {
+        return NULL;
+    }
     size = ALIGN_UP(size, sizeof(void*));
     if (size < MEMHEAP_FF_MINIALLOC) {
         size = MEMHEAP_FF_MINIALLOC;
     }
-    if (size >= p_heap->available_size) {
+    if (size > p_heap->available_size) {
         return NULL;
     }
 
     // 查找可用的大小
     htd_list_node_t *pos;
     size_t free_size = 0;
-    memheap_ff_item_t *p_item;
+    memheap_ff_item_t *p_item = NULL;
     for (pos=p_heap->free_item; pos!=&p_heap->node; pos=pos->next) {
         p_item = htd_list_entry(pos, memheap_ff_item_t, node);
         ASSERT(memheap_ff_item_test(p_item));
@@ -175,8 +178,13 @@ static void memheap_ff_free(void *p_ptr)
 // @brief 重新申请内存
 static void *memheap_ff_realloc(htd_memheap_dev_t *p_dev, void *p_ptr, size_t newsize, void* fun)
 {
+    memheap_ff_t *p_heap = p_dev->p_heap;
+    ASSERT(p_heap);
     if (newsize == 0) {
         memheap_ff_free(p_ptr);
+        return NULL;
+    }
+    if (newsize > p_heap->mem_size) {
         return NULL;
     }
     newsize = ALIGN_UP(newsize, sizeof(void*));
@@ -186,9 +194,6 @@ static void *memheap_ff_realloc(htd_memheap_dev_t *p_dev, void *p_ptr, size_t ne
     if (p_ptr == NULL) {
         return memheap_ff_alloc(p_dev, newsize, fun);
     }
-    
-    memheap_ff_t *p_heap = p_dev->p_heap;
-    ASSERT(p_heap);
     
     memheap_ff_item_t *p_item = (memheap_ff_item_t*)((uint8_t*)p_ptr - MEMHEAP_MEMHEAP_FF_ITEM_SIZE);
     size_t oldsize = memheap_ff_mem_size_get(p_item);
@@ -354,14 +359,18 @@ int32_t memheap_ff_ctrl(htd_memheap_dev_t *p_dev, htd_heap_cmd_t cmd, void* para
 // @brief 初始化
 htd_memheap_dev_t* htd_memheap_ff_init(void *start_addr, size_t size)
 {
-    htd_memheap_dev_t* p_dev = (htd_memheap_dev_t*)ALIGN_UP((uintptr_t)start_addr, sizeof(void*));
-    memheap_ff_t *p_heap = (memheap_ff_t*)ALIGN_UP((uintptr_t)(p_dev+1), sizeof(void*));
-    size -= (size_t)((uint8_t*)p_heap - (uint8_t*)start_addr);
-    size = ALIGN_DOWN(size, sizeof(void*));
-    size -= ALIGN_UP(sizeof(memheap_ff_t), sizeof(void*));
-    if (size < 2*MEMHEAP_MEMHEAP_FF_ITEM_SIZE) {
+    htd_memheap_dev_t *p_dev = (htd_memheap_dev_t *)ALIGN_UP((uintptr_t)start_addr, sizeof(void*));
+    memheap_ff_t *p_heap = (memheap_ff_t *)ALIGN_UP((uintptr_t)(p_dev + 1), sizeof(void*));
+    size_t offset = (size_t)((uint8_t *)p_heap - (uint8_t *)start_addr);
+    if (size < offset) {
         return NULL;
     }
+    size -= offset;
+    size = ALIGN_DOWN(size, sizeof(void*));
+    if (size < (ALIGN_UP(sizeof(memheap_ff_t), sizeof(void*)) + 2*MEMHEAP_MEMHEAP_FF_ITEM_SIZE)) {
+        return NULL;
+    }
+    size -= ALIGN_UP(sizeof(memheap_ff_t), sizeof(void*));
     print_debug("memory heap: start addr 0x%08x, size %d", start_addr, size);
     
     htd_memset(p_heap, 0, sizeof(memheap_ff_t));
