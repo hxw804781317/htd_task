@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 #define DEBUG_LVL       4       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG       "eeprom"
+#include "htd_device.h"
 #include "htd_dev_eeprom.h"
-#include "htd_common.h"
 
 
 //////////////////////////////////////////////////////////////////////

@@ -1,9 +1,10 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #ifndef _HTD_DEV_SDCARD_H_
 #define _HTD_DEV_SDCARD_H_
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "htd_task.h"
 #include "htd_dev_sdio.h"
 
 #ifdef __cplusplus

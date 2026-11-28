@@ -73,7 +73,7 @@ extern "C" {
 
 // Runtime assertions
 #ifndef LFS_NO_ASSERT
-    #define LFS_ASSERT(test)            VFS_ASSERT(test)
+    #define LFS_ASSERT(test)            ASSERT(test)
 #else
     #define LFS_ASSERT(test)
 #endif

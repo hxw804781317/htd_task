@@ -4,7 +4,6 @@
 #define DEBUG_TAG               "norflash"
 #include "htd_device.h"
 #include "htd_dev_spim.h"
-#include "htd_dev_norflash.h"
 #include "htd_components.h"
 #include "drv_norflash_sff_parser.h"
 

@@ -96,7 +96,7 @@ __STATIC_INLINE void vfs_mutex_unlock(vfs_mutex_lock_t* p_lock)
 
 //////////////////////////////////////////////////////////////////////
 #if defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)
-#include "htd_dev_nandflash.h"
+#include "htd_device.h"
 // @brief 读页数据(不读oob数据), page_id 为相对页序号
 // 注意：该接口需要做好坏块管理和ECC校正
 __STATIC_INLINE int32_t vfs_nandflash_page_read(uint32_t page_id, uint32_t offset, uint8_t* p_data, uint32_t data_len)
@@ -135,7 +135,8 @@ __STATIC_INLINE uint32_t vfs_nandflash_pages_per_block_get(void)
 
 //////////////////////////////////////////////////////////////////////
 #if defined(HTD_VFS_USING_NORFLASH_DEV) && defined(HTD_USING_NORFLASH)
-#include "htd_dev_norflash.h"
+#include "htd_device.h"
+
 // @brief 读数据, addr 为绝对地址
 __STATIC_INLINE int32_t vfs_norflash_read(uint32_t addr, uint8_t* p_data, uint32_t data_len)
 {
@@ -166,7 +167,7 @@ __STATIC_INLINE uint32_t vfs_norflash_erase_unit_get(void)
 
 #if defined(HTD_VFS_USING_NORFLASH_DEV) && defined(HTD_USING_SDCARD)
 //////////////////////////////////////////////////////////////////////
-#include "htd_dev_sdcard.h"
+#include "htd_device.h"
 
 // @brief 打开 sd-card
 __STATIC_INLINE void* vfs_sdcard_open(void)
@@ -189,17 +190,17 @@ __STATIC_INLINE int32_t vfs_sdcard_write(void* handle, const uint8_t *buff, uint
     return htd_dev_sdcard_block_write((sdcard_handle_t)handle, sector, buff, count);
 }
 // @brief 获取块数量
-__STATIC_INLINE uint32_t vfs_sdcard_block_info_get(void* handle, uint32_t* block_count, uint32_t *block_size)
+__STATIC_INLINE int32_t vfs_sdcard_block_info_get(void* handle, uint32_t* block_count, uint32_t *block_size)
 {
     dev_sdcard_info_t info;
     if (ERROR_CODE_SUCCESS != htd_dev_sdcard_info_get((sdcard_handle_t)handle, &info)) {
         return -1;
     }
     if (block_count) {
-        block_count = info.block_count;
+        *block_count = info.block_count;
     }
     if (block_size) {
-        block_size = info.block_size;
+        *block_size = info.block_size;
     }
     return 0;
 }

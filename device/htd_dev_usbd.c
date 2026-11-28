@@ -214,7 +214,7 @@ CONSOLE_CMD_EXPORT(usbd_dfu_cmd, usbd_dfu);
 
 
 //////////////////////////////////////////////////////////////////////
-#if defined(BSP_USING_USBD_MSC) && (BSP_USBD_MSC_DEV_COUNT == 2)
+#if defined(BSP_USING_USBD_MSC) && (BSP_USBD_MSC_DEV_COUNT == 2) && defined(HTD_USING_SDCARD) && defined(BSP_USING_USBD_MSC_BOOTUF2)
 #define USBD_SDCARD_BLOCK_OFFSET        (48 * (2*1024*1024))
 #define USBD_SDCARD_BLOCK_COUNT         (8 * (2*1024))
 static htd_usbd_handle_t* m_usbd_msc_handle = NULL;

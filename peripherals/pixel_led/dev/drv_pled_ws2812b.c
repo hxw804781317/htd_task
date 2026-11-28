@@ -1,8 +1,9 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #define DEBUG_LVL       4       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG       "pled.ws2812b"
-#include "htd_common.h"
-#include "htd_dev_pixel_led.h"
 #include "htd_device.h"
+#include "htd_dev_pixel_led.h"
 
 
 #if (defined(HTD_PIXEL_LED_USING_WS2812B) && (HTD_PIXEL_LED_USING_WS2812B == 1))
@@ -35,6 +36,10 @@ static int32_t ws2812b_bus_init(void)
 #endif
     return 0;
 }
+
+#if !defined(HTD_PIXEL_LED_1WIRE_USE_PWM)
+// 这里使用 DWT 寄存器，这里的实现需要结合芯片的运行频率，ws28112b 对时序要求非常苛刻
+#include "app_board.h"      // DWT 
 
 // @brief 发送数据, 数据格式按照 g->r->b 为一组
 void ws2812b_1wire_data_write(uint8_t* p_data, uint32_t data_len)
@@ -85,6 +90,7 @@ void ws2812b_1wire_data_write(uint8_t* p_data, uint32_t data_len)
     // 开中断
     htd_interrupt_enable(irq_level);
 }
+#endif 
 
 // @brief 发送数据, 数据格式按照 g->r->b 为一组
 void ws2812b_pwm_data_write(uint8_t* p_data, uint32_t data_len)
