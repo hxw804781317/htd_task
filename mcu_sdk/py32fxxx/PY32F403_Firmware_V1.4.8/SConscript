@@ -1,0 +1,23 @@
+import os
+from building import *
+
+# get current directory
+cwd = GetCurrentDir()
+src = [];
+path = [];
+
+src += Glob('./PY32F403_HAL_Driver/Src/*.c');
+path += [cwd + '/PY32F403_HAL_Driver/Inc'];
+path += [cwd + '/CMSIS']
+src += Glob('./CMSIS/Device/PUYA/PY32F403/Source/*.c');
+path += [cwd + '/CMSIS/Device/PUYA/PY32F403/Include']
+path += [cwd + '/CMSIS/Include']
+
+CPPDEFINES = ['USE_HAL_DRIVER']; 
+CPPDEFINES += ['USE_FULL_LL_DRIVER'];
+group = DefineGroup('py32_sdk', src, depend = ['SOC_SERIES_PY32F403XX'], CPPPATH = path, CPPDEFINES = CPPDEFINES)
+list = os.listdir(cwd)
+for item in list:
+    if os.path.isfile(os.path.join(cwd, item, 'SConscript')):
+        group = group + SConscript(os.path.join(item, 'SConscript'))
+Return('group')
