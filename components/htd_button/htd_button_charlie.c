@@ -51,7 +51,7 @@ static void button_charlie_pressed_evt(button_charlie_t* p_object, uint32_t acti
     // 探测按键事件
     uint32_t now_ms = TIME_MS_GET();
     if (p_object->active_idx != active_idx) {
-        p_object->active_idx = active_idx;
+        p_object->active_idx = (uint16_t)active_idx;
         p_object->active_time_ms = now_ms;
         p_object->release_time_ms = 0;
         p_object->repeat_count++;
@@ -170,8 +170,9 @@ button_charlie_t* htd_button_charlie_create(const pin_num_t* pin_num_table, uint
     ASSERT(p_object);
     htd_memset(p_object, 0, sizeof(button_charlie_t));
     p_object->evt_func = evt_func;
-    p_object->button_idx_table_len = button_idx_table_len;
+    p_object->button_idx_table_len = (uint16_t)button_idx_table_len;
     p_object->pin_count = pin_num_table_count;
+    p_object->active_idx = 0xffff;
     p_ptr = (uint8_t*)(p_object + 1);
     p_object->pin_table = (pin_num_t*)p_ptr;
     p_ptr += sizeof(pin_num_t) * pin_num_table_count;
@@ -186,7 +187,7 @@ button_charlie_t* htd_button_charlie_create(const pin_num_t* pin_num_table, uint
             if (i == j) {
                 p_object->button_idx_table[pos] = 0;
             } else {
-                p_object->button_idx_table[pos] = index++;
+                p_object->button_idx_table[pos] = (button_idx_t)index++;
             }
             ++pos;
         }
@@ -208,6 +209,12 @@ static void button_charlie_destroy_handle(void* arg)
 // @brief 销毁查理复用对象
 int32_t htd_button_charlie_destroy(button_charlie_t* p_object)
 {
+    if (p_object == NULL) {
+        return 0;
+    }
+    // 先停止扫描并卸载定时器，避免释放后回调继续访问对象
+    p_object->is_running = false;
+    button_unload_timer_function(button_charlie_scan_handle);
     if (!button_load_func(button_charlie_destroy_handle, p_object)) {
         ASSERT(0);
     }
@@ -246,6 +253,7 @@ static void button_charlie_stop_handle(void* arg)
     button_charlie_t* p_object = (button_charlie_t*)arg;
     button_charlie_pin_init(p_object);
     p_object->is_running = false;
+    p_object->active_idx = 0xffff;
 }
 
 // @brief 关闭查理复用扫描, 所有灯都会灭

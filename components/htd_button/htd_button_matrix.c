@@ -29,7 +29,7 @@ static bool button_matrix_pressed_idx_detect(button_matrix_t* p_object, uint32_t
     // 行拉低，列上拉，读列引脚电平
     for (i=0; i<p_object->pin_row_count; ++i) {
         button_pin_output_pp_set(p_object->pin_row_table[i]);
-        button_pin_write(p_object->pin_col_table[i], 0);
+        button_pin_write(p_object->pin_row_table[i], 0);
     }
     for (i=0; i<p_object->pin_col_count; ++i) {
         button_pin_input_pullup_set(p_object->pin_col_table[i]);
@@ -79,7 +79,7 @@ static void button_matrix_pressed_evt(button_matrix_t* p_object, uint32_t active
     // 探测按键事件
     uint32_t now_ms = TIME_MS_GET();
     if (p_object->active_idx != active_idx) {
-        p_object->active_idx = active_idx;
+        p_object->active_idx = (uint16_t)active_idx;
         p_object->active_time_ms = now_ms;
         p_object->release_time_ms = 0;
         p_object->repeat_count++;
@@ -243,7 +243,15 @@ static void button_matrix_destroy_handle(void* arg)
 // @brief 销毁矩阵控制按键对象
 int32_t htd_button_matrix_destroy(button_matrix_t* p_object)
 {
-    button_load_func(button_matrix_destroy_handle, p_object);
+    if (p_object == NULL) {
+        return 0;
+    }
+    // 先停止扫描并卸载定时器，避免释放后回调继续访问对象
+    p_object->is_running = false;
+    button_unload_timer_function(button_matrix_scan_handle);
+    if (!button_load_func(button_matrix_destroy_handle, p_object)) {
+        ASSERT(0);
+    }
     return 0;
 }
 

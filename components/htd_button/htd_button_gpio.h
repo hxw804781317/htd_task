@@ -31,7 +31,7 @@ typedef uint32_t htd_button_id_t;
 #define HTD_BUTTON_EV_TYPE_PCBD         0x01            // 按下去计时，弹起执行
 #define HTD_BUTTON_EV_TYPE_PCPD         0x02            // 按下去计时，按下去执行
 #define HTD_BUTTON_EV_TYPE_BCBD         0x03            // 弹起计时，弹起执行
-#define HTD_BUTTON_EV_TYPE_REPEAT       0x04            // 连续事件, 只能是弹起执行
+#define HTD_BUTTON_EV_TYPE_REPEAT       0x04            // 恰好连按 N 次才上报一次, 只能是弹起执行
 #define HTD_BUTTON_EV_TYPE_PRESS_HOLD   0x05            // 不断上报按下事件
 typedef uint8_t htd_button_evt_t;
 

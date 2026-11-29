@@ -17,9 +17,9 @@ extern "C" {
 
 
 //////////////////////////////////////////////////////////////////////
-// 重复按键间隔时间
+// 重复按键间隔时间（连按确认窗口）
 #ifndef HTD_BUTTON_REPEAT_INTER_TIME_MS
-    #define HTD_BUTTON_REPEAT_INTER_TIME_MS 200
+    #define HTD_BUTTON_REPEAT_INTER_TIME_MS 300
 #endif
 
 #ifndef PIN_NUM_T_DEFINED

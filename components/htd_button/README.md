@@ -71,10 +71,111 @@ typedef struct {
 | `HTD_BUTTON_FUNC_RELEASE(ms)` | `BCBD` | 弹起持续 `ms` 后执行 |
 | `HTD_BUTTON_FUNC_SHORT_PRESS(ms, timeout_ms)` | `PCBD` | 按下到弹起时长在 `[ms, timeout_ms]` 内执行 |
 | `HTD_BUTTON_FUNC_LONG_PRESS(ms)` | `PCPD` | 按住达到 `ms` 执行（与 PRESS 同类型，语义由时长区分） |
-| `HTD_BUTTON_FUNC_REPEAT_PRESS(cnt)` | `REPEAT` | 连按 `cnt` 次，默认间隔 300ms |
+| `HTD_BUTTON_FUNC_REPEAT_PRESS(cnt)` | `REPEAT` | 恰好连按 `cnt` 次才上报一次；少于或多于 `cnt` 次都不触发，确认窗口默认 300ms |
 | `HTD_BUTTON_FUNC_HOLD(timeout_ms)` | `PRESS_HOLD` | 按住期间每 `timeout_ms` 上报一次 |
 
-### 2.3 示例
+### 2.3 同一按键配置多种功能
+
+同一个按键可以同时挂多个功能，`func_count` 是功能个数，回调里的 `func_idx` 就是功能在 `p_func` 数组中的下标。单键功能数最多 32 个。
+
+下面是一条按键同时配置 6 种典型功能的写法：
+
+| func_idx | 功能 | 配置 |
+| ---- | ---- | ---- |
+| 0 | 短按按下超时执行 | `HTD_BUTTON_FUNC_PRESS(120)`：按住 120ms 就执行 |
+| 1 | 短按弹起执行 | `HTD_BUTTON_FUNC_SHORT_PRESS(0, 100)`：按下 0~100ms 内松开 |
+| 2 | 长按按下超时执行 | `HTD_BUTTON_FUNC_LONG_PRESS(1000)`：按住 1000ms 就执行 |
+| 3 | 长按弹起后执行 | `HTD_BUTTON_FUNC_SHORT_PRESS(1000, 5000)`：按住 1000~5000ms 后松开 |
+| 4 | 连续多次按弹起后执行 | `HTD_BUTTON_FUNC_REPEAT_PRESS(2)`：恰好连按 2 次，弹起后执行一次 |
+| 5 | 按住每 100ms 执行一次 | `HTD_BUTTON_FUNC_HOLD(100)`：按住期间每 100ms 上报一次 |
+
+> 第 4 项用 `PCBD` 的时长区间实现“长按后松开”；如果需求是“松开后固定延时执行”，用 `HTD_BUTTON_FUNC_RELEASE(ms)`（`BCBD`）。
+
+```c
+static bool key1_pressed(void)
+{
+    return htd_pin_read(PIN_NUM_GET(A, 0));     // 低有效时自行取反
+}
+
+static const htd_button_func_t key1_func[] = {
+    HTD_BUTTON_FUNC_PRESS(120),                 // func_idx = 0：短按按下超时
+    HTD_BUTTON_FUNC_SHORT_PRESS(0, 100),        // func_idx = 1：短按弹起
+    HTD_BUTTON_FUNC_LONG_PRESS(1000),           // func_idx = 2：长按按下超时
+    HTD_BUTTON_FUNC_SHORT_PRESS(1000, 5000),    // func_idx = 3：长按弹起
+    HTD_BUTTON_FUNC_REPEAT_PRESS(2),            // func_idx = 4：恰好连按 2 次
+    HTD_BUTTON_FUNC_HOLD(100),                  // func_idx = 5：按住每 100ms
+};
+
+static const htd_button_t key_table[] = {
+    {
+        .button_id = HTD_BUTTON_ID_0,
+        .func_count = sizeof(key1_func) / sizeof(key1_func[0]),
+        .p_func = key1_func,
+        .is_pressed_handle = key1_pressed,
+    },
+};
+
+static void button_evt(htd_button_id_t id, uint32_t func_idx)
+{
+    (void)id;
+
+    switch (func_idx) {
+    case 0:
+        // 短按按下超时
+        break;
+    case 1:
+        // 短按弹起
+        break;
+    case 2:
+        // 长按按下超时
+        break;
+    case 3:
+        // 长按弹起
+        break;
+    case 4:
+        // 连按 2 次
+        break;
+    case 5:
+        // 按住每 100ms
+        break;
+    default:
+        break;
+    }
+}
+```
+
+调用方式：
+
+```c
+static void* g_button_handle;
+
+void button_init(void)
+{
+    g_button_handle = htd_button_handle_create(
+        key_table, sizeof(key_table) / sizeof(key_table[0]), button_evt);
+}
+
+void button_process(void)
+{
+    // 按键中断投递到主循环后调用一次；或按固定周期调用
+    // 不要在中断里直接调用
+    htd_button_process(g_button_handle);
+}
+
+void button_deinit(void)
+{
+    htd_button_handle_destroy(g_button_handle);
+    g_button_handle = NULL;
+}
+```
+
+说明：
+
+- 硬件中断里只置标志或投递任务，到主循环/线程再调用 `htd_button_process()`。
+- 同一按键的多个功能按各自的阈值独立命中；`REPEAT` 必须恰好达到配置次数，少于或多于都不触发。
+- `func_idx` 与 `p_func` 数组顺序一一对应，调整数组顺序后回调里的 `case` 也要同步调整。
+
+### 2.4 示例
 
 ```c
 static bool key1_pressed(void)
@@ -108,7 +209,7 @@ void button_init(void)
 }
 ```
 
-### 2.4 接口
+### 2.5 接口
 
 | 原型 | 返回 | 说明 |
 | ---- | ---- | ---- |

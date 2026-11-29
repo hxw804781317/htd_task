@@ -22,6 +22,8 @@ typedef struct {
 } htd_button_handle_t;
 #define HTD_BUTTON_INIT_FLAG       0xa98a
 
+static void htd_button_loop_handle(void* arg);
+
 
 
 // @brief 扫描所有按键，记录按下的按键
@@ -73,6 +75,14 @@ void* htd_button_handle_create(const htd_button_t* p_button, uint8_t count, htd_
     ASSERT(p_button);
     ASSERT(count && count <= (sizeof(htd_button_id_t) * 8));
     ASSERT(evt_func);
+
+    // func_exec_bitflag 为 32 位，单个按键的功能数不能超过 32
+    for (uint32_t i = 0; i < count; ++i) {
+        ASSERT(p_button[i].func_count <= 32);
+        if (p_button[i].func_count > 32) {
+            return NULL;
+        }
+    }
     
     htd_button_handle_t* p_handle = (htd_button_handle_t*)htd_malloc(sizeof(htd_button_handle_t));
     ASSERT(p_handle);
@@ -90,6 +100,8 @@ void htd_button_handle_destroy(void* p_handle)
 {
     htd_button_handle_t* p_button = (htd_button_handle_t*)p_handle;
     if (p_button) {
+        // 先停掉扫描定时器，避免释放后回调继续访问句柄
+        button_unload_timer_function(htd_button_loop_handle);
         htd_free(p_handle);
     }
 }
@@ -105,7 +117,7 @@ static bool htd_button_pressed_evt(htd_button_handle_t* p_handle, const htd_butt
         p_handle->active_time_ms = now_ms;
     }
 
-    bool is_loop = false;
+    bool is_loop = false;       // 按下执行的按键，存在按下但所有事件都已经执行完毕了
     uint32_t timeout_ms;
     for (uint32_t i=0; i<p_button->func_count; ++i) {
         if (p_handle->func_exec_bitflag & __BIT(i)) {
@@ -114,7 +126,7 @@ static bool htd_button_pressed_evt(htd_button_handle_t* p_handle, const htd_butt
         is_loop = true;
         if (p_handle->repeat_count > 1) {
             if (p_button->p_func[i].evt == HTD_BUTTON_EV_TYPE_REPEAT) {
-                p_handle->repeat_count++;
+                p_handle->repeat_count++;      // 只累计按键次数，达到阈值后在弹起路径回调
                 p_handle->func_exec_bitflag |= __BIT(i);
             }
             continue;
@@ -231,7 +243,7 @@ static void htd_button_loop_handle(void* arg)
     }
     
     htd_button_scan_handle(p_handle);
-    if (p_handle->active_time_ms == 0 || p_handle->active_id == 0) {
+    if (p_handle->active_id == 0) {
         return;
     }
     
@@ -266,6 +278,7 @@ void htd_button_process(void* p_handle)
 {
     htd_button_handle_t* p_button = (htd_button_handle_t*)p_handle;
     ASSERT(p_button);
+    (void)p_button;     // ASSERT 关闭时避免未使用告警
     button_load_timer_func(false, 10, htd_button_loop_handle, p_handle);
 }
 
