@@ -1,0 +1,39 @@
+from building import *
+import os
+
+cwd = GetCurrentDir()
+src = []
+CPPPATH = [cwd]
+
+#GD32F205VET6
+#    R 封装代号
+#        R: LQFP64(64引脚封装)
+#        V: LQFP100
+#        Z: LQFP144
+#    C: Flash 容量号
+#        C: 256KB/128KB SRAM
+#        E: 512KB/128KB SRAM
+#        G: 1024KB/256KB SRAM
+#        K: 3072KB/256KB SRAM
+#    T6：工业温宽 -40~85℃（GD32F107 全系只有 T6 版本，无其他温度后缀）
+
+
+# GD32F205xx
+# GD32F207xx
+CPPDEFINES = ['GD32F205xx']
+# GD32F20X_MD
+# GD32F20X_HD
+# GD32F20X_XD
+# GD32F20X_CL
+CPPDEFINES += ['GD32F20X_CL']
+
+src = Glob('*.c');
+# startup_gd32f20x_cl.s 对应GD32F205xx/GD32F207xx
+src += Glob('startup_gd32f20x_cl.s');
+
+group = DefineGroup('gd32f205xx', src, depend = [''], CPPPATH = CPPPATH, CPPDEFINES = CPPDEFINES)
+list = os.listdir(cwd)
+for item in list:
+    if os.path.isfile(os.path.join(cwd, item, 'SConscript')):
+        group = group + SConscript(os.path.join(item, 'SConscript'))
+Return('group')

@@ -1,0 +1,20 @@
+mainmenu "Configuration"
+config SOC_FAMILY_GD32
+    bool 
+    default y
+config SOC_SERIES_GD32F2
+    bool
+    default y
+config SOC_SERIES_GD32F205XX
+    bool
+    default y
+
+config SOC_GD32F205Vx
+    bool
+    select ARCH_ARM_CORTEX_M3
+    #select ARCH_ARM_CORTEX_FPU
+    default y
+
+rsource "../../../Kconfig"
+rsource "../../../mcu_sdk/gd32fxxx/gd32f205.Kconfig"
+
