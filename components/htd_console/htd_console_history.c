@@ -49,10 +49,31 @@ void console_history_cmd_reset(htd_console_t *p_console)
 #endif
 }
 
+// @brief 撤销最后一条历史(命令执行失败时使用)
+void console_history_cmd_undo(htd_console_t *p_console)
+{
+#if defined(HTD_CONSOLE_SUPPORT_CMD_HISTORY)
+    htd_slist_node_t* p_node = htd_slist_tail(&p_console->history_head);
+    if (p_node != &p_console->history_head) {
+        htd_slist_remove(&p_console->history_head, p_node);
+        htd_slist_entry(p_node, history_cmd_t, node)->node.next = NULL;
+        htd_free(htd_slist_entry(p_node, history_cmd_t, node));
+        if (p_console->history_count > 0) {
+            p_console->history_count--;
+        }
+    }
+    p_console->history_current = NULL;
+#endif
+}
+
 // @brief 上键
 void console_key_up(htd_console_t *p_console)
 {
 #if defined(HTD_CONSOLE_SUPPORT_CMD_HISTORY)
+    // 空链表直接返回
+    if (htd_slist_is_empty(&p_console->history_head)) {
+        return;
+    }
     // 往前挪一个节点
     htd_slist_node_t *p_node;
     history_cmd_t* p_find = NULL;

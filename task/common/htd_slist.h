@@ -10,6 +10,10 @@
 extern "C" {
 #endif /*__cplusplus*/
 
+#ifndef __STATIC_INLINE
+    #define __STATIC_INLINE static inline
+#endif
+
 // 单链表
 struct htd_slist_node {
     struct htd_slist_node *next; 

@@ -3,6 +3,8 @@
 #ifndef _HTD_SECTION_H_
 #define _HTD_SECTION_H_
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -182,7 +184,7 @@ extern "C" {
 
 
 // @brief 块起始地址
-static inline const uint32_t* htd_section_first_item_get(const uint32_t* p_start, const uint32_t* p_end)
+__STATIC_INLINE const uint32_t* htd_section_first_item_get(const uint32_t* p_start, const uint32_t* p_end)
 {
 #ifdef _MSC_VER
     while (p_start < p_end) {
@@ -198,10 +200,9 @@ static inline const uint32_t* htd_section_first_item_get(const uint32_t* p_start
 #endif
 }
 // @brief 下一个条目
-static inline const uint32_t* htd_section_next_item_get(const uint32_t *p_item, const uint32_t* p_end, uint32_t item_size)
+__STATIC_INLINE const uint32_t* htd_section_next_item_get(const uint32_t *p_item, const uint32_t* p_end, uint32_t item_size)
 {
-#ifdef _MSC_VER
-    p_item += (item_size / sizeof(uint32_t*));
+    p_item = (const uint32_t*)((const uint8_t*)p_item + item_size);
     do {
         if (p_item >= p_end) {
             return NULL;
@@ -212,13 +213,6 @@ static inline const uint32_t* htd_section_next_item_get(const uint32_t *p_item, 
         p_item++;
     } while(1);
     return p_item;
-#else
-    p_item += (item_size / sizeof(uint32_t*));
-    if (p_item >= p_end) {
-        return NULL;
-    }
-    return p_item;
-#endif
 }
 
 

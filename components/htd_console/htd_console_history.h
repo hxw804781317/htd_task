@@ -27,6 +27,8 @@ void console_key_down(htd_console_t *p_console);
 void console_history_cmd_save(htd_console_t *p_console);
 // @brief 重置历史指令
 void console_history_cmd_reset(htd_console_t *p_console);
+// @brief 撤销最后一条历史(命令执行失败时使用)
+void console_history_cmd_undo(htd_console_t *p_console);
 
 
 #ifdef __cplusplus

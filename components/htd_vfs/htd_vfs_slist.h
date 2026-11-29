@@ -10,6 +10,10 @@
 extern "C" {
 #endif /*__cplusplus*/
 
+#ifndef __STATIC_INLINE
+    #define __STATIC_INLINE static inline
+#endif
+
 // 单链表
 struct htd_slist_node {
     struct htd_slist_node *next; 
@@ -55,7 +59,7 @@ __STATIC_INLINE unsigned int htd_slist_len(const htd_slist_t *p_slist)
 }
 
 // @brief 从单链表中移除一个节点
-__STATIC_INLINE htd_slist_t *htd_slist_remove(htd_slist_t *p_slist, htd_slist_t *p_remove_node)
+__STATIC_INLINE void htd_slist_remove(htd_slist_t *p_slist, htd_slist_t *p_remove_node)
 {
     // 查找节点前一个节点
     htd_slist_node_t *p_node = p_slist;
@@ -66,7 +70,6 @@ __STATIC_INLINE htd_slist_t *htd_slist_remove(htd_slist_t *p_slist, htd_slist_t 
     if (p_node->next != NULL) {
         p_node->next = p_node->next->next;
     }
-    return p_slist;
 }
 
 // @brief 节点替换，返回替换掉的节点指针
@@ -78,7 +81,7 @@ __STATIC_INLINE htd_slist_t* htd_slist_replace(htd_slist_t *p_slist, htd_slist_t
     while (p_node->next) {
         if (compare_func(p_node->next, p_replace_node)) {
             p_replace = p_node->next;
-            p_replace_node = p_node->next->next;
+            p_replace_node->next = p_replace->next;
             p_node->next = p_replace_node;
             return p_replace;
         }

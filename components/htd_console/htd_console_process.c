@@ -303,7 +303,8 @@ void htd_console_auto_complete(char *prefix)
         p_item = htd_section_next_item_get(p_item, m_htd_console.cmd_table_end, sizeof(csl_cmd_cb_t));
     }
     if (p_name) {
-        htd_memcpy(prefix, p_name, min_length + 1);
+        htd_memcpy(prefix, p_name, min_length);
+        prefix[min_length] = '\0';
         return ;
     }
     
@@ -405,6 +406,8 @@ void htd_console_process_loop(uint8_t ch)
             }
             return;
         }
+        // 未知 ESC [ 功能键整段丢弃，不再当作普通字符回显
+        return;
     }
 
     if (ch == '\0' || ch == 0xFF) {
@@ -449,10 +452,14 @@ void htd_console_process_loop(uint8_t ch)
     // 行尾
     if (ch == '\r' || ch == '\n') {
         htd_console_print("\r\n");
-        if (0 == htd_console_exec(p_console->line, p_console->line_position)) {
-            console_history_cmd_save(p_console);
-        } else {
-            console_history_cmd_reset(p_console);
+        // 先保存历史再执行：exec 会就地拆分 line(把空格改成 '\0')，
+        // 执行后再保存，历史里只剩第一个单词
+        uint8_t save_len = p_console->line_position;
+        console_history_cmd_save(p_console);
+        if (0 != htd_console_exec(p_console->line, p_console->line_position)) {
+            if (save_len != 0) {
+                console_history_cmd_undo(p_console);   // 执行失败撤销刚保存的历史
+            }
         }
         htd_console_print(CONSOLE_PROMPT);
         htd_memset(p_console->line, 0, sizeof(p_console->line));
@@ -527,6 +534,7 @@ int32_t htd_console_print(const char *fmt, ...)
     ctx.p_io_buffer = buff;
     ctx.io_buffer_size = sizeof(buff);
     ctx.io_buffer_cnt = 0;
+    ctx.out_buffer_cnt = 0;
 
     va_list args;
     va_start(args, fmt);
@@ -549,6 +557,7 @@ uint32_t htd_console_fprintf(char const *p_fmt, va_list *p_args)
     ctx.p_io_buffer = buff;
     ctx.io_buffer_size = sizeof(buff);
     ctx.io_buffer_cnt = 0;
+    ctx.out_buffer_cnt = 0;
     return htd_vfprintf(&ctx, p_fmt, p_args);
 }
 
@@ -587,6 +596,7 @@ int32_t htd_console_print(const char *fmt, ...)
     ctx.p_io_buffer = buff;
     ctx.io_buffer_size = sizeof(buff);
     ctx.io_buffer_cnt = 0;
+    ctx.out_buffer_cnt = 0;
 
     va_list args;
     va_start(args, fmt);
@@ -608,6 +618,7 @@ uint32_t htd_console_fprintf(char const *p_fmt, va_list *p_args)
     ctx.p_io_buffer = buff;
     ctx.io_buffer_size = sizeof(buff);
     ctx.io_buffer_cnt = 0;
+    ctx.out_buffer_cnt = 0;
     return htd_vfprintf(&ctx, p_fmt, p_args);
 }
 #endif /*HTD_CONSOLE_SUPPORT_CMD*/
