@@ -1,0 +1,22 @@
+import os
+from building import *
+
+# get current directory
+cwd = GetCurrentDir()
+src = [];
+path = [];
+
+src += Glob('./standard_peripheral/Source/*.c');
+path += [cwd + '/standard_peripheral/Include'];
+path += [cwd + '/CMSIS']
+src += Glob('./CMSIS/GD/GD32F4xx/Source/*.c');
+path += [cwd + '/CMSIS/GD/GD32F4xx/Include']
+
+
+CPPDEFINES = ['USE_STDPERIPH_DRIVER']
+group = DefineGroup('gd32_sdk', src, depend = ['SOC_SERIES_GD32F4'], CPPPATH = path, CPPDEFINES = CPPDEFINES)
+list = os.listdir(cwd)
+for item in list:
+    if os.path.isfile(os.path.join(cwd, item, 'SConscript')):
+        group = group + SConscript(os.path.join(item, 'SConscript'))
+Return('group')
