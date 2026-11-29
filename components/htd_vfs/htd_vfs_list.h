@@ -13,6 +13,9 @@
 extern "C" {
 #endif /*__cplusplus*/
 
+#ifndef __STATIC_INLINE
+    #define __STATIC_INLINE static inline
+#endif
 #ifndef CONTAINER_OF
     #define CONTAINER_OF(ptr, type, member)         ((type *)((char *)(ptr) - (unsigned long)(&((type *)0)->member)))
 #endif
@@ -32,17 +35,17 @@ typedef struct htd_list_node htd_list_head_t;
 
 
 // @brief 初始化链表
-static inline void htd_list_head_init(htd_list_node_t* p_node)
+__STATIC_INLINE void htd_list_head_init(htd_list_node_t* p_node)
 {
     p_node->next = p_node->prev = p_node;
 }
 // @brief 初始化链表
-static inline void htd_list_node_init(htd_list_node_t* p_node)
+__STATIC_INLINE void htd_list_node_init(htd_list_node_t* p_node)
 {
     p_node->next = p_node->prev = p_node;
 }
 // @brief 将新节点添加在某个节点 node 前面
-static inline void htd_list_insert_before(htd_list_node_t* p_new, htd_list_node_t* p_node)
+__STATIC_INLINE void htd_list_insert_before(htd_list_node_t* p_new, htd_list_node_t* p_node)
 {
     p_node->prev->next = p_new;
     p_new->prev = p_node->prev;
@@ -50,7 +53,7 @@ static inline void htd_list_insert_before(htd_list_node_t* p_new, htd_list_node_
     p_new->next = p_node;
 }
 // @brief 将新节点添加在某个节点 node 后面
-static inline void htd_list_insert_after(htd_list_node_t* p_new, htd_list_node_t* p_node)
+__STATIC_INLINE void htd_list_insert_after(htd_list_node_t* p_new, htd_list_node_t* p_node)
 {
     p_node->next->prev = p_new;
     p_new->next = p_node->next;
@@ -58,14 +61,14 @@ static inline void htd_list_insert_after(htd_list_node_t* p_new, htd_list_node_t
     p_new->prev = p_node;
 }
 // @brief 删除链表节点
-static inline void htd_list_del(htd_list_node_t *p_node)
+__STATIC_INLINE void htd_list_del(htd_list_node_t *p_node)
 {
     p_node->next->prev = p_node->prev;
     p_node->prev->next = p_node->next;
     p_node->next = p_node->prev = p_node;
 }
 // @brief 替换
-static inline void htd_list_replace(htd_list_node_t *p_old, htd_list_node_t *p_new)
+__STATIC_INLINE void htd_list_replace(htd_list_node_t *p_old, htd_list_node_t *p_new)
 {
     p_new->next = p_old->next;
     p_new->next->prev = p_new;
@@ -73,12 +76,12 @@ static inline void htd_list_replace(htd_list_node_t *p_old, htd_list_node_t *p_n
     p_new->prev->next = p_new;
 }
 // @brief 判断链表是否为空
-static inline int htd_list_is_empty(const htd_list_node_t *p_head)
+__STATIC_INLINE int htd_list_is_empty(const htd_list_node_t *p_head)
 {
     return (p_head->next == p_head);
 }
 // @brief 判断节点是否为最后一个节点
-static inline int htd_list_is_last(const htd_list_node_t *p_list, const htd_list_node_t *p_head)
+__STATIC_INLINE int htd_list_is_last(const htd_list_node_t *p_list, const htd_list_node_t *p_head)
 {
     return (p_list->next == p_head);
 }
