@@ -155,7 +155,7 @@ static int32_t norflash_simulator_read(uint32_t addr, uint8_t* p_data, uint32_t 
 {
     ASSERT(p_data);
     ASSERT(data_len);
-    ASSERT(ALIGN_DOWN(addr, NORFLASH_PAGE_SIZE) == ALIGN_DOWN(addr + data_len - 1, NORFLASH_PAGE_SIZE));
+    ASSERT(ALIGN_DOWN(addr, NORFLASH_ERASE_UNIT) == ALIGN_DOWN(addr + data_len - 1, NORFLASH_ERASE_UNIT));
     
     int32_t fd = norflash_file_open();
     ASSERT(fd > 0);
@@ -214,7 +214,8 @@ static void norflash_simulator_info_show(void)
     uint32_t total_cnt = 0;
     int32_t max_cnt = 0, min_cnt = 0x7fffffff;
     uint32_t offset = 0;
-    while (offset < NORFLASH_MAP_CAPACITY) {
+    uint32_t flash_size = NORFLASH_MAP_CAPACITY / NORFLASH_ERASE_UNIT * (NORFLASH_ERASE_UNIT + sizeof(norflash_page_head_t));
+    while (offset < flash_size) {
         lseek(fd, offset, SEEK_SET);
         htd_memset(&page_head, 0, sizeof(page_head));
         read(fd, &page_head, sizeof(page_head));
@@ -245,6 +246,10 @@ static int32_t norflash_simulator_ctrl(norflash_cmd_t cmd, void* p_param, uint32
             page_size += NORFLASH_ERASE_UNIT;
             addr += NORFLASH_ERASE_UNIT;
         }
+    } else if (cmd == NORFLASH_CMD_SIZE_GET) {
+        ASSERT(p_param);
+        *(uint32_t*)p_param = NORFLASH_MAP_CAPACITY;
+        return sizeof(uint32_t);
     } else if (cmd == NORFLASH_CMD_SHOW_INFO) {
         norflash_simulator_info_show();
     }

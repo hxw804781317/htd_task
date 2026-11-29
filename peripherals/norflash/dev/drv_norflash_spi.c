@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #define DEBUG_LVL               4       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG               "norflash"
+#include "htd_dev_norflash.h"
 #include "htd_device.h"
 #include "htd_dev_spim.h"
 #include "htd_components.h"
@@ -192,6 +193,7 @@ static int32_t drv_norflash_write(uint32_t addr, const uint8_t* p_data, uint32_t
     ret = norflash_write_enable_set(m_bus_handle, true);
     ASSERT(ret == 0);
     p_buff[buff_len++] = 0x02;
+    addr -= NORFLASH_MAP_START_ADDR;
     buff_len += address_array_make(&m_norflash, addr, &p_buff[buff_len]);
     htd_memcpy(&p_buff[buff_len], p_data, data_len);
     buff_len += data_len;
@@ -205,13 +207,13 @@ static int32_t drv_norflash_write(uint32_t addr, const uint8_t* p_data, uint32_t
     return data_len;
 }
 
-// @brief 读函数, 不能跨页读取
+// @brief 读函数, 不能跨扇区读取
 static int32_t drv_norflash_read(uint32_t addr, uint8_t* p_data, uint32_t data_len)
 {
     ASSERT(m_bus_handle);
     ASSERT((addr & (m_norflash.write_unit - 1)) == 0);
     ASSERT((data_len & (m_norflash.write_unit - 1)) == 0);
-    ASSERT(((addr & (m_norflash.page_size - 1)) + data_len) <= m_norflash.page_size);
+    ASSERT(ALIGN_DOWN(addr, m_norflash.erase_unit) == ALIGN_DOWN(addr + data_len - 1, m_norflash.erase_unit));
 
     // FIXME: 是否支持 xip
     
@@ -224,6 +226,7 @@ static int32_t drv_norflash_read(uint32_t addr, uint8_t* p_data, uint32_t data_l
     ASSERT(ret == 0);
     // 写入命令和地址
     buff[buff_len++] = 0x03;
+    addr -= NORFLASH_MAP_START_ADDR;
     buff_len += address_array_make(&m_norflash, addr, &buff[buff_len]);
     ret = htd_spim_transfer(m_bus_handle, buff, buff_len, p_data, data_len);
     ASSERT(ret == data_len);
@@ -238,17 +241,14 @@ static int32_t drv_norflash_erase(uint32_t addr, uint32_t size)
     int32_t ret;
     uint8_t buff[6];
     uint32_t buff_len;
-    
-    // 等待空闲
-    ret = norflash_waite_for_idle(m_bus_handle);
-    ASSERT(ret == 0);
-    // 使能写
-    ret = norflash_write_enable_set(m_bus_handle, true);
-    ASSERT(ret == 0);
+
+    addr -= NORFLASH_MAP_START_ADDR;
     addr = ALIGN_DOWN(addr, m_norflash.erase_unit);
     while (size) {
         // 等待空闲
         ret = norflash_waite_for_idle(m_bus_handle);
+        ASSERT(ret == 0);
+        ret = norflash_write_enable_set(m_bus_handle, true);
         ASSERT(ret == 0);
         // 写命令和地址
         buff_len = 0;
@@ -363,7 +363,7 @@ static int32_t drv_norflash_init(void)
     m_norflash.write_unit = sff_info.write_unit; 
     
     // 判断是否使能4字节地址模式
-    norflash_4byte_addr_mode_set(m_bus_handle, m_norflash.capacity >= 0x1000000);
+    norflash_4byte_addr_mode_set(m_bus_handle, m_norflash.capacity > 0xffffff);
     // 使能写, 部分芯片出厂时进入写保护模式，需要清除掉，才能写入
     norflash_program_protect_disable(m_bus_handle, m_norflash.mf_id);
     // 显示信息
@@ -397,19 +397,19 @@ DEVICE_INIT_FUNC_REGISTER(drv_norflash_register);
 static int norflash_cmd(int argc, char **argv)
 {
     const static uint32_t rwdata_len = 256;
-    static uint32_t m_addr = 0;
+    static uint32_t m_addr = NORFLASH_MAP_START_ADDR;
     if (argc < 2) {
         print_error("Usage: %s open/erase/write/read/close", argv[0]);
         return 0;
     }
-    
+
     if (0 == htd_memcmp(argv[1], "open", 5)) {
         drv_norflash_init();
         
     } else if (0 == htd_memcmp(argv[1], "erase", 6)) {
         // 擦除
         uint32_t page_id = atoi(argv[2]);
-        m_addr = page_id * m_norflash.erase_unit;
+        m_addr = page_id * m_norflash.erase_unit + NORFLASH_MAP_START_ADDR;
         drv_norflash_erase(m_addr, m_norflash.erase_unit);
         print_warning("erase finish. addr=0x%08x, page_id=%d", m_addr, page_id);
         

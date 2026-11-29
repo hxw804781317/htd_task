@@ -93,7 +93,7 @@ int32_t sfdp_param_header_read(sff_spi_transfer_t transfer_handle, uint32_t addr
     }
     if (p_param_hdr->len < 9) {
         print_error("error: The JEDEC basic flash parameter table length (now is %d) error.", p_param_hdr->len);
-        return false;
+        return -1;
     }
     print_debug("read param header success. id=0x%04x, version=V%d.%d, length=%d, addr=%u",
             p_param_hdr->id, p_param_hdr->major, p_param_hdr->minor, p_param_hdr->len, p_param_hdr->addr);
@@ -113,7 +113,7 @@ int32_t sfdp_basic_param_read(sff_spi_transfer_t transfer_handle, sfdp_basic_par
     ret = sfdp_read(transfer_handle, param_header.addr, rbuff, sizeof(rbuff));
     if (ret != sizeof(rbuff)) {
         print_error("read basic param failed. ret=%d", ret);
-        return ret;
+        return -1;
     }
     htd_memset(p_basic_param, 0, sizeof(sfdp_basic_param_t));
     
@@ -127,9 +127,10 @@ int32_t sfdp_basic_param_read(sff_spi_transfer_t transfer_handle, sfdp_basic_par
     uint32_t table2_temp = ((uint32_t)rbuff[7] << 24) | ((uint32_t)rbuff[6] << 16) | ((uint32_t)rbuff[5] << 8) | (uint32_t)rbuff[4];
     if (rbuff[7] & __BIT(7)) {
         table2_temp &= 0x7FFFFFFF;
-        if (table2_temp > sizeof(p_basic_param->capacity) * 8 + 3) {
+        // density 指数 n 合法范围: 3 <= n <= 34(2^(n-3) 字节, 最大 2^31)
+        if ((table2_temp < 3) || ((table2_temp - 3) >= 32)) {
             p_basic_param->capacity = 0;
-            print_error("Error: The flash capacity is grater than 32Gb/4GB! Not Supported.");
+            print_error("Error: The flash capacity density exponent(%u) is invalid.", table2_temp);
             return -2;
         }
         p_basic_param->capacity = 1L << (table2_temp - 3);
@@ -154,6 +155,10 @@ int32_t sfdp_basic_param_read(sff_spi_transfer_t transfer_handle, sfdp_basic_par
         pos += 2;
     }
     print_warning("erase_cmd=0x%02x, erase_unit=%u(Byte)", p_basic_param->erase_cmd, p_basic_param->erase_unit);
+    if (p_basic_param->erase_unit == 0xffffffff) {
+        print_error("Error: No valid erase type in SFDP basic parameter table.");
+        return -3;
+    }
     return 0;
 }
 
@@ -224,7 +229,7 @@ int32_t sff_parser_info_get(sff_spi_transfer_t transfer_handle, sff_flash_info_t
     p_info->capacity = basic_param.capacity;
     p_info->erase_unit = basic_param.erase_unit;
     p_info->erase_cmd = basic_param.erase_cmd;
-    p_info->write_unit = 4;
+    p_info->write_unit = basic_param.write_unit;
     p_info->page_size = 256;
     return 0;
 }

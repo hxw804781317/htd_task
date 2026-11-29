@@ -33,6 +33,9 @@ extern "C" {
     #endif
 #endif
 
+#ifndef IS_ERASE_ADDR
+    #define IS_ERASE_ADDR(addr, erase_unit) (0 == ((addr) & ((erase_unit) - 1)))
+#endif
 
 
 //////////////////////////////////////////////////////////////////////
@@ -63,8 +66,11 @@ typedef struct {
     uint8_t write_cmd;              // 写命令
 
     int32_t (*init_handle)(void);
+    // 写句柄：不能跨页写，地址为相对地址
     int32_t (*write_handle)(uint32_t addr, const uint8_t* p_buff, uint32_t buff_len);
+    // 读句柄：不能跨扇区，地址为相对地址
     int32_t (*read_handle)(uint32_t addr, uint8_t* p_buff, uint32_t buff_len);
+    // 控制句柄
     int32_t (*ctrl_handle)(norflash_cmd_t cmd, void* p_param, uint32_t param_len);
 } dev_norflash_t;
 

@@ -57,6 +57,8 @@ void htd_dev_norflash_show(void)
 }
 
 // @brief 读数据(支持addr不用按4字节对齐，data_len不用按4字节对齐，读取长度可以超过一页)
+// @node 读命令(0x03)可以连续跨页, 但不能跨扇区(erase_unit): 多 die 拼接的芯片跨 die 读会出错,
+//       所以按擦除单位(扇区)切分, 保证每条读命令落在一个扇区内
 int32_t htd_dev_norflash_read(uint32_t addr, uint8_t* p_data, uint32_t data_len)
 {
     const uint8_t* p_start = p_data;
@@ -87,7 +89,7 @@ int32_t htd_dev_norflash_read(uint32_t addr, uint8_t* p_data, uint32_t data_len)
 
     // 再读中间部分
     if (data_len) {
-        uint32_t page_remained = m_norflash_dev->page_size - (addr & (m_norflash_dev->page_size - 1));
+        uint32_t page_remained = m_norflash_dev->erase_unit - (addr & (m_norflash_dev->erase_unit - 1));
         if (data_len <= page_remained) {
             m_norflash_dev->read_handle(addr, p_data, data_len);
             addr += data_len;
@@ -98,7 +100,7 @@ int32_t htd_dev_norflash_read(uint32_t addr, uint8_t* p_data, uint32_t data_len)
             p_data += page_remained;
             data_len -= page_remained;
 
-            rlen = m_norflash_dev->page_size;
+            rlen = m_norflash_dev->erase_unit;
             while (data_len) {
                 if (data_len < rlen) {
                     rlen = data_len;
@@ -176,7 +178,7 @@ int32_t htd_dev_norflash_write(uint32_t addr, const uint8_t* p_data, uint32_t da
             }
         }
     }
-
+    
     // 再写入未对齐部分
     if (remain_len) {
         htd_memset(cache, 0xff, sizeof(cache));
@@ -210,9 +212,8 @@ uint32_t htd_dev_norflash_page_read(uint32_t page_idx, uint8_t* p_data, uint32_t
     ASSERT(m_norflash_dev);
 
     norflash_enable(true);
-    uint32_t read_len = m_norflash_dev->erase_unit;
+    uint32_t read_len = m_norflash_dev->erase_unit;     // 读最多只能读一个扇区
     uint32_t addr = NORFLASH_MAP_START_ADDR + page_idx * m_norflash_dev->erase_unit;
-
     uint8_t* p_start = p_data;
     while (data_len) {
         if (read_len > data_len) {
@@ -234,18 +235,19 @@ uint32_t htd_dev_norflash_page_write(uint32_t page_idx, const uint8_t* p_data, u
     ASSERT(m_norflash_dev);
     
     norflash_enable(true);
-    uint32_t write_len = m_norflash_dev->erase_unit;
+    uint32_t write_len = m_norflash_dev->page_size;     // 写最多只能写一页
     uint32_t addr = NORFLASH_MAP_START_ADDR + page_idx * m_norflash_dev->erase_unit;
-    
     norflash_erase_param_t param;
     const uint8_t* p_start = p_data;
     while (data_len) {
         if (write_len > data_len) {
             write_len = data_len;
         }
-        param.addr = addr;
-        param.size = m_norflash_dev->erase_unit;
-        m_norflash_dev->ctrl_handle(NORFLASH_CMD_SECTOR_ERASE, &param, sizeof(norflash_erase_param_t));
+        if (IS_ERASE_ADDR(addr, m_norflash_dev->erase_unit)) {
+            param.addr = addr;
+            param.size = m_norflash_dev->erase_unit;
+            m_norflash_dev->ctrl_handle(NORFLASH_CMD_SECTOR_ERASE, &param, sizeof(norflash_erase_param_t));
+        }
         m_norflash_dev->write_handle(addr, p_data, write_len);
         p_data += write_len;
         addr += write_len;
