@@ -1,0 +1,39 @@
+from building import *
+import os
+
+cwd = GetCurrentDir()
+src = []
+CPPPATH = [cwd]
+
+#GD32F307VET6
+#    R 封装代号
+#        R: LQFP64(64引脚封装)
+#        V: LQFP100
+#        Z: LQFP144
+#    C: Flash 容量号
+#        C: 256KB/96KB SRAM
+#        E: 512KB/96KB SRAM
+#        G: 1024KB/96KB SRAM
+#    T6：工业温宽 -40~85℃（GD32F307 全系只有 T6 版本，无其他温度后缀）
+
+# GD32F303xx
+# GD32F305xx 
+# GD32F307xx
+CPPDEFINES = ['GD32F307xx']
+# GD32F30X_HD
+# GD32F30X_XD
+# GD32F30X_CL
+CPPDEFINES += ['GD32F30X_CL']
+
+src = Glob('*.c');
+# startup_gd32f30x_cl.s 对应GD32F305xx/GD32F307xx
+# startup_gd32f30x_hd.s 对应GD32F303xx Flash 容量256KB-512KB
+# startup_gd32f30x_xd.s 对应GD32F303xx Flash 容量大于512KB
+src += Glob('startup_gd32f30x_cl.s');
+
+group = DefineGroup('gd32f307xx', src, depend = [''], CPPPATH = CPPPATH, CPPDEFINES = CPPDEFINES)
+list = os.listdir(cwd)
+for item in list:
+    if os.path.isfile(os.path.join(cwd, item, 'SConscript')):
+        group = group + SConscript(os.path.join(item, 'SConscript'))
+Return('group')
