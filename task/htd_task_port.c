@@ -22,7 +22,7 @@ __WEAK void htd_assert_failed(const char* file, uint32_t line)
 
 
 #if !defined(HTD_TASK_WIN32_SDL2)
-// @brief 延迟us
+// @brief 延迟us(弱实现: 裸机请用定时器/DWT 提供强符号覆盖, 否则这里不产生延时)
 __WEAK void htd_delay_us(uint32_t us)
 {
 

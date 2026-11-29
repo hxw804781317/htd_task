@@ -24,7 +24,7 @@ uint32_t htd_time_ms_get_fisr(void)
     return htd_time_ms_get();
 }
 
-// @brief 修正系统 ticks
+// @brief 修正系统 ticks(裸机系统不用)
 void htd_task_step_tick(uint32_t sleep_ms)
 {
     
@@ -47,6 +47,7 @@ bool htd_sem_destroy(htd_sem_t* sem)
 {
     if (sem) {
         htd_free(sem);
+        return true;
     }
     return 0;
 }
@@ -73,9 +74,17 @@ bool htd_sem_take(htd_sem_t* sem, uint32_t wait_ms)
 {
     ASSERT(sem);
     uint32_t start_ms = htd_time_ms_get();
+    uint32_t warn_ms = start_ms;
     while (sem->init_count == 0) {
-        if (htd_time_ms_diff(htd_time_ms_get(), start_ms) >= wait_ms) {
-            return false;
+        if (wait_ms == 0xffffffff) {
+            if (htd_time_ms_diff(htd_time_ms_get(), warn_ms) >= 5000) {
+                print_warning("sem take waiting too long(deadlock?). name=%s", "nonos_sem");
+                warn_ms = htd_time_ms_get();
+            }
+        } else {
+            if (htd_time_ms_diff(htd_time_ms_get(), start_ms) >= wait_ms) {
+                return false;
+            }
         }
         htd_delay_us(10);
     }
@@ -151,7 +160,11 @@ void htd_sem_unlock(htd_sem_lock_t* p_sem_lock)
 
 
 /////////////////////////////////互斥锁/////////////////////////////////////
-static htd_mutex_lock_t m_mutex_lock;
+typedef struct mutex_node {
+    htd_mutex_lock_t lock;
+    struct mutex_node* p_next;
+} mutex_node_t;
+static mutex_node_t* m_mutex_list = NULL;
 
 // @brief 初始化互斥锁
 bool htd_mutex_lock_init(htd_mutex_lock_t* p_lock, const char* p_name)
@@ -160,23 +173,50 @@ bool htd_mutex_lock_init(htd_mutex_lock_t* p_lock, const char* p_name)
     p_lock->val = 0;
     return true;
 }
+
 // @brief 去初始化互斥锁
 int32_t htd_mutex_lock_deinit(htd_mutex_lock_t* p_lock)
 {
+    ASSERT(p_lock);
     p_lock->val = 0;
     return 0;
 }
+
 // @brief 创建互斥锁
 htd_mutex_lock_t* htd_mutex_lock_create(const char* p_name)
-{   
-    m_mutex_lock.val = 0;
-    return &m_mutex_lock;
+{
+    mutex_node_t* p_node = (mutex_node_t*)htd_malloc(sizeof(mutex_node_t));
+    ASSERT(p_node);
+    p_node->lock.val = 0;
+    p_node->p_next = m_mutex_list;
+    m_mutex_list = p_node;
+    return &p_node->lock;
 }
-// @brief 销毁锁
+
+// @brief 销毁锁(create 出来的释放, 静态初始化的只复位)
 void htd_mutex_lock_destroy(htd_mutex_lock_t* p_lock)
 {
-    m_mutex_lock.val = 0;
+    if (p_lock == NULL) {
+        return;
+    }
+    mutex_node_t* p_prev = NULL;
+    mutex_node_t* p_cur  = m_mutex_list;
+    while (p_cur) {
+        if (&p_cur->lock == p_lock) {
+            if (p_prev) {
+                p_prev->p_next = p_cur->p_next;     // 中间/尾部节点
+            } else {
+                m_mutex_list = p_cur->p_next;       // 头节点
+            }
+            htd_free(p_cur);
+            return;
+        }
+        p_prev = p_cur;
+        p_cur  = p_cur->p_next;
+    }
+    p_lock->val = 0;
 }
+
 // @brief 加锁
 void htd_mutex_lock(htd_mutex_lock_t* p_lock)
 {
@@ -191,6 +231,7 @@ void htd_mutex_lock(htd_mutex_lock_t* p_lock)
     }
     p_lock->val++;
 }
+
 // @brief 解锁
 void htd_mutex_unlock(htd_mutex_lock_t* p_lock)
 {
@@ -198,9 +239,6 @@ void htd_mutex_unlock(htd_mutex_lock_t* p_lock)
         p_lock->val--;
     }
 }
-
-
-
 #endif 
 
 

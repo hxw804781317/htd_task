@@ -70,14 +70,14 @@ int32_t __fifo_read(htd_fifo_t * p_fifo, uint8_t *p_buff, uint32_t buff_size, bo
 
     size_t wpos = p_fifo->write_pos;
     size_t rpos = p_fifo->read_pos;
-    if (rpos >= wpos) {
+	size_t length = (wpos - rpos) & FIFO_INT_MAX;
+    if (length == 0) {
         print_error("name=%s, not data to read. rpos=%u, wpos=%u", p_fifo->p_name, rpos, wpos);
         return 0;
     }
     
     size_t front;
     size_t data_total = p_fifo->buf_size_mask + 1;
-    size_t length = (wpos - rpos) & FIFO_INT_MAX;
     buff_size = MIN(length, buff_size);
     rpos = rpos & p_fifo->buf_size_mask;
     if (rpos + buff_size > data_total) {

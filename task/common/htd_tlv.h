@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #ifndef __HTD_TLV_H__
 #define __HTD_TLV_H__
 
@@ -26,8 +28,9 @@ typedef struct {
 // @brief 查找某个token, 查找到返回的 token.len 不为0
 htd_tlv_token_t htd_tlv_token_find(tlv_int_t find_key, const uint8_t* p_in, uint32_t in_len);
 // @brief 数据解析
+// @param out_len 返回已经解析的数据长度
 // @return 返回解析到的token数量
-uint32_t htd_tlv_token_parser(htd_tlv_token_t* p_token, uint32_t token_count, const uint8_t* p_in, uint32_t in_len);
+uint32_t htd_tlv_token_parser(htd_tlv_token_t* p_token, uint32_t token_count, const uint8_t* p_in, uint32_t in_len, uint32_t* out_len);
 // @brief 对数据进行序列化
 // @param 返回序列化后的数据长度，数据通过p_out带出
 uint32_t htd_tlv_token_serialize(const htd_tlv_token_t* p_token, uint32_t token_count, uint8_t* p_out, uint32_t out_size);

@@ -199,7 +199,8 @@ int32_t __htd_strcmp(const char *v1, const char *v2)
 }
 
 // @brief 字符串对比，忽略字母大小写
-uint32_t __htd_strcasecmp(const char *v1, const char *v2)
+// @return 小于0表示v1<v2, 等于0表示相等, 大于0表示v1>v2(与 strcasecmp 语义一致)
+int32_t __htd_strcasecmp(const char *v1, const char *v2)
 {
     char byte_v1, byte_v2;
     do {
@@ -212,7 +213,7 @@ uint32_t __htd_strcasecmp(const char *v1, const char *v2)
             byte_v2 += ('a' - 'A');
         }
     } while (byte_v1 == byte_v2 && byte_v1 != '\0');
-    return byte_v1 - byte_v2;
+    return (int32_t)(byte_v1 - byte_v2);
 }
 
 // @brief 字符串查找

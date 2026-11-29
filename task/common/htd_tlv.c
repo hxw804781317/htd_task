@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #define DEBUG_LVL   4        // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG   "htd_klv"
 #include "htd_tlv.h"
@@ -131,8 +133,9 @@ htd_tlv_token_t htd_tlv_token_find(tlv_int_t find_key, const uint8_t* p_in, uint
 }
 
 // @brief 数据解析
+// @param out_len 返回已经解析的数据长度
 // @return 返回解析到的token数量
-uint32_t htd_tlv_token_parser(htd_tlv_token_t* p_token, uint32_t token_count, const uint8_t* p_in, uint32_t in_len)
+uint32_t htd_tlv_token_parser(htd_tlv_token_t* p_token, uint32_t token_count, const uint8_t* p_in, uint32_t in_len, uint32_t* out_len)
 {
     tlv_int_t len;
     tlv_int_t key;
@@ -142,6 +145,8 @@ uint32_t htd_tlv_token_parser(htd_tlv_token_t* p_token, uint32_t token_count, co
 
     uint32_t decode_len;
     htd_tlv_token_t* p_start = p_token;
+    const uint8_t* p_data_start = p_in;
+    const uint8_t* p_data_end = p_in;
     while (token_count) {
         decode_len = htd_tlv_tag_decode(p_in, in_len, &key);
         if (decode_len == 0) {
@@ -168,6 +173,11 @@ uint32_t htd_tlv_token_parser(htd_tlv_token_t* p_token, uint32_t token_count, co
         token_count--;
         p_in += len;
         in_len -= len;
+        p_data_end = p_in;
+    }
+
+    if (out_len) {
+        *out_len = p_data_end - p_data_start;
     }
     return p_token - p_start;
 }
@@ -207,10 +217,11 @@ uint32_t htd_tlv_token_serialize(const htd_tlv_token_t* p_token, uint32_t token_
 // @return 返回已经解析的数据长度
 uint32_t htd_tlv_token_parser_one(htd_tlv_token_t* p_token, const uint8_t* p_in, uint32_t in_len) 
 {
-    if (htd_tlv_token_parser(p_token, 1, p_in, in_len)) {
-        return p_token->len + sizeof(uint16_t);
+    uint32_t out_len = 0;
+    if (htd_tlv_token_parser(p_token, 1, p_in, in_len, &out_len) == 0) {
+        return 0;
     }
-    return 0;
+    return out_len;
 }
 
 // @brief 只序列化一个

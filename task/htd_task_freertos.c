@@ -27,22 +27,14 @@ void htd_sleep_ms(uint32_t ms)
 uint32_t htd_time_ms_get(void)
 {
     uint32_t ticks = xTaskGetTickCount();
-    uint32_t time_ms = pdTICKS_TO_MS(ticks);
-    if (time_ms == 0) {
-        time_ms = 1;
-    }
-    return time_ms;
+    return pdTICKS_TO_MS(ticks); 
 }
 
 // @brief 获取系统时间，单位毫秒(中断中调用)
 uint32_t htd_time_ms_get_fisr(void)
 {
     uint32_t ticks = xTaskGetTickCountFromISR();
-    uint32_t time_ms = pdTICKS_TO_MS(ticks);
-    if (time_ms == 0) {
-        time_ms = 1;
-    }
-    return time_ms;
+    return pdTICKS_TO_MS(ticks);
 }
 
 // @brief FreeRTOS 定时器回调句柄
@@ -59,13 +51,14 @@ void* htd_timer_create(const char* name, unsigned int ms, bool is_repeat, void (
     ASSERT(p_param);
     p_param->timer_handler_cb = timer_handler_cb;
     p_param->arg = param;
-    p_param->timer_id = xTimerCreate(name, pdMS_TO_TICKS(ms), is_repeat, param, htd_freertos_timer_handle);
+    p_param->timer_id = xTimerCreate(name, pdMS_TO_TICKS(ms), is_repeat, p_param, htd_freertos_timer_handle);
     if (p_param->timer_id) {
     #if defined(USE_TIMER_LIST_CMD) && (USE_TIMER_LIST_CMD == 1)
         freertos_timer_register(p_param->timer_id);
     #endif
         return p_param->timer_id;
     }
+    htd_free(p_param);
     return NULL;
 }
 
@@ -95,6 +88,7 @@ int htd_timer_start(void *handle)
 // @brief 重启定时器
 void htd_timer_restart(void *handle, unsigned int ms)
 {
+    xTimerChangePeriod((htd_timer_ctrl_t*)handle, ms2tick(ms), ms2tick(ms));
     xTimerStart((htd_timer_ctrl_t*)handle, ms2tick(ms));
 }
 
@@ -130,7 +124,20 @@ void* htd_timer_param_get(void* param)
 // @brief 创建信号量
 htd_sem_t* htd_sem_create(const char* p_name, uint32_t init_count, uint32_t max_count)
 {
+    if (max_count <= 1) {
+        // 二值信号量; FreeRTOS 新建二值信号量初值为0, 需要初值1时补一次 give
+        SemaphoreHandle_t sem = xSemaphoreCreateBinary();
+        if (sem != NULL && init_count > 0) {
+            xSemaphoreGive(sem);
+        }
+        return (htd_sem_t*)sem;
+    }
+#if (configUSE_COUNTING_SEMAPHORES == 1)
+    return (htd_sem_t*)xSemaphoreCreateCounting(max_count, init_count);
+#else
+    print_error("configUSE_COUNTING_SEMAPHORES=0, max_count=%u 退化为二值信号量", max_count);
     return (htd_sem_t*)xSemaphoreCreateBinary();
+#endif
 }
 
 // @brief 删除信号量
@@ -157,12 +164,12 @@ bool htd_sem_give(htd_sem_t* sem)
 bool htd_sem_give_fisr(htd_sem_t* sem)
 {
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    // 从中断中释放信号量
-    if (xSemaphoreGiveFromISR((QueueHandle_t)sem, &xHigherPriorityTaskWoken) == pdTRUE) {
-        // 如果释放信号量导致一个高优先级任务就绪，则请求上下文切换
+    BaseType_t is_ok = xSemaphoreGiveFromISR((QueueHandle_t)sem, &xHigherPriorityTaskWoken);
+    if (is_ok == pdTRUE) {
         portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
+        return true;
     }
-    return true;
+    return false; 
 }
 
 // @brief 重置信号量
@@ -220,7 +227,9 @@ bool htd_mutex_lock_init(htd_mutex_lock_t* p_lock, const char* p_name)
 // @brief 去初始化互斥锁
 int32_t htd_mutex_lock_deinit(htd_mutex_lock_t* p_lock)
 {
-    vSemaphoreDelete(p_lock);
+    // 静态创建的互斥锁(如 xSemaphoreCreateMutexStatic)不允许 vSemaphoreDelete,
+    // 这里只做"去初始化"语义: 不释放内存, 由用户自己管理生命周期
+    (void)p_lock;
     return 0;
 }
 // @brief 创建互斥锁
@@ -392,8 +401,11 @@ void freertos_msgqueue_register(QueueHandle_t handle, const char *name, uint16_t
     node->name   = name;
     node->itemSize = itemSize;
     node->queueLength = queueLength;
+
+    taskENTER_CRITICAL();
     node->next = msgqueue_list;
     msgqueue_list = node;
+    taskEXIT_CRITICAL();
 }
 
 /**

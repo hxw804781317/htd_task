@@ -81,8 +81,8 @@ int htd_base32_encode(const uint8_t* in, int in_len, char* out, int out_size)
     return offset;
 }
 
-// @brief 解码一个字节
-static uint8_t base32_decode_ch(char ch)
+// @brief 解码一个字符，非法字符返回 -1
+static int base32_decode_ch(char ch)
 {
     if (ch > 'A' - 1 && ch < 'Z' + 1) {
         return ch - 'A';
@@ -93,35 +93,41 @@ static uint8_t base32_decode_ch(char ch)
     if (ch > '1' && ch < '8') {
         return ch - '2' + 26;
     }
-    return 0;
+    return -1;
 }
 
 // @brief base32 解码
-// @return 成功返回编码后的长度，失败返回0
+// @return 成功返回解码后的长度，失败返回0
 int htd_base32_decode(const char* in, int in_len, uint8_t* out, int out_size)
 {
     int i;
     int offset = 0;
-    uint8_t bit5val;
-    uint8_t count = 0;
+    int bits = 0;
+    uint32_t acc = 0;
     
     ASSERT(in && out && in_len > 0);
 
-    out[offset] = 0;
     for (i=0; i<in_len; i++) {
-        count &= 0x07;
-        bit5val = base32_decode_ch(in[i]);
-        
-        if (count <= 3) {
-            out[offset] |= (bit5val << (3 - count));
-            count += 5;
-            if (count > 7) {
-                out[++offset] = 0;
+        int val;
+
+        if (in[i] == '=') {
+            break;                          // 填充字符: 其后的内容全部忽略
+        }
+
+        val = base32_decode_ch(in[i]);
+        if (val < 0) {
+            return 0;                       // 非法字符
+        }
+
+        acc = (acc << 5) | (uint32_t)val;
+        bits += 5;
+        if (bits >= 8) {
+            bits -= 8;
+            if (offset >= out_size) {
+                return 0;                   // 输出缓冲区不足, 不越界写
             }
-        } else {
-            out[offset] |= (bit5val >> (count - 3));
-            out[++offset] = (bit5val << (11 - count));
-            count += 5;
+            out[offset++] = (uint8_t)((acc >> bits) & 0xFF);
+            acc &= (1u << bits) - 1;        // 只保留尚未输出的低位
         }
     }
     return offset;

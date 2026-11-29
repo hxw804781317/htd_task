@@ -125,7 +125,9 @@ int htd_base64_encode(const uint8_t *p_src, uint32_t src_len, uint8_t* p_dst, in
             offset += nfrom;
         }
     }
-    p_dst[offset++] = 0;
+    if (offset < dst_size) {
+        p_dst[offset] = 0;
+    }
     return (offset);
 }
 

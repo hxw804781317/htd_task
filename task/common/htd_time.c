@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #define DEBUG_LVL   4       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG   "time"
 #include "htd_task.h"
@@ -223,7 +225,7 @@ uint32_t htd_timestamps_distance(uint32_t timestamps, uint8_t hour, uint8_t minu
     
     timestamps %= ONEDAY_SECONDS;
     dst_timestamps = hour * 3600 + minute * 60;
-    if (dst_timestamps > timestamps) {
+    if (dst_timestamps >= timestamps) { 
         return dst_timestamps - timestamps;
     } else {
         return dst_timestamps + ONEDAY_SECONDS - timestamps;
@@ -234,13 +236,15 @@ uint32_t htd_timestamps_distance(uint32_t timestamps, uint8_t hour, uint8_t minu
 htd_time_t htd_time_after_nday_get(const htd_time_t *p_time, int16_t n)
 {
     bool is_lpyr;
+	uint32_t day;
     htd_time_t next_time;
     htd_memcpy(&next_time, p_time, sizeof(htd_time_t));
     is_lpyr = IS_LEAP_YEAR(next_time.year);
     if (n >= 0) {
         while (n--) {
-            next_time.day++;
-            if (next_time.day > htd_month_days(is_lpyr, next_time.month)) {
+            day = next_time.day; 
+            day++;
+            if (day > htd_month_days(is_lpyr, next_time.month)) {
                 next_time.day = 1;
                 next_time.month++;
                 if (next_time.month > 12) {
@@ -248,6 +252,8 @@ htd_time_t htd_time_after_nday_get(const htd_time_t *p_time, int16_t n)
                     next_time.year++;
                     is_lpyr = IS_LEAP_YEAR(next_time.year);
                 }
+            } else {
+                next_time.day = day;
             }
             next_time.wday++;
             if (next_time.wday >= 7) {
@@ -256,15 +262,17 @@ htd_time_t htd_time_after_nday_get(const htd_time_t *p_time, int16_t n)
         }
     } else {
         while (n++) {
-            next_time.day--;
-            if (next_time.day == 0) {
+            day = next_time.day; 
+            if (day <= 1) {
                 next_time.month--;
-                if (next_time.month == 0) {
+                if (next_time.month == 0 || next_time.month > 12) {
                     next_time.year--;
                     is_lpyr = IS_LEAP_YEAR(next_time.year);
                     next_time.month = 12;
                 }
                 next_time.day = htd_month_days(is_lpyr, next_time.month);
+            } else {
+                next_time.day = day - 1;
             }
             if (next_time.wday == 0) {
                 next_time.wday = 6;

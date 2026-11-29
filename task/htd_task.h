@@ -306,7 +306,7 @@ char *__htd_strncpy(char *dst, const char *src, size_t n);
 // @brief 字符串比较
 int32_t __htd_strcmp(const char *v1, const char *v2);
 // @brief 字符串对比，忽略字母大小写
-uint32_t __htd_strcasecmp(const char *v1, const char *v2);
+int32_t __htd_strcasecmp(const char *v1, const char *v2);
 // @brief 字符串查找
 char *__htd_strstr(const char *v1, const char *v2);
 // @brief 判断内存每个字节是否都是 val

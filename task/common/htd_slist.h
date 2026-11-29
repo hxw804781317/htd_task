@@ -77,7 +77,7 @@ __STATIC_INLINE htd_slist_t* htd_slist_replace(htd_slist_t *p_slist, htd_slist_t
     while (p_node->next) {
         if (compare_func(p_node->next, p_replace_node)) {
             p_replace = p_node->next;
-            p_replace_node = p_node->next->next;
+            p_replace_node->next = p_replace->next;
             p_node->next = p_replace_node;
             return p_replace;
         }

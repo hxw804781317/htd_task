@@ -76,7 +76,12 @@ static uint32_t win32_sdl2_timer_handle(Uint32 interval, void *param)
     sdl2_timer_t* p_timer = (sdl2_timer_t*)param;
     if (p_timer->flag == SDL2_TIMER_FLAG) {
         p_timer->timeout_handle(p_timer->param);
-        return p_timer->interval_ms;
+        if (p_timer->is_repeat) {
+            return p_timer->interval_ms;
+        }
+        // 一次性定时器: 返回0让 SDL 停止, 同时清标志, 避免 is_active 误报
+        p_timer->id = 0;
+        p_timer->flag = 0;
     }
     return 0;
 }
@@ -98,12 +103,15 @@ void* htd_timer_create(const char* name, unsigned int ms, bool is_repeat, void (
 void htd_timer_destroy(void* handle)
 {
     sdl2_timer_t* p_timer = (sdl2_timer_t*)handle;
-    if (SDL_RemoveTimer(p_timer->id)) {
-        p_timer->flag = 0;
-        htd_free(p_timer);
+    if (p_timer == NULL) {
         return ;
     }
-    ASSERT(0);
+    if (p_timer->id != 0) {         // 未 start / 一次性定时器已到期时 id 为 0, 不能当作错误
+        SDL_RemoveTimer(p_timer->id);
+        p_timer->id = 0;
+    }
+    p_timer->flag = 0;
+    htd_free(p_timer);
 }
 // @brief 启动定时器
 // @return 成功返回0，失败返回-1
@@ -316,7 +324,7 @@ int32_t htd_mq_urgent(htd_msg_queue_t* p_mq, void *buffer, uint32_t size)
 }
 
 // @brief 接收消息
-int32_t htd_mq_recv(htd_msg_queue_t*     p_mq, void *buffer, uint32_t size, int32_t timeout_ms)
+int32_t htd_mq_recv(htd_msg_queue_t* p_mq, void *buffer, uint32_t size, int32_t timeout_ms)
 {
     ASSERT(p_mq);
     ASSERT(size >= p_mq->msg_size);
@@ -334,7 +342,7 @@ int32_t htd_mq_recv(htd_msg_queue_t*     p_mq, void *buffer, uint32_t size, int3
         return -1;
     }
     rpos = p_mq->msg_rpos % p_mq->msg_max;
-    htd_memcpy(buffer, &p_mq->msg_buff[rpos * p_mq->msg_size], size);
+    htd_memcpy(buffer, &p_mq->msg_buff[rpos * p_mq->msg_size], p_mq->msg_size);
     p_mq->msg_rpos++;
     htd_mutex_unlock(p_mq->lock);
     return 0;

@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Daven <804781317@qq.com>
 // SPDX-License-Identifier: MIT
+#define DEBUG_LVL       4
+#define DEBUG_TAG       "base16"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -28,19 +30,23 @@ int htd_base16_encode(const uint8_t* p_in, uint32_t in_len, uint8_t* p_out, uint
     return offset;
 }
 
+// @brief 单个字符转半字节, 非法字符返回0xff
+static uint8_t base16_nibble_get(uint8_t ch)
+{
+    if (ch >= '0' && ch <= '9') {
+        return (uint8_t)(ch - '0');
+    } else if (ch >= 'A' && ch <= 'F') {
+        return (uint8_t)(ch - 'A' + 10);
+    } else if (ch >= 'a' && ch <= 'f') {
+        return (uint8_t)(ch - 'a' + 10);
+    }
+    return 0xff;
+}
+
 // @brief base16 解码；"01ab"->0x01ab
 // @return 成功返回编码后的长度，失败返回0
 int htd_base16_decode(const uint8_t* p_in, uint32_t in_len, uint8_t* p_out, uint32_t out_size)
 {
-    static const unsigned char base16_decode_table[] = {
-        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, /*8 = '0'-'7'*/
-        0x08, 0x09, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, /*2 = '8'-'9'*/
-        0xFF, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0xFF, /*6 = 'A'-'F'*/
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-        0xFF, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0xFF  /*6 = 'a'-'f' (same as 'A'-'F')*/
-    };
     uint8_t hi, lo;
     uint32_t i;
 
@@ -49,11 +55,13 @@ int htd_base16_decode(const uint8_t* p_in, uint32_t in_len, uint8_t* p_out, uint
 
     in_len >>= 1;
     for (i=0; i<in_len; ++i) {
-        hi = *p_in++;
-        lo = *p_in++;
-        hi = (hi & 0x7f) - 0x30;
-        lo = (lo & 0x7f) - 0x30;
-        *p_out++ = ((base16_decode_table[hi] << 4) & 0xf0) | (base16_decode_table[lo] & 0x0f);
+        hi = base16_nibble_get(*p_in++);
+        lo = base16_nibble_get(*p_in++);
+        if (hi > 0x0f || lo > 0x0f) {
+            print_error("base16 decode failed. invalid char at index %d", i * 2);
+            return 0;
+        }
+        *p_out++ = (uint8_t)((hi << 4) | lo);
     }
     return in_len;
 }

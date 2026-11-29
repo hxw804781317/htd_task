@@ -69,7 +69,7 @@ static uint32_t htd_nonos_timer_ex(htd_list_head_t* p_timer_list)
     uint32_t now_ms = htd_time_ms_get();
     htd_list_node_t *p_pos = p_timer_list->next;
     nonos_timer_node_t *p_node = htd_list_entry(p_pos, nonos_timer_node_t, node);
-    if (now_ms >= p_node->reach_ms && htd_time_ms_diff(now_ms, p_node->reach_ms) < 0x7fffffff) {
+    if (htd_time_ms_diff(now_ms, p_node->reach_ms) < 0x7fffffff) {      // 用差值判断, 兼容 32 位回绕
         htd_list_del(p_pos);
         if (p_node->is_repeat) {
             // 重复事件，重新加到队列中
@@ -167,8 +167,8 @@ bool htd_task_load_timer_function(bool is_repeat, uint32_t timeout_ms, htd_task_
     htd_list_insert_before(&p_new->node, p_pos);
     print_debug("add timer. timeout_ms=%u, reach_ms=%u, now_ms=%u", timeout_ms, reach_ms, now_ms);
 
-    // 第一个
-    if (p_pos == m_timer_list.next) {
+    // 新定时器排到了队头才需要唤醒调度
+    if (&p_new->node == m_timer_list.next) {
         htd_task_load_function(NULL, NULL);
     }
     return true;
@@ -349,7 +349,8 @@ static int32_t htd_nonos_pop(nonos_func_t* p_info)
 {
     size_t rpos = m_task_fifo.rpos;
     size_t wpos = m_task_fifo.wpos;
-    if (rpos >= wpos) {
+    uint32_t length = (uint32_t)(wpos - rpos);
+    if (length == 0 || length > (HTD_TASK_FIFO_MASK + 1U)) {
         return -1;
     }
 
@@ -368,6 +369,12 @@ void htd_task_sch_loop(htd_task_sleep_handle_t sleep_handle)
     for (;;) {
         while (htd_nonos_urgent_ex(&m_urgent_slist));          // 执行紧急事件
         if (0 == htd_nonos_pop(&task)) {        // 执行队列事件
+            if (task.func_handle == NULL) {     // 空回调: 直接丢弃, 避免野指针调用导致死机
+                if (task.p_param) {
+                    htd_free(task.p_param);
+                }
+                continue;
+            }
             if (task.type == 0) {
                 htd_task_timeout_handle_t handle = (htd_task_timeout_handle_t)task.func_handle;
                 print_log("func[0x%08x] start. time_ms=%u", handle, htd_time_ms_get());
@@ -451,8 +458,8 @@ static void task_timer_list_insert(nonos_timer_node_t* p_timer, uint32_t now_ms)
     }
     // 插入到p_pos前面
     htd_list_insert_before(&p_timer->node, p_pos);
-    // 第一个
-    if (p_pos == m_timer_list.next) {
+    // 新定时器排到了队头才需要唤醒调度
+    if (&p_timer->node == m_timer_list.next) {
         htd_task_load_function(NULL, NULL);
     }
 }
@@ -499,6 +506,12 @@ int htd_timer_start(void *handle)
     nonos_timer_node_t* p_timer = (nonos_timer_node_t*)handle;
     uint32_t now_ms = htd_time_ms_get();
     
+    // 已经在运行队列，原地重启到同一个超时时间
+    if (htd_timer_is_active(p_timer)) {
+        htd_timer_restart(p_timer, p_timer->timeout_ms);
+        return 0;
+    }
+
     // 添加到 standby 队列
     task_timer_standby_list_append(p_timer);
     
@@ -555,7 +568,7 @@ void htd_timer_stop(void *handle)
 // @brief 删除软件定时器
 void htd_timer_delete(void* handle)
 {
-    htd_timer_stop(handle);
+    htd_timer_destroy(handle);
 }
 
 // @brief 销毁软件定时器
