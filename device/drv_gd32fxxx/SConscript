@@ -1,0 +1,32 @@
+import os
+from building import *
+
+# get current dir path
+cwd = GetCurrentDir()
+objs = []
+
+# init src and inc vars
+src = []
+inc = [cwd]
+
+if GetDepend('SOC_SERIES_GD32F1'):
+    src = src + Glob('./*.c')
+    src += Glob('./gd32f1/*.c');
+    inc += [cwd + '/gd32f1'];
+elif GetDepend('SOC_SERIES_GD32F2'):
+    src = src + Glob('./*.c')
+    src += Glob('./gd32f2/*.c');
+    inc += [cwd + '/gd32f2'];
+elif GetDepend('SOC_SERIES_GD32F3'):
+    src = src + Glob('./*.c')
+    src += Glob('./gd32f3/*.c');
+    inc += [cwd + '/gd32f3'];
+elif GetDepend('SOC_SERIES_GD32F4'):
+    src = src + Glob('./*.c')
+    src += Glob('./gd32f4/*.c');
+    inc += [cwd + '/gd32f4'];
+else:
+    Return('objs')
+    
+objs = DefineGroup('htd_device', src, depend = [], CPPPATH = inc, LOCAL_CCFLAGS = '')            
+Return('objs')
