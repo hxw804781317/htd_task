@@ -30,17 +30,23 @@ char* htd_vfs_skip_ch(const char* p_data, char ch)
 // @brief 路径往前一级
 char* htd_vfs_path_up_one(const char* p_path, uint32_t path_len)
 {
+    if (path_len <= 1) {
+        return (char*)p_path;       // 已在根目录，继续 .. 仍停在 /
+    }
     const char* p_end = p_path + path_len - 1;
     if (*p_end == '/') {
+        if (p_end == p_path) {
+            return (char*)p_path;
+        }
         p_end--;
     }
-    while (p_end >= p_path) {
+    while (p_end > p_path) {
         if (p_end[0] == '/') {
             return (char*)p_end;
         }
         p_end--;
     }
-    return NULL;
+    return (char*)p_path;           // 已到根，钳制为 /
 }
 
 // @brief 路径下一级
@@ -73,8 +79,13 @@ char *htd_vfs_path_linux_standard(const char *p_dirpath, const char *p_filename)
     char *p_fullpath;
     uint32_t fullpath_len = 0;
     uint32_t filename_len = htd_strlen(p_filename) + 1;
+    uint32_t dirpath_len = htd_strlen(p_dirpath);
+    uint32_t total_len = (p_filename[0] != '/') ? (dirpath_len + 1 + filename_len) : filename_len;
+    if (total_len > VFS_PATH_MAX) {
+        return NULL;
+    }
     if (p_filename[0] != '/')  {
-        fullpath_len = htd_strlen(p_dirpath) + 1 + filename_len;
+        fullpath_len = dirpath_len + 1 + filename_len;
         p_fullpath = (char *)htd_malloc(fullpath_len);
         if (p_fullpath == NULL) {
             return NULL;

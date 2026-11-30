@@ -165,7 +165,7 @@ __STATIC_INLINE uint32_t vfs_norflash_erase_unit_get(void)
 #endif /*defined(HTD_VFS_USING_NORFLASH_DEV) && defined(HTD_USING_NORFLASH)*/
 
 
-#if defined(HTD_VFS_USING_NORFLASH_DEV) && defined(HTD_USING_SDCARD)
+#if defined(HTD_VFS_USING_SDCARD_DEV) && defined(HTD_USING_SDCARD)
 //////////////////////////////////////////////////////////////////////
 #include "htd_device.h"
 

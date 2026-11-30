@@ -216,7 +216,33 @@ static int vfs_fatfs_statfs(htd_vfs_t *p_vfs, htd_vfs_statfs_t *p_statfs)
 // @brief IO 控制
 static int vfs_fatfs_ioctl(htd_vfs_fd_t *p_fd, int cmd, void *args)
 {
-    return -ERROR_CODE_INVALID_STATE;
+    if (p_fd->type == FT_DIRECTORY) {
+        return -ERROR_CODE_INVALID_STATE;
+    }
+
+    FIL *p_file = (FIL*)p_fd->data;
+    ASSERT(p_file);
+
+    if (cmd == VFS_F_TRUNCATE) {
+        const htd_vfs_off_t length = *(const htd_vfs_off_t*)args;
+        if (length < 0) {
+            return -ERROR_CODE_INVALID_PARAM;
+        }
+        FRESULT ret = f_lseek(p_file, (FSIZE_t)length);
+        if (ret == FR_OK) {
+            ret = f_truncate(p_file);
+        }
+        if (ret == FR_OK) {
+            // 立即同步目录项，保证 open 期间 stat 也能看到新大小
+            ret = f_sync(p_file);
+        }
+        if (ret != FR_OK) {
+            return -ret;
+        }
+        p_fd->size = f_size(p_file);
+        return 0;
+    }
+    return -ERROR_CODE_NOT_SUPPORTED;
 }
 
 // @brief 读数据
@@ -275,7 +301,33 @@ static int vfs_fatfs_flush(htd_vfs_fd_t *p_fd)
 static htd_vfs_off_t vfs_fatfs_lseek(htd_vfs_fd_t *p_fd, htd_vfs_off_t offset)
 {
     if (p_fd->type == FT_DIRECTORY) {
-        return -ERROR_CODE_INVALID_STATE;
+        FATFS_DIR *p_dir = (FATFS_DIR *)p_fd->data;
+        ASSERT(p_dir);
+        if (offset < 0) {
+            return -ERROR_CODE_INVALID_PARAM;
+        }
+
+        // FatFS 目录流不支持随机定位：重开目录并顺序跳过 offset 个目录项
+        char* p_dirpath = fatfs_logic_path_dup(p_fd->p_vfs, p_fd->path);
+        FRESULT ret = f_closedir(p_dir);
+        if (ret == FR_OK) {
+            ret = f_opendir(p_dir, p_dirpath);
+        }
+        htd_free(p_dirpath);
+        if (ret != FR_OK) {
+            return -ret;
+        }
+
+        FILINFO file_info;
+        htd_vfs_off_t index = 0;
+        while (index < offset) {
+            ret = f_readdir(p_dir, &file_info);
+            if (ret != FR_OK || file_info.fname[0] == 0) {
+                break;
+            }
+            index++;
+        }
+        return (ret == FR_OK) ? index : -ret;
     }
 
     FIL *p_file = (FIL*)p_fd->data;
@@ -346,20 +398,16 @@ static int vfs_fatfs_open(htd_vfs_fd_t *p_fd)
     }
     
     BYTE mode = FA_READ;
-    if (p_fd->flags & O_WRONLY) {
+    if ((p_fd->flags & O_ACCMODE) != O_RDONLY) {
         mode |= FA_WRITE;
-    }
-    if ((p_fd->flags & O_ACCMODE) & O_RDWR) {
-        mode |= FA_WRITE;
-    }
-    if (p_fd->flags & O_CREAT) {
-        mode |= FA_OPEN_ALWAYS;
     }
     if (p_fd->flags & O_TRUNC) {
         mode |= FA_CREATE_ALWAYS;
-    }
-    if (p_fd->flags & O_EXCL) {
+    } else if ((p_fd->flags & (O_CREAT | O_EXCL)) == (O_CREAT | O_EXCL)) {
+        // O_CREAT|O_EXCL 要求目标必须不存在
         mode |= FA_CREATE_NEW;
+    } else if (p_fd->flags & O_CREAT) {
+        mode |= FA_OPEN_ALWAYS;
     }
     
     FIL* p_file = (FIL*)htd_malloc(sizeof(FIL));
@@ -445,8 +493,27 @@ static int vfs_fatfs_unlink(htd_vfs_t *p_vfs, const char *p_path)
 static int vfs_fatfs_rename(htd_vfs_t *p_vfs, const char *oldpath, const char *newpath)
 {
     char* p_oldfilepath = fatfs_logic_path_dup(p_vfs, oldpath);
-    FRESULT ret = f_rename(p_oldfilepath, newpath);
+    char* p_newfilepath = fatfs_logic_path_dup(p_vfs, newpath);
+    if (htd_strcmp(p_oldfilepath, p_newfilepath) == 0) {
+        htd_free(p_oldfilepath);
+        htd_free(p_newfilepath);
+        return 0;
+    }
+
+    // f_rename 目标已存在时返回 FR_EXIST，按 POSIX rename 语义先删除目标
+    FILINFO file_info;
+    FRESULT ret = f_stat(p_newfilepath, &file_info);
+    if (ret == FR_OK) {
+        ret = f_unlink(p_newfilepath);
+    } else if (ret == FR_NO_FILE || ret == FR_NO_PATH) {
+        ret = FR_OK;
+    }
+    if (ret == FR_OK) {
+        ret = f_rename(p_oldfilepath, p_newfilepath);
+    }
+
     htd_free(p_oldfilepath);
+    htd_free(p_newfilepath);
     return -ret;
 }
 HTD_VFS_API_REGISTER(HTD_VFS_TYPE_ELM_FATFS, \

@@ -165,16 +165,26 @@ static int32_t vfs_fopen_mode2flags(const char* mode)
     int32_t flags = O_BINARY|O_RDONLY;
     bool w = 0;
     bool a = 0;
+    bool plus = 0;
     while (*mode) {
         char ch = *mode++;
         if (ch == 'w') {
             w = 1;
         } else if (ch == 'a') {
             a = 1;
+        } else if (ch == '+') {
+            plus = 1;
         }
     }
+
+    // 先确定读写权限：'+' 为读写，w/a 默认只写，r 默认只读
+    if (plus) {
+        flags = (flags & ~O_ACCMODE) | O_RDWR;
+    } else if (w || a) {
+        flags = (flags & ~O_ACCMODE) | O_WRONLY;
+    }
     if (w) {
-        flags |= O_CREAT|O_RDWR|O_TRUNC;
+        flags |= O_CREAT|O_TRUNC;
     }
     if (a) {
         flags |= O_APPEND|O_CREAT;
@@ -243,6 +253,18 @@ ssize_t htd_vfs_fwrite(htd_vfs_fd_t *p_fd, const void *p_buff, size_t buff_len)
     }
     if (p_fd->p_vfs->f_write == NULL) {
         return -ERROR_CODE_INVALID_STATE;
+    }
+	// O_APPEND 每次写都定位到文件末尾
+    if (p_fd->flags & O_APPEND) {
+        p_fd->pos = p_fd->size;     
+        // 同步后端文件指针，避免中间 seek 后追加写落到旧位置
+        if (p_fd->p_vfs->f_lseek != NULL) {
+            htd_vfs_off_t pos = p_fd->p_vfs->f_lseek(p_fd, p_fd->pos);
+            if (pos < 0) {
+                return pos;
+            }
+            p_fd->pos = pos;
+        }
     }
     
     ssize_t result = p_fd->p_vfs->f_write(p_fd, p_buff, buff_len);
@@ -441,7 +463,7 @@ int htd_vfs_file_ioctl(int file_id, int cmd, void *args)
                 return p_fd->flags; 
             }
             case F_SETFL: {
-                int flags = (int)args;
+                int flags = (int)(intptr_t)args;
                 int mask  = O_NONBLOCK | O_APPEND;
                 flags &= mask;
                 p_fd->flags &= ~mask;
@@ -475,7 +497,11 @@ int htd_vfs_file_getdents(int file_id, htd_vfs_dirent_t *p_dir)
         return -ERROR_CODE_INVALID_PARAM;
     }
     if (p_fd->p_vfs->f_getdents) {
-        return p_fd->p_vfs->f_getdents(p_fd, p_dir);
+        int ret = p_fd->p_vfs->f_getdents(p_fd, p_dir);
+        if (ret > 0) {
+            p_fd->pos++;
+        }
+        return ret;
     }
     return -ERROR_CODE_INVALID_STATE;
 }
@@ -852,32 +878,36 @@ int htd_vfs_mkdir(const char *p_path)
 // @brief 创建对应的文件路径
 bool htd_vfs_mkdir_pp(const char* p_path)
 {
-    const char *p_ptr, *p_start;
-    char dir[64];
-    uint8_t len;
+    char dir[VFS_PATH_MAX];
+    size_t path_len;
 
-    if (p_path[0] != '/') {
+    if (p_path == NULL || p_path[0] != '/') {
         return false;
     }
-    
-    if (0 == access(p_path, 0)) {
-        return true;
+    path_len = htd_strlen(p_path);
+    if (path_len >= sizeof(dir)) {
+        return false;
     }
-    
-    p_start = p_path + 1;
-    while (1) {
-        p_ptr = strchr(p_start, '/');
-        if (p_ptr == NULL) {
+    htd_memcpy(dir, p_path, path_len + 1);
+
+    for (char *p = dir + 1; ; ++p) {
+        while (*p != 0 && *p != '/') {
+            ++p;
+        }
+        char ch = *p;
+        *p = 0;
+        if (dir[0] != 0 && access(dir, 0) != 0) {
+            if (htd_vfs_mkdir(dir) != 0) {
+                *p = ch;
+                return false;
+            }
+        }
+        *p = ch;
+        if (ch == 0) {
             break;
         }
-        
-        len = p_ptr - p_path;
-        htd_memcpy(dir, p_path, len);
-        dir[len] = 0;
-        htd_vfs_mkdir(dir);
-        p_start = p_ptr + 1;
     }
-    return true;
+    return access(p_path, 0) == 0;
 }
 
 // @brief 删除文件夹以及文件夹里面所有文件
@@ -1017,7 +1047,7 @@ long htd_vfs_dir_tell(DIR *p_dir)
     if (p_fd == NULL) {
         return -1;
     }
-    return p_fd->pos - p_dir->num + p_dir->cur;
+    return p_fd->pos;
 }
 
 // @brief 文件夹下所有文件大小(涉及到递归)

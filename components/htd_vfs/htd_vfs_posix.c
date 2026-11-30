@@ -189,8 +189,18 @@ int chdir(const char *path)
 // @brief 获取当前的工作目录，等同命令行pwd
 char *getcwd(char *buf, size_t size)
 {
+    if (buf == NULL || size == 0) {
+        return NULL;
+    }
     htd_vfs_lock();
-    htd_strncpy(buf, htd_vfs_work_dir_get(), size);
+    const char *work_dir = htd_vfs_work_dir_get();
+    size_t len = htd_strlen(work_dir);
+    if (len + 1 > size) {
+        htd_vfs_unlock();
+        return NULL;
+    }
+    htd_memcpy(buf, work_dir, len);
+    buf[len] = 0;
     htd_vfs_unlock();
     return buf;
 }

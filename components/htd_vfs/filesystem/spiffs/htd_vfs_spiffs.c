@@ -76,7 +76,7 @@ spiffs* vfs_spiffs_create(uint32_t log_page_size)
     p_spifs->user_data = p_user_data;
     //p_spifs->config_magic = SPIFFS_CONFIG_MAGIC;
     p_user_data->lock = vfs_mutex_lock_create("spiffs");
-    VFS_ASSERT(p_user_data->lock);
+    ASSERT(p_user_data->lock);
     return p_spifs;
 }
 
@@ -136,7 +136,7 @@ static int vfs_spiffs_mount(htd_vfs_t *p_vfs, const void *data)
 static int vfs_spiffs_unmount(htd_vfs_t *p_vfs)
 {
     spiffs *p_spifs = (spiffs *)p_vfs->p_fs_dev;
-    VFS_ASSERT(p_spifs);
+    ASSERT(p_spifs);
     // 卸载
     SPIFFS_unmount(p_spifs);
     vfs_spiffs_destroy(p_spifs);
@@ -147,7 +147,7 @@ static int vfs_spiffs_unmount(htd_vfs_t *p_vfs)
 static int vfs_spiffs_statfs(htd_vfs_t *p_vfs, htd_vfs_statfs_t *p_buff)
 {
     spiffs *p_spifs = (spiffs *)p_vfs->p_fs_dev;
-    VFS_ASSERT(p_spifs);
+    ASSERT(p_spifs);
 
     uint32_t total = 0;
     uint32_t used = 0;
@@ -156,10 +156,13 @@ static int vfs_spiffs_statfs(htd_vfs_t *p_vfs, htd_vfs_statfs_t *p_buff)
         return ret;
     }
     
-    // 填充信息
-    p_buff->f_bfree = total - used;
-    p_buff->f_blocks = total / p_spifs->cfg.log_block_size;
-    p_buff->f_bsize = total;
+    // 填充信息：f_blocks/f_bfree 的单位是块，f_bsize 是每块字节数
+    uint32_t block_size = p_spifs->cfg.log_block_size;
+    uint32_t total_blocks = total / block_size;
+    uint32_t used_blocks = (used + block_size - 1) / block_size;
+    p_buff->f_bsize = block_size;
+    p_buff->f_blocks = total_blocks;
+    p_buff->f_bfree = (used_blocks < total_blocks) ? (total_blocks - used_blocks) : 0;
     return 0;
 }
 
@@ -175,7 +178,7 @@ static int vfs_spiffs_read(htd_vfs_fd_t *p_fd, void *p_buff, size_t buff_len)
     if (p_fd->type == FT_DIRECTORY) {
         return -ERROR_CODE_INVALID_FLAGS; 
     }
-    return SPIFFS_read((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->fd, p_buff, buff_len);
+    return SPIFFS_read((spiffs*)p_fd->p_vfs->p_fs_dev, (spiffs_file)(intptr_t)p_fd->data, p_buff, buff_len);
 }
 
 // @brief 写数据
@@ -184,7 +187,7 @@ static int vfs_spiffs_write(htd_vfs_fd_t *p_fd, const void *p_buff, size_t buff_
     if (p_fd->type == FT_DIRECTORY) {
         return -ERROR_CODE_INVALID_FLAGS;
     }
-    return SPIFFS_write((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->fd, (void*)p_buff, buff_len);
+    return SPIFFS_write((spiffs*)p_fd->p_vfs->p_fs_dev, (spiffs_file)(intptr_t)p_fd->data, (void*)p_buff, buff_len);
 }
 
 // @brief 刷新文件
@@ -193,25 +196,43 @@ static int vfs_spiffs_flush(htd_vfs_fd_t *p_fd)
     if (p_fd->type == FT_DIRECTORY) {
         return -ERROR_CODE_INVALID_FLAGS;
     }
-    return SPIFFS_fflush((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->fd);
+    return SPIFFS_fflush((spiffs*)p_fd->p_vfs->p_fs_dev, (spiffs_file)(intptr_t)p_fd->data);
 }
 
 // @brief 文件位置
-static int vfs_spiffs_lseek(htd_vfs_fd_t *p_fd, size_t offset)
+static htd_vfs_off_t vfs_spiffs_lseek(htd_vfs_fd_t *p_fd, htd_vfs_off_t offset)
 {
-    if (p_fd->type == FT_DIRECTORY) {
-        return -ERROR_CODE_INVALID_FLAGS;
+    if (offset < 0) {
+        return -ERROR_CODE_INVALID_PARAM;
     }
-    return SPIFFS_lseek((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->fd, offset, SPIFFS_SEEK_SET);
+    if (p_fd->type == FT_DIRECTORY) {
+        // 仅支持根目录 rewind；平坦文件系统不需要按条目 seek
+        if (offset != 0) {
+            return -ERROR_CODE_NOT_SUPPORTED;
+        }
+        spiffs_DIR *p_dir = (spiffs_DIR*)p_fd->data;
+        ASSERT(p_dir);
+        SPIFFS_closedir(p_dir);
+        htd_memset(p_dir, 0, sizeof(spiffs_DIR));
+        if (SPIFFS_opendir((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->path, p_dir) == NULL) {
+            return -ERROR_CODE_INVALID_STATE;
+        }
+        return 0;
+    }
+    return SPIFFS_lseek((spiffs*)p_fd->p_vfs->p_fs_dev, (spiffs_file)(intptr_t)p_fd->data, (s32_t)offset, SPIFFS_SEEK_SET);
 }
 
 // @brief 关闭
 static int vfs_spiffs_close(htd_vfs_fd_t *p_fd)
 {
     if (p_fd->flags & O_DIRECTORY) {
-        return SPIFFS_closedir((spiffs_DIR*)p_fd->data);
+        spiffs_DIR *p_dir = (spiffs_DIR*)p_fd->data;
+        int32_t ret = SPIFFS_closedir(p_dir);
+        htd_free(p_dir);
+        p_fd->data = NULL;
+        return ret;
     } else {
-        return SPIFFS_close((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->fd);
+        return SPIFFS_close((spiffs*)p_fd->p_vfs->p_fs_dev, (spiffs_file)(intptr_t)p_fd->data);
     }
 }
 
@@ -219,14 +240,28 @@ static int vfs_spiffs_close(htd_vfs_fd_t *p_fd)
 static int vfs_spiffs_open(htd_vfs_fd_t *p_fd)
 {
     if (p_fd->flags & O_DIRECTORY) {
+        // SPIFFS 是平坦文件系统，没有真实目录；仅允许打开根目录
+        if (htd_strcmp(p_fd->path, "/") != 0 && htd_strcmp(p_fd->path, "") != 0) {
+            return -ERROR_CODE_NOT_SUPPORTED;
+        }
         spiffs_DIR* p_dir = (spiffs_DIR*)htd_malloc(sizeof(spiffs_DIR));
         if (p_dir == NULL) {
             return -ERROR_CODE_NO_MEM;
         }
-        SPIFFS_opendir((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->path, p_dir);
+        if (SPIFFS_opendir((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->path, p_dir) == NULL) {
+            htd_free(p_dir);
+            return -ERROR_CODE_INVALID_STATE;
+        }
         p_fd->data = p_dir;
         return 0;
     } 
+
+    if ((p_fd->flags & O_CREAT) && (p_fd->flags & O_EXCL)) {
+        spiffs_stat exist_stat;
+        if (SPIFFS_stat((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->path, &exist_stat) == 0) {
+            return -ERROR_CODE_INVALID_STATE;
+        }
+    }
 
     spiffs_flags flags = 0;
     if (p_fd->flags & O_CREAT) {
@@ -235,16 +270,16 @@ static int vfs_spiffs_open(htd_vfs_fd_t *p_fd)
     if (p_fd->flags & O_APPEND) {
         flags |= SPIFFS_O_APPEND;
     }
-    if (p_fd->flags & O_WRONLY) {
-        flags |= SPIFFS_O_WRONLY;
-    }
     if (p_fd->flags & O_RDWR) {
         flags |= SPIFFS_O_RDWR;
+    } else if (p_fd->flags & O_WRONLY) {
+        flags |= SPIFFS_O_WRONLY;
+    } else {
+        flags |= SPIFFS_O_RDONLY;
     }
     if (p_fd->flags & O_TRUNC) {
         flags |= SPIFFS_O_TRUNC;
     }
-    flags |= SPIFFS_O_RDONLY;
     int32_t fd = SPIFFS_open((spiffs*)p_fd->p_vfs->p_fs_dev, p_fd->path, flags, 0);
     if (fd < 0) {
         return fd;
@@ -252,7 +287,7 @@ static int vfs_spiffs_open(htd_vfs_fd_t *p_fd)
     
     spiffs_stat stat_val;
     SPIFFS_fstat((spiffs*)p_fd->p_vfs->p_fs_dev, fd, &stat_val);
-    p_fd->fd = fd;
+    p_fd->data = (void*)(intptr_t)fd;
     p_fd->size = stat_val.size;
     if (p_fd->flags & O_APPEND) {
         p_fd->pos = p_fd->size;
@@ -293,12 +328,12 @@ static int vfs_spiffs_getdents(htd_vfs_fd_t *p_fd, htd_vfs_dirent_t *p_entry)
     }
     
     p_entry->d_type = dirent_val.type == SPIFFS_TYPE_DIR ? DT_DIR : DT_REG;
-    p_entry->d_namlen = htd_strlen(dirent_val.name);
+    p_entry->d_namlen = htd_strlen((const char*)dirent_val.name);
     p_entry->d_reclen = sizeof(htd_vfs_dirent_t);
     if (dirent_val.name[0] == '/') {
-        htd_strncpy(p_entry->d_name, &dirent_val.name[1], sizeof(p_entry->d_name)-1);
+        htd_strncpy(p_entry->d_name, (const char*)&dirent_val.name[1], sizeof(p_entry->d_name)-1);
     } else {
-        htd_strncpy(p_entry->d_name, &dirent_val.name[0], sizeof(p_entry->d_name)-1);
+        htd_strncpy(p_entry->d_name, (const char*)&dirent_val.name[0], sizeof(p_entry->d_name)-1);
     }
     return sizeof(htd_vfs_dirent_t);
 }
@@ -312,6 +347,13 @@ static int vfs_spiffs_unlink(htd_vfs_t *p_vfs, const char *p_path)
 // @brief 重命名
 static int vfs_spiffs_rename(htd_vfs_t *p_vfs, const char *oldpath, const char *newpath)
 {
+    spiffs_stat st;
+    if (SPIFFS_stat((spiffs*)p_vfs->p_fs_dev, newpath, &st) == 0) {
+        int32_t ret = SPIFFS_remove((spiffs*)p_vfs->p_fs_dev, newpath);
+        if (ret != 0) {
+            return ret;
+        }
+    }
     return SPIFFS_rename((spiffs*)p_vfs->p_fs_dev, oldpath, newpath);
 }
 HTD_VFS_API_REGISTER(HTD_VFS_TYPE_SPIFFS, \

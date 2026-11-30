@@ -45,7 +45,7 @@ static int lfs_read_handle(const struct lfs_config *c, lfs_block_t block, lfs_of
 {
     lfs_user_data_t* p_user_data = (lfs_user_data_t*)c->context;
     uint32_t addr = p_user_data->dev.phy_addr + block * c->block_size + off;
-    if (size != p_user_data->dev.read_handle(addr, buffer, size)) {
+    if ((int32_t)size != p_user_data->dev.read_handle(addr, buffer, size)) {
         return LFS_ERR_IO;
     }
     return 0;
@@ -55,7 +55,7 @@ static int lfs_write_handle(const struct lfs_config *c, lfs_block_t block, lfs_o
 {
     lfs_user_data_t* p_user_data = (lfs_user_data_t*)c->context;
     uint32_t addr = p_user_data->dev.phy_addr + block * c->block_size + off;
-    if (size != p_user_data->dev.write_handle(addr, buffer, size)) {
+    if ((int32_t)size != p_user_data->dev.write_handle(addr, buffer, size)) {
         return LFS_ERR_IO;
     }
     return 0;
@@ -161,6 +161,7 @@ int vfs_lfs_mount(htd_vfs_t *p_vfs, const void *data)
         vfs_mutex_lock_destroy(p_user_data->lock);
         p_user_data->lock = NULL;
         htd_free(p_lfs);
+        p_vfs->p_fs_dev = NULL;
         return ret;
     }
     p_vfs->p_fs_dev = p_lfs;
@@ -224,6 +225,22 @@ int vfs_lfs_statfs(htd_vfs_t *p_vfs, htd_vfs_statfs_t *p_buff)
 // @brief IO 控制
 int vfs_lfs_ioctl(htd_vfs_fd_t *p_fd, int cmd, void *args)
 {
+    if (cmd == VFS_F_TRUNCATE) {
+        if (args == NULL || p_fd->type != FT_REGULAR) {
+            return -ERROR_CODE_INVALID_PARAM;
+        }
+        htd_vfs_off_t length = *(htd_vfs_off_t*)args;
+        if (length < 0) {
+            return -ERROR_CODE_INVALID_PARAM;
+        }
+        lfs_file_t *p_file = (lfs_file_t*)p_fd->data;
+        ASSERT(p_file);
+        int32_t ret = lfs_file_truncate((lfs_t*)p_fd->p_vfs->p_fs_dev, p_file, (lfs_off_t)length);
+        if (ret == 0) {
+            p_fd->size = length;
+        }
+        return ret;
+    }
     return -ERROR_CODE_NOT_SUPPORTED;
 }
 
@@ -265,8 +282,28 @@ int vfs_lfs_flush(htd_vfs_fd_t *p_fd)
 // @brief 文件位置
 htd_vfs_off_t vfs_lfs_lseek(htd_vfs_fd_t *p_fd, htd_vfs_off_t offset)
 {
+    if (offset < 0) {
+        return -ERROR_CODE_INVALID_PARAM;
+    }
     if (p_fd->type == FT_DIRECTORY) {
-        return -ERROR_CODE_INVALID_STATE;
+        lfs_t *p_lfs = (lfs_t*)p_fd->p_vfs->p_fs_dev;
+        lfs_dir_t *p_dir = (lfs_dir_t*)p_fd->data;
+        ASSERT(p_dir);
+        int32_t ret = lfs_dir_rewind(p_lfs, p_dir);
+        if (ret != 0) {
+            return ret;
+        }
+        struct lfs_info info;
+        htd_vfs_off_t i;
+        for (i = 0; i < offset; ++i) {
+            do {
+                ret = lfs_dir_read(p_lfs, p_dir, &info);
+                if (ret != 1) {
+                    return -ERROR_CODE_INVALID_PARAM;
+                }
+            } while (htd_memcmp(info.name, ".", 2) == 0 || htd_memcmp(info.name, "..", 3) == 0);
+        }
+        return offset;
     }
 
     lfs_file_t *p_file = (lfs_file_t*)p_fd->data;
@@ -282,11 +319,14 @@ int vfs_lfs_close(htd_vfs_fd_t *p_fd)
         lfs_dir_t* p_dir = (lfs_dir_t*)p_fd->data;
         ASSERT(p_dir);
         ret = lfs_dir_close((lfs_t*)p_fd->p_vfs->p_fs_dev, p_dir);
+        htd_free(p_dir);
     } else {
         lfs_file_t *p_file = (lfs_file_t*)p_fd->data;
         ASSERT(p_file);
         ret = lfs_file_close((lfs_t*)p_fd->p_vfs->p_fs_dev, p_file);
+        htd_free(p_file);
     }
+    p_fd->data = NULL;
     return ret;
 }
 
@@ -318,12 +358,12 @@ int vfs_lfs_open(htd_vfs_fd_t *p_fd)
     }
 
     int32_t flags = 0;
-    flags |= LFS_O_RDONLY;
-    if (p_fd->flags & O_WRONLY) {
-        flags |= LFS_O_WRONLY;
-    }
     if (p_fd->flags & O_RDWR) {
         flags |= LFS_O_RDWR;
+    } else if (p_fd->flags & O_WRONLY) {
+        flags |= LFS_O_WRONLY;
+    } else {
+        flags |= LFS_O_RDONLY;
     }
     if (p_fd->flags & O_CREAT) {
         flags |= LFS_O_CREAT;
@@ -372,8 +412,6 @@ int vfs_lfs_stat(htd_vfs_t *p_vfs, const char *p_path, htd_vfs_stat_t *p_info)
         if (fileinfo.type == LFS_TYPE_DIR) {
             p_info->st_mode &= ~S_IFREG;
             p_info->st_mode |= S_IFDIR | S_IXUSR | S_IXGRP | S_IXOTH;
-        } else {
-            p_info->st_mode &= ~(S_IWUSR | S_IWGRP | S_IWOTH);
         }
         p_info->st_size = fileinfo.size;
     }
@@ -433,7 +471,7 @@ int vfs_lfs_rename(htd_vfs_t *p_vfs, const char *oldpath, const char *newpath)
 }
 HTD_VFS_API_REGISTER(HTD_VFS_TYPE_LITTLE_FS, \
                        vfs_lfs_open, vfs_lfs_close, vfs_lfs_ioctl, \
-                       vfs_lfs_read, vfs_lfs_write, vfs_lfs_lseek, NULL, \
+                       vfs_lfs_read, vfs_lfs_write, vfs_lfs_lseek, vfs_lfs_flush, \
                        vfs_lfs_getdents, vfs_lfs_unlink, vfs_lfs_stat, \
                        vfs_lfs_rename, vfs_lfs_mount, vfs_lfs_unmount, vfs_lfs_mk, vfs_lfs_statfs);
 #endif /*defined(HTD_VFS_ENABLE) && defined(VFS_USING_LITTLE_FS)*/

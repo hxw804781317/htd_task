@@ -41,7 +41,6 @@ static int win32_errcode_result_get(DWORD res)
         {ERROR_CODE_INVALID_PARAM, ERROR_ACCESS_DENIED },
     };
     print_error("error. res=%d", res);
-    ASSERT(0);
     for (int i=0; i<ARRAY_COUNT(errcode_table); i++) {
         if (errcode_table[i].win32err == (res & 0xFFFF)) {
             return (0 - (int)errcode_table[i].dfserr);
@@ -85,7 +84,21 @@ int vfs_win32_unmount(htd_vfs_t *p_vfs)
 // @brief 获取文件系统信息
 int vfs_win32_statfs(htd_vfs_t *p_vfs, htd_vfs_statfs_t *buf)
 {
-    return -ERROR_CODE_INVALID_STATE;
+    ULARGE_INTEGER free_bytes;
+    ULARGE_INTEGER total_bytes;
+    ULARGE_INTEGER total_free_bytes;
+
+    if (buf == NULL) {
+        return -ERROR_CODE_INVALID_PARAM;
+    }
+    if (!GetDiskFreeSpaceExA(WIN32_DIRDISK_ROOT, &free_bytes, &total_bytes, &total_free_bytes)) {
+        return win32_errcode_result_get(GetLastError());
+    }
+    htd_memset(buf, 0, sizeof(*buf));
+    buf->f_bsize = 4096;
+    buf->f_blocks = (size_t)(total_bytes.QuadPart / buf->f_bsize);
+    buf->f_bfree = (size_t)(total_free_bytes.QuadPart / buf->f_bsize);
+    return 0;
 }
 
 // @brief 拷贝目录路径
@@ -163,11 +176,12 @@ int vfs_win32_open(htd_vfs_fd_t *p_fd)
     }
 
     long create_type = OPEN_EXISTING;   // 文件必须已经存在
-    if (oflag & O_CREAT) {              // 如文件不存在则创建它
-        create_type = OPEN_ALWAYS;
-    } 
-    if (oflag & O_TRUNC) {              // 现有文件缩短为零长度
+    if ((oflag & O_CREAT) && (oflag & O_EXCL)) {
+        create_type = CREATE_NEW;       // 已存在则失败
+    } else if (oflag & O_TRUNC) {       // 现有文件缩短为零长度
         create_type = CREATE_ALWAYS;
+    } else if (oflag & O_CREAT) {       // 如文件不存在则创建它
+        create_type = OPEN_ALWAYS;
     }
 
     p_filepath = win32_dirpath_dup(p_fd->path);
@@ -175,7 +189,6 @@ int vfs_win32_open(htd_vfs_fd_t *p_fd)
     if (file_handle == INVALID_HANDLE_VALUE) {
         print_error("create file failed. filepath=%s", p_filepath);
         htd_free(p_filepath);
-        ASSERT(0);
         return win32_errcode_result_get(GetLastError());
     }
     htd_free(p_filepath);
@@ -215,6 +228,20 @@ int vfs_win32_close(htd_vfs_fd_t *p_fd)
 // @brief IO 控制
 int vfs_win32_ioctl(htd_vfs_fd_t *p_fd, int cmd, void *args)
 {
+    if (cmd == VFS_F_TRUNCATE) {
+        if (args == NULL || p_fd->type != FT_REGULAR) {
+            return -ERROR_CODE_INVALID_PARAM;
+        }
+        htd_vfs_off_t length = *(htd_vfs_off_t *)args;
+        HANDLE file_handle = (HANDLE)(p_fd->data);
+        if (SetFilePointer(file_handle, (LONG)length, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER) {
+            return win32_errcode_result_get(GetLastError());
+        }
+        if (!SetEndOfFile(file_handle)) {
+            return win32_errcode_result_get(GetLastError());
+        }
+        return 0;
+    }
     return -ERROR_CODE_INVALID_STATE;
 }
 
@@ -251,11 +278,60 @@ int vfs_win32_flush(htd_vfs_fd_t *p_fd)
     return 0;
 }
 
+// @brief 目录流重定位；WIN32 的 _findfirst 流不能直接 seek，只能重开并跳过
+static htd_vfs_off_t win32_dir_seek(htd_vfs_fd_t *p_fd, htd_vfs_off_t offset)
+{
+    if (offset < 0) {
+        return -1;
+    }
+
+    char *p_filepath = win32_dirpath_dup(p_fd->path);
+    if (p_filepath == NULL) {
+        return -ERROR_CODE_NO_MEM;
+    }
+    int len = htd_strlen(p_filepath);
+    if (len == 0 || p_filepath[len - 1] != '\\') {
+        p_filepath[len] = '\\';
+        p_filepath[len + 1] = 0;
+    }
+    strcat(p_filepath, "*.*");
+
+    win32_dir_t *p_new = htd_malloc(sizeof(win32_dir_t));
+    if (p_new == NULL) {
+        htd_free(p_filepath);
+        return -ERROR_CODE_NO_MEM;
+    }
+    htd_memset(p_new, 0, sizeof(win32_dir_t));
+    p_new->handle = (HANDLE)_findfirst(p_filepath, &p_new->file_info);
+    htd_free(p_filepath);
+    if (p_new->handle == (HANDLE)-1) {
+        htd_free(p_new);
+        return -1;
+    }
+    for (htd_vfs_off_t i = 0; i < offset; ++i) {
+        if (_findnext((intptr_t)p_new->handle, &p_new->file_info) != 0) {
+            _findclose((intptr_t)p_new->handle);
+            htd_free(p_new);
+            return -1;
+        }
+    }
+    p_new->pos = 1;
+
+    win32_dir_t *p_old = (win32_dir_t *)(p_fd->data);
+    if (p_old != NULL) {
+        _findclose((intptr_t)p_old->handle);
+        htd_free(p_old);
+    }
+    p_fd->data = p_new;
+    p_fd->pos = offset;
+    return offset;
+}
+
 // @brief 偏移文件位置
 htd_vfs_off_t vfs_win32_lseek(htd_vfs_fd_t *p_fd, htd_vfs_off_t offset)
 {
     if (p_fd->type == FT_DIRECTORY) {
-        return 0;
+        return win32_dir_seek(p_fd, offset);
     }
     
     DWORD result;
@@ -327,7 +403,6 @@ int vfs_win32_unlink(htd_vfs_t *p_vfs, const char *p_path)
     } while (0);
 
     htd_free(p_filepath);
-    ASSERT(0);
     return win32_errcode_result_get(GetLastError());
 }
 
@@ -340,13 +415,11 @@ int vfs_win32_rename(htd_vfs_t *p_vfs, const char *p_old_path, const char *p_new
     char* p_nfp = win32_dirpath_dup(p_new_path);
     ASSERT(p_nfp);
 
-    int result = MoveFile(p_ofp, p_nfp);        // MoveFile 失败返回0
-    htd_print("move file failed. result=%d, %s->%s\r\n", result, p_ofp, p_nfp);
+    int result = MoveFileEx(p_ofp, p_nfp, MOVEFILE_REPLACE_EXISTING);        // 覆盖已存在目标
     htd_free(p_ofp);
     htd_free(p_nfp);
-    
+
     if (result == 0) {
-        ASSERT(0);
         return win32_errcode_result_get(GetLastError());
     }
     return 0;

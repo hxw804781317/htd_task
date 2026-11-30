@@ -248,24 +248,33 @@ int htd_vfs_unmount(const char *p_path)
         return -ERROR_CODE_NO_SPACE;
     }
     uint32_t fullpath_len = htd_strlen(p_fullpath) + 1;
-    
+
+    htd_vfs_t *p_remove = NULL;
     htd_vfs_lock();
     htd_vfs_t *p_iter;
     htd_slist_node_t *p_pos;
     htd_slist_for_each(p_pos, &m_filesystem.slist) {
         p_iter = htd_slist_entry(p_pos, htd_vfs_t, node);
         if (p_iter->p_path != NULL && htd_memcmp(p_iter->p_path, p_fullpath, fullpath_len) == 0) {
-            htd_free(p_iter->p_path);
-            p_iter->p_path = NULL;
-            if (p_iter->fs_unmount) {
-                p_iter->fs_unmount(p_iter);
-            }
+            p_remove = p_iter;
             break;
         }
     }
+    if (p_remove != NULL) {
+        htd_slist_remove(&m_filesystem.slist, &p_remove->node);
+        if (m_filesystem.count) {
+            m_filesystem.count--;
+        }
+        if (p_remove->fs_unmount) {
+            p_remove->fs_unmount(p_remove);
+        }
+        htd_free(p_remove->p_path);
+        p_remove->p_path = NULL;
+        htd_free(p_remove);
+    }
     htd_vfs_unlock();
     htd_free(p_fullpath);
-    return 0;
+    return (p_remove != NULL) ? 0 : (-ERROR_CODE_NOT_FOUND);
 }
 
 // @brief 迭代查询文件系统

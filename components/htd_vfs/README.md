@@ -42,6 +42,8 @@ typedef struct {
 | `void htd_vfs_work_dir_set(const char* p_path)` | — | 只改内存中的工作路径，不校验是否存在 |
 | `void htd_vfs_lock(void)` / `htd_vfs_unlock(void)` | — | 全局递归锁，多任务访问时用 |
 
+> `VFS_FILESYSTEMS_MAX` 默认 8，`VFS_PATH_MAX` 默认 256 字节；拼接后的路径超过 `VFS_PATH_MAX` 会返回 `NULL`，挂载点数达到上限后 `htd_vfs_mount` 返回 `-ERROR_CODE_NO_SPACE`。
+
 ```c
 htd_vfs_init();
 htd_vfs_mount(HTD_VFS_TYPE_LITTLE_FS, "/", p_nor_dev, true);
@@ -67,7 +69,7 @@ htd_vfs_mount(HTD_VFS_TYPE_LITTLE_FS, "/", p_nor_dev, true);
 | `void htd_vfs_rewind(htd_vfs_fd_t* p_fd)` | — | 位置归零 |
 | `int htd_vfs_remove(const char* path)` | `0` / `<0` | 删除文件 |
 | `int htd_vfs_rename(const char* p_oldpath, const char* p_newpath)` | `0` / `<0` | 重命名 |
-| `int htd_vfs_file_is_open(const char* p_pathname)` | 非 0 已打开 | 调试用 |
+| `int htd_vfs_file_is_open(const char* p_pathname)` | `0` 已打开 / `-1` 未打开 | 调试用 |
 
 ### 3.2 fd 风格
 
