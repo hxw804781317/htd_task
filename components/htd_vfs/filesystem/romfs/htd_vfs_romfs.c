@@ -9,10 +9,23 @@
 
 #if defined(HTD_VFS_ENABLE) && defined(HTD_VFS_USING_ROMFS)
 //////////////////////////////////////////////////////////////////////
+// @brief 目录检查
+static int check_dirent(vfs_romfs_dirent_t *p_dirent)
+{
+    if ((p_dirent->type != FSROM_DIRENT_FILE && p_dirent->type != FSROM_DIRENT_DIR) || p_dirent->size == ~0) {
+        return -1;
+    }
+    return 0;
+}
+
 // @brief 挂载
 static int vfs_romfs_mount(htd_vfs_t *p_vfs, const void *data)
 {
     if (data == NULL) {
+        return -ERROR_CODE_INVALID_PARAM;
+    }
+    vfs_romfs_dirent_t *p_root = (vfs_romfs_dirent_t*)data;
+    if (check_dirent(p_root) != 0 || p_root->type != FSROM_DIRENT_DIR || p_root->data == NULL) {
         return -ERROR_CODE_INVALID_PARAM;
     }
     p_vfs->p_fs_dev = (void*)data;
@@ -31,15 +44,6 @@ static int vfs_romfs_ioctl(htd_vfs_fd_t *p_fd, int cmd, void *args)
     return -ERROR_CODE_INVALID_PARAM;
 }
 
-// @brief 目录检查
-static int check_dirent(vfs_romfs_dirent_t *p_dirent)
-{
-    if ((p_dirent->type != FSROM_DIRENT_FILE && p_dirent->type != FSROM_DIRENT_DIR) || p_dirent->size == ~0) {
-        return -1;
-    }
-    return 0;
-}
-
 // @brief 查找
 static vfs_romfs_dirent_t *vfs_romfs_lookup(vfs_romfs_dirent_t *p_root, const char *p_path, size_t *size)
 {
@@ -47,6 +51,9 @@ static vfs_romfs_dirent_t *vfs_romfs_lookup(vfs_romfs_dirent_t *p_root, const ch
     vfs_romfs_dirent_t *p_dirent;
     size_t dirent_size;
 
+    if (p_root == NULL || p_path == NULL || size == NULL) {
+        return NULL;
+    }
     if (check_dirent(p_root) != 0) {
         return NULL;
     }
@@ -104,17 +111,23 @@ static ssize_t vfs_romfs_read(htd_vfs_fd_t *p_fd, void *p_buff, size_t buff_len)
     vfs_romfs_dirent_t *p_dirent = (vfs_romfs_dirent_t *)p_fd->data;
     ASSERT(p_dirent != NULL);
 
-    if (check_dirent(p_dirent) != 0) {
+    if (check_dirent(p_dirent) != 0 || p_dirent->type != FSROM_DIRENT_FILE || p_dirent->data == NULL) {
         return -ERROR_CODE_INVALID_PARAM;
     }
+    if ((size_t)p_fd->pos >= p_fd->size) {
+        return 0;
+    }
+    if (buff_len > p_fd->size - (size_t)p_fd->pos) {
+        buff_len = p_fd->size - (size_t)p_fd->pos;
+    }
     htd_memcpy(p_buff, p_dirent->data + p_fd->pos, buff_len);
-    return buff_len;
+    return (ssize_t)buff_len;
 }
 
 // @brief 偏移
 static htd_vfs_off_t vfs_romfs_lseek(htd_vfs_fd_t *p_fd, htd_vfs_off_t offset)
 {
-    if (offset <= p_fd->size) {
+    if (offset >= 0 && offset <= p_fd->size) {
         p_fd->pos = offset;
         return p_fd->pos;
     }
@@ -172,7 +185,7 @@ static int vfs_romfs_stat(htd_vfs_t *p_vfs, const char *p_path, htd_vfs_stat_t *
         return -ERROR_CODE_NOT_SUPPORTED;
     }
     
-    p_info->st_mode = S_IFREG | S_IRUSR | S_IRGRP | S_IROTH | S_IWUSR | S_IWGRP | S_IWOTH;
+    p_info->st_mode = S_IFREG | S_IRUSR | S_IRGRP | S_IROTH;
     if (p_dirent->type == FSROM_DIRENT_DIR) {
         p_info->st_mode &= ~S_IFREG;
         p_info->st_mode |= S_IFDIR | S_IXUSR | S_IXGRP | S_IXOTH;
@@ -190,18 +203,28 @@ static int vfs_romfs_getdents(htd_vfs_fd_t *p_fd, htd_vfs_dirent_t *p_entry)
         return -ERROR_CODE_INVALID_PARAM;
     }
     ASSERT(p_dirent->type == FSROM_DIRENT_DIR);
+    size_t count = p_dirent->size;
+    if ((size_t)p_fd->pos >= count) {
+        return 0;
+    }
     p_dirent = (vfs_romfs_dirent_t*)p_dirent->data;
-    
+    if (p_dirent == NULL || p_dirent[p_fd->pos].name == NULL) {
+        return -ERROR_CODE_INVALID_DATA;
+    }
+
     const char* p_name = p_dirent[p_fd->pos].name;
+    size_t name_len = htd_strlen(p_name);
+    if (name_len >= sizeof(p_entry->d_name)) {
+        return -ERROR_CODE_INVALID_DATA;
+    }
     if (p_dirent[p_fd->pos].type == FSROM_DIRENT_DIR) {
         p_entry->d_type = DT_DIR;
     } else {
         p_entry->d_type = DT_REG;
     }
-    p_entry->d_namlen = htd_strlen(p_name);
+    p_entry->d_namlen = name_len;
     p_entry->d_reclen = (uint16_t)sizeof(htd_vfs_dirent_t);
-    htd_memcpy(p_entry->d_name, p_name, p_entry->d_namlen + 1);
-    p_fd->pos++;
+    htd_memcpy(p_entry->d_name, p_name, name_len + 1);
     return sizeof(htd_vfs_dirent_t);
 }
 HTD_VFS_API_REGISTER(HTD_VFS_TYPE_ROMFS, \

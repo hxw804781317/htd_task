@@ -270,6 +270,11 @@ static int32_t norflash_simulator_init(void)
         return 0;
     }
 
+    norflash_file_close();
+    unlink(NORFLASH_FILE_PATH);
+    fd = norflash_file_open();
+    ASSERT(fd > 0);
+
     // 创建虚拟norflash, 全部写入0xff
     uint8_t buff[256];
     uint32_t size = flash_size;

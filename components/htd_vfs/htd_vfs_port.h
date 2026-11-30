@@ -130,6 +130,11 @@ __STATIC_INLINE uint32_t vfs_nandflash_pages_per_block_get(void)
 {
     return htd_dev_nandflash_pages_per_block_get();
 }
+// @brief 获取总共多少块
+__STATIC_INLINE uint32_t vfs_nandflash_block_count_get(void)
+{
+    return htd_dev_nandflash_block_count_get();
+}
 #endif /*defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)*/
 
 
@@ -161,6 +166,11 @@ __STATIC_INLINE uint32_t vfs_norflash_phy_saddr_get(void)
 __STATIC_INLINE uint32_t vfs_norflash_erase_unit_get(void)
 {
     return htd_dev_norflash_erase_unit_get();
+}
+// @brief 获取设备容量
+__STATIC_INLINE uint32_t vfs_norflash_capacity_get (void)
+{
+    return htd_dev_norflash_capacity_get();
 }
 #endif /*defined(HTD_VFS_USING_NORFLASH_DEV) && defined(HTD_USING_NORFLASH)*/
 

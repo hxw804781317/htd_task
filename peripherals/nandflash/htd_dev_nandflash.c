@@ -358,7 +358,7 @@ int32_t htd_dev_nandflash_page_read(uint32_t page_id, uint32_t offset, uint8_t* 
     uint32_t map_page_id = bbm_map_page_id_get(&m_bbm, page_id);
     print_debug("read. page_id=%lu->%lu, offset=%lu, data_len=%lu", page_id, map_page_id, offset, data_len);
     uint8_t *p_spare = m_bbm.p_cache;
-    ret = m_nandflash->page_read_handle(page_id, offset, p_data, data_len, p_spare, m_nandflash->page_spare_size);
+    ret = m_nandflash->page_read_handle(map_page_id, offset, p_data, data_len, p_spare, m_nandflash->page_spare_size);
     ASSERT(ret > 0);
     
     // 读写的是整页数据，进行校准

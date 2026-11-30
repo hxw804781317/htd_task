@@ -29,6 +29,8 @@ uint32_t ramfs_heap_ptr_is_in_range(void* p_mem, uintptr_t ptr);
 uint32_t ramfs_heap_size_get(void* p_mem);
 // @brief 获取有效的大小
 uint32_t ramfs_heap_available_size_get(void* p_mem);
+// @brief 获取某次分配实际占用的数据区大小
+uint32_t ramfs_heap_usable_size_get(void* ptr);
 
 
 #ifdef __cplusplus

@@ -266,12 +266,12 @@ uint32_t htd_dev_norflash_phy_saddr_get(void)
 // @brief 获取结束地址, 失败返回0xffffffff
 uint32_t htd_dev_norflash_phy_eaddr_get(void)
 {
-    uint32_t capacity = htd_dev_norflash_size_get();
+    uint32_t capacity = htd_dev_norflash_capacity_get();
     return NORFLASH_MAP_START_ADDR + capacity;
 }
 
 // @brief 获取大小
-uint32_t htd_dev_norflash_size_get(void)
+uint32_t htd_dev_norflash_capacity_get(void)
 {
     ASSERT(m_norflash_dev);
     

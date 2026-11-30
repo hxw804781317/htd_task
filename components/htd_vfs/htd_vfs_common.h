@@ -321,12 +321,13 @@ struct htd_vfs_api_s {
     int (*fs_stat)(htd_vfs_t *p_vfs, htd_vfs_statfs_t *buf);
 };
 
-// 文件系统接口
+// 文件系统结构体
 struct htd_vfs_s {
     htd_slist_node_t node;
-    char* p_path;
-    void* p_fs_dev;
+    char* p_path;                           // 路径
+    void* p_fs_dev;                         // 整个文件系统数据
 
+    // 通过section和类型获取到对应的文件系统操作接口
     htd_vfs_type_t type;
     int (*f_open)(htd_vfs_fd_t *p_fd);
     int (*f_close)(htd_vfs_fd_t *p_fd);
@@ -346,17 +347,18 @@ struct htd_vfs_s {
     int (*fs_stat)(htd_vfs_t *p_vfs, htd_vfs_statfs_t *buf);
 } ;
 
+// 文件描述符
 struct vfs_fd_s {
     uint16_t magic;
-    uint16_t type; 
-    int fd;
-    int ref_count; 
+    uint16_t type;                          // 文件类型，文件还是文件夹
+    int fd;                                 // 记录文件fd
+    int ref_count;                          // 打开次数
     uint32_t flags; 
     htd_vfs_off_t size;
     htd_vfs_off_t pos; 
-    htd_vfs_t *p_vfs;
-    char *path;
-    void *data; 
+    htd_vfs_t *p_vfs;                       // 文件系统
+    char *path;                             // 文件路径
+    void *data;                             // 底层文件系统的文件描述符
 };
 
 // 注册

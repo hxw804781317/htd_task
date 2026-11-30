@@ -26,7 +26,7 @@ typedef struct {
 } ramfs_heap_t;
 
 #define RAMFS_HEAP_MAGIC                0x15a015a0
-#define RAMFS_HEAP_MASK                 0xFFFFFFFE
+#define RAMFS_HEAP_MASK                 ((uintptr_t)~(uintptr_t)RAMFS_HEAP_USED)
 #define RAMFS_HEAP_USED                 0x01
 #define RAMFS_ITEM_IS_USED(item)        ((item)->heap & RAMFS_HEAP_USED)
 #define RAMFS_ITEM_USED_SET(item)       ((item)->heap |= RAMFS_HEAP_USED)
@@ -45,6 +45,11 @@ static bool ramfs_heap_item_test(const ramfs_heap_item_t* p_item)
 // @brief 获取申请的内存大小
 static size_t ramfs_heap_mem_size_get(const ramfs_heap_item_t* p_item)
 {
+    ramfs_heap_t* p_heap = (ramfs_heap_t*)(p_item->heap & RAMFS_HEAP_MASK);
+    if (p_item->node.next == &p_heap->node) {
+        // 最后一个空闲块的下一个节点是堆头，不能按普通 item 计算距离
+        return (uintptr_t)p_heap->end_item - (uintptr_t)p_item - RAMFS_HEAP_ITEM_SIZE;
+    }
     ramfs_heap_item_t* p_next = htd_list_entry(p_item->node.next, ramfs_heap_item_t, node);
     return (uintptr_t)p_next - (uintptr_t)p_item - RAMFS_HEAP_ITEM_SIZE;
 }
@@ -60,7 +65,7 @@ void *ramfs_heap_malloc(void* p_mem, uint32_t size)
     if (size < RAMFS_HEAP_MINIALLOC) {
         size = RAMFS_HEAP_MINIALLOC;
     }
-    if (size >= p_heap->available_size) {
+    if (size > p_heap->available_size) {
         return NULL;
     }
 
@@ -114,7 +119,7 @@ void *ramfs_heap_malloc(void* p_mem, uint32_t size)
 // @brief 动态申请内存
 // @param size 申请的内存大小
 // @return 成功返回申请到的内存地址，失败返回NULL
-void *ramfs_heap_realloc(void* p_mem, void *ptr, size_t newsize)
+void *ramfs_heap_realloc(void* p_mem, void *ptr, uint32_t newsize)
 {
     if (newsize == 0) {
         ramfs_heap_free(ptr);
@@ -243,7 +248,7 @@ void ramfs_heap_free(void *ptr)
     }
     
     // 判断右边是否需要将空闲节点合并
-    if ((uintptr_t)p_next < p_heap->end_item) {
+    if (p_item->node.next != &p_heap->node && (uintptr_t)p_next < p_heap->end_item) {
         ASSERT(ramfs_heap_item_test(p_next));
         if (false == RAMFS_ITEM_IS_USED(p_next)) {
             print_debug("merge: right node 0x%p", p_next);
@@ -251,6 +256,16 @@ void ramfs_heap_free(void *ptr)
             htd_list_del(&p_next->node);
         }
     }
+}
+
+// @brief 获取某次分配实际占用的数据区大小
+uint32_t ramfs_heap_usable_size_get(void* ptr)
+{
+    if (ptr == NULL) {
+        return 0;
+    }
+    ramfs_heap_item_t *p_item = (ramfs_heap_item_t*)((uint8_t*)ptr - RAMFS_HEAP_ITEM_SIZE);
+    return (uint32_t)ramfs_heap_mem_size_get(p_item);
 }
 
 // @brief 判断 p_ptr 指针是否在内存池内
@@ -283,11 +298,19 @@ uint32_t ramfs_heap_available_size_get(void* p_mem)
 // @brief 初始化动态内存
 void* ramfs_heap_init(void* p_start_addr, size_t size)
 {
+    if (p_start_addr == NULL) {
+        return NULL;
+    }
     ramfs_heap_t *p_heap = (ramfs_heap_t*)ALIGN_UP((uintptr_t)p_start_addr, sizeof(void*));
-    size -= (size_t)((uint8_t*)p_heap - (uint8_t*)p_start_addr);
+    size_t offset = (size_t)((uint8_t*)p_heap - (uint8_t*)p_start_addr);
+    size_t header_size = ALIGN_UP(sizeof(ramfs_heap_t), sizeof(void*));
+    if (size < offset + header_size + 2 * RAMFS_HEAP_ITEM_SIZE) {
+        return NULL;
+    }
+    size -= offset;
     size = ALIGN_DOWN(size, sizeof(void*));
-    size -= ALIGN_UP(sizeof(ramfs_heap_t), sizeof(void*));
-    if (size < 2*RAMFS_HEAP_ITEM_SIZE) {
+    size -= header_size;
+    if (size < 2 * RAMFS_HEAP_ITEM_SIZE) {
         return NULL;
     }
     print_debug("memory heap: start addr 0x%08x, size %d", p_start_addr, size);

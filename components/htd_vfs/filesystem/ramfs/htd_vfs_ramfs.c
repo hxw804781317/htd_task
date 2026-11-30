@@ -79,6 +79,9 @@ static void fsram_free(vfs_ramfs_t* p_fsram, void* p_mem)
 // @brief 重新申请内存
 static void* fsram_relloc(vfs_ramfs_t* p_fsram, void* p_mem, uint32_t relloc_size)
 {
+    if (p_mem == NULL) {
+        return fsram_malloc(p_fsram, relloc_size);
+    }
     mem_heap_node_t* p_node;
     htd_slist_node_t* p_pos;
     void* p_ptr = NULL;
@@ -90,12 +93,18 @@ static void* fsram_relloc(vfs_ramfs_t* p_fsram, void* p_mem, uint32_t relloc_siz
         }
     }
     if (p_ptr == NULL) {
+        uint32_t old_size = ramfs_heap_usable_size_get(p_mem);
+        if (old_size > relloc_size) {
+            old_size = relloc_size;
+        }
         htd_slist_for_each(p_pos, &p_fsram->slist) {
             p_node = htd_slist_entry(p_pos, mem_heap_node_t, slist);
             if (!(p_node->p_mem_start <= p_mem && p_mem < p_node->p_mem_end)) {
                 p_ptr = ramfs_heap_malloc(p_node->p_heap, relloc_size);
                 if (p_ptr) {
-                    htd_memcpy(p_ptr, p_mem, relloc_size);
+                    if (old_size > 0) {
+                        htd_memcpy(p_ptr, p_mem, old_size);
+                    }
                     fsram_free(p_fsram, p_mem);
                     break;
                 }
@@ -332,11 +341,39 @@ static int vfs_ramfs_statfs(htd_vfs_t *p_vfs, htd_vfs_statfs_t *p_buff)
 // @brief IO 控制
 static int vfs_ramfs_ioctl(htd_vfs_fd_t *p_fd, int cmd, void *args)
 {
+    ramfs_dirent_t *p_entry = (ramfs_dirent_t *)p_fd->data;
+    ASSERT(p_entry != NULL);
     if (cmd == VFS_F_TRUNCATE) {                    // 将文件截短大小
+        if (args == NULL) {
+            return -ERROR_CODE_INVALID_PARAM;
+        }
+        htd_vfs_off_t length = *(htd_vfs_off_t*)args;
+        if (length < 0 || (uint64_t)length > UINT32_MAX) {
+            return -ERROR_CODE_INVALID_PARAM;
+        }
+        uint32_t new_size = (uint32_t)length;
+        if (new_size > p_entry->data_size) {
+            uint8_t *ptr = NULL;
+            uint32_t old_size = p_entry->data_size;
+            if (p_entry->data != NULL) {
+                ptr = fsram_relloc(p_entry->p_fsram, p_entry->data, new_size);
+            } else {
+                ptr = fsram_malloc(p_entry->p_fsram, new_size);
+            }
+            if (ptr == NULL) {
+                return -ERROR_CODE_NO_MEM;
+            }
+            memset(ptr + old_size, 0, new_size - old_size);
+            p_entry->data = ptr;
+        }
+        p_entry->data_size = new_size;
+        p_fd->size = new_size;
+        if (p_fd->pos > p_fd->size) {
+            p_fd->pos = p_fd->size;
+        }
         return ERROR_CODE_SUCCESS;
     }
 
-    ramfs_dirent_t *p_entry = (ramfs_dirent_t *)p_fd->data;
     if (cmd == VFS_F_RESERVE_CONT_SPACE) {          // 设置文件大小
         uint32_t size = (uint32_t)args;
         if (p_entry->data_size >= size) {
@@ -360,8 +397,9 @@ static int vfs_ramfs_ioctl(htd_vfs_fd_t *p_fd, int cmd, void *args)
     
     if (cmd == VFS_F_PHY_ADDR_GET) {                // 获取文件数据地址
         if (args) {
-            *(uint32_t*)args = (uint32_t)&p_entry->data[p_fd->pos];
+            *(uintptr_t*)args = (uintptr_t)&p_entry->data[p_fd->pos];
         }
+        return ERROR_CODE_SUCCESS;
     }
     return -ERROR_CODE_NOT_SUPPORTED;
 }
@@ -381,12 +419,17 @@ static ssize_t vfs_ramfs_read(htd_vfs_fd_t *p_fd, void *p_buff, size_t buff_len)
 {
     ramfs_dirent_t *p_entry = (ramfs_dirent_t*)p_fd->data;
     ASSERT(p_entry != NULL);
-    if (p_entry->type == DT_DIR) {
-        return ERROR_CODE_SUCCESS;
+    if (p_entry->type == DT_DIR || p_entry->data == NULL) {
+        return 0;
     }
-    
+    if ((size_t)p_fd->pos >= p_entry->data_size) {
+        return 0;
+    }
+    if (buff_len > p_entry->data_size - (size_t)p_fd->pos) {
+        buff_len = p_entry->data_size - (size_t)p_fd->pos;
+    }
     htd_memcpy(p_buff, p_entry->data + p_fd->pos, buff_len);
-    return buff_len;
+    return (ssize_t)buff_len;
 }
 
 // @brief 写数据
@@ -400,25 +443,36 @@ static ssize_t vfs_ramfs_write(htd_vfs_fd_t *p_fd, const void *p_buff, size_t bu
 
     vfs_ramfs_t *p_fsram = p_entry->p_fsram;
     ASSERT(p_fsram != NULL);
+    if (p_fd->pos < 0 || buff_len > (size_t)(UINT32_MAX - (uint32_t)p_fd->pos)) {
+        return -ERROR_CODE_INVALID_PARAM;
+    }
     if (buff_len > (size_t)(p_fd->size - p_fd->pos)) {
         // FIXME: 这里太浪费效率了
-        uint8_t *ptr = fsram_relloc(p_fsram, p_entry->data, p_fd->pos + buff_len);
+        uint8_t *ptr = fsram_relloc(p_fsram, p_entry->data, (uint32_t)(p_fd->pos + buff_len));
         if (ptr == NULL) {
-            return ERROR_CODE_SUCCESS;
+            return -ERROR_CODE_NO_MEM;
         }
         p_entry->data = ptr;
-        p_entry->data_size = p_fd->pos + buff_len;
+        p_entry->data_size = (uint32_t)(p_fd->pos + buff_len);
+        p_fd->size = p_entry->data_size;
     }
     if (buff_len > 0) {
         htd_memcpy(p_entry->data + p_fd->pos, p_buff, buff_len);
     }
-    return buff_len;
+    uint32_t end = (uint32_t)(p_fd->pos + buff_len);
+    if (end > p_entry->data_size) {
+        p_entry->data_size = end;
+    }
+    if (end > (uint32_t)p_fd->size) {
+        p_fd->size = end;
+    }
+    return (ssize_t)buff_len;
 }
 
 // @brief 文件位置
 static htd_vfs_off_t vfs_ramfs_lseek(htd_vfs_fd_t *p_fd, htd_vfs_off_t offset)
 {
-    if (offset <= p_fd->size) {
+    if (offset >= 0 && offset <= p_fd->size) {
         p_fd->pos = offset;
         return p_fd->pos;
     }
@@ -436,14 +490,14 @@ static int vfs_ramfs_close(htd_vfs_fd_t *p_fd)
 static int vfs_ramfs_open(htd_vfs_fd_t *p_fd)
 {
     ramfs_dirent_t *p_entry;
-    htd_vfs_t *p_vfs = (htd_vfs_t*)p_fd->data;
+    htd_vfs_t *p_vfs = p_fd->p_vfs;
     vfs_ramfs_t *p_fsram = (vfs_ramfs_t*)p_vfs->p_fs_dev;
     ASSERT(p_fsram != NULL);
     if (p_fd->flags & O_DIRECTORY) {
         p_entry = vfs_ramfs_lookup(p_fsram, p_fd->path);
         if (p_fd->flags & O_CREAT) {
             if (p_entry != NULL) {
-                return ERROR_CODE_SUCCESS;
+                return (p_entry->type == DT_DIR) ? ERROR_CODE_SUCCESS : -ERROR_CODE_INVALID_DATA;
             }
             p_entry = ramfs_dirent_node_create(p_fsram, htd_vfs_file_basename_get(p_fd->path), DT_DIR);
             if (p_entry == NULL) {
@@ -490,7 +544,6 @@ static int vfs_ramfs_open(htd_vfs_fd_t *p_fd)
             }
         }
     }
-    
     p_fd->data = p_entry;
     p_fd->size = p_entry->data_size;
     if (p_fd->flags & O_APPEND) {
@@ -534,7 +587,6 @@ static int vfs_ramfs_getdents(htd_vfs_fd_t *p_fd, htd_vfs_dirent_t *p_dir)
             htd_strncpy(p_dir->d_name, p_entry->p_name, sizeof(p_dir->d_name));
             p_dir->d_namlen = htd_strlen(p_dir->d_name);
             p_dir->d_reclen = sizeof(htd_vfs_dirent_t);
-            p_fd->pos++;
             return sizeof(htd_vfs_dirent_t);
         }
         index++;
@@ -553,8 +605,10 @@ static int vfs_ramfs_unlink(htd_vfs_t *p_vfs, const char *p_path)
     if (p_entry == NULL) {
         return -ERROR_CODE_NULL;
     }
+    if (p_entry == &p_fsram->root) {
+        return -ERROR_CODE_INVALID_PARAM;
+    }
     
-    htd_print("unlink: %s\n", p_path);
     vfs_ramfs_dirent_delete(p_entry);
     return ERROR_CODE_SUCCESS;
 }
@@ -574,18 +628,29 @@ static int vfs_ramfs_rename(htd_vfs_t *p_vfs, const char *p_oldpath, const char 
     }
 
     uint32_t newpath_len = htd_strlen(p_newpath);
-    if (htd_strlen(p_entry->p_name) >= newpath_len) {
-        htd_memcpy(p_entry->p_name, p_newpath, newpath_len+1);
-        return ERROR_CODE_SUCCESS;
+    const char *p_new_name = htd_vfs_file_basename_get(p_newpath);
+    uint32_t new_name_len = htd_strlen(p_new_name);
+    const char *p_old_name = htd_vfs_file_basename_get(p_oldpath);
+    if (new_name_len == 0 || new_name_len > UINT16_MAX) {
+        return -ERROR_CODE_INVALID_PARAM;
+    }
+    // 当前实现只支持同目录改名；跨目录移动需要重建父目录链表，暂不支持
+    if ((p_new_name - p_newpath) != (p_old_name - p_oldpath) ||
+        memcmp(p_newpath, p_oldpath, (size_t)(p_new_name - p_newpath)) != 0) {
+        return -ERROR_CODE_NOT_SUPPORTED;
     }
 
-    newpath_len++;
-    fsram_free(p_fsram, p_entry->p_name);
-    p_entry->p_name = fsram_malloc(p_fsram, newpath_len);
-    if (p_entry->p_name == NULL) {
-        return -ERROR_CODE_NO_MEM;
+    if (new_name_len > p_entry->name_len) {
+        char *p_name = (char*)fsram_malloc(p_fsram, new_name_len + 1);
+        if (p_name == NULL) {
+            return -ERROR_CODE_NO_MEM;
+        }
+        fsram_free(p_fsram, p_entry->p_name);
+        p_entry->p_name = p_name;
     }
-    htd_memcpy(p_entry->p_name, p_newpath, newpath_len);
+    htd_memcpy(p_entry->p_name, p_new_name, new_name_len + 1);
+    p_entry->name_len = (uint16_t)new_name_len;
+    (void)newpath_len;
     return ERROR_CODE_SUCCESS;
 }
 

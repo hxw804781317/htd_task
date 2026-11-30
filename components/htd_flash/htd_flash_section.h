@@ -9,6 +9,9 @@
 extern "C" {
 #endif
 
+#ifndef __STATIC_INLINE
+    #define __STATIC_INLINE                             static inline
+#endif
 #ifndef CONCAT_2
     #define HTD_CONCAT_2_(p1, p2)                       p1##p2
     #define CONCAT_2(p1, p2)                            HTD_CONCAT_2_(p1, p2)

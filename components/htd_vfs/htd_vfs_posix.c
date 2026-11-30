@@ -45,13 +45,13 @@ htd_vfs_off_t lseek(int fd, htd_vfs_off_t offset, int whence)
     return htd_vfs_file_lseek(fd, offset, whence);
 }
 
-#ifndef _WIN32
+//#ifndef _WIN32
 // @brief 重命名文件，成功返回0，失败返回对应的错误码
 int rename(const char *old_file, const char *new_file)
 {
     return htd_vfs_rename(old_file, new_file);
 }
-#endif
+//#endif
 
 // @brief 删除文件，成功返回0，失败返回对应的错误码
 int unlink(const char *pathname)

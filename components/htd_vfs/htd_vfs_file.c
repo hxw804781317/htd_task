@@ -30,8 +30,8 @@ static htd_vfs_fd_t* vfs_fd_alloc(void)
 // @brief 释放文件描述符
 static void vfs_fd_free(htd_vfs_fd_t* p_fd)
 {
-    int i = p_fd->fd - VFS_FD_OFFSET;
     htd_vfs_lock();
+    int i = p_fd->fd - VFS_FD_OFFSET;
     if (i >= 0 && i < ARRAY_COUNT(m_fd_table) && m_fd_table[i] == p_fd) {
         if (p_fd->path) {
             htd_free(p_fd->path);
