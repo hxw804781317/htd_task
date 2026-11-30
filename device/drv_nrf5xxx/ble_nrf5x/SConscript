@@ -1,0 +1,22 @@
+# for module compiling
+import os
+from building import *
+
+# get current dir path
+cwd = GetCurrentDir()
+objs = []
+
+# init src and inc vars
+src = []
+inc = [cwd]
+
+src += Glob('htd_ble_stack.c');
+src += Glob('htd_ble_adv.c');
+src += Glob('htd_ble_conn_param.c');
+src += Glob('htd_ble_svc_*.c');
+#src += Glob('htd_ble_scan.c');
+#src += Glob('htd_ble_central.c');
+#src += Glob('htd_ble_discovery.c');
+
+objs = DefineGroup('htd_ble', src, depend = ['SOC_FAMILY_NORDIC'], CPPPATH = inc, LOCAL_CCFLAGS = '')            
+Return('objs')

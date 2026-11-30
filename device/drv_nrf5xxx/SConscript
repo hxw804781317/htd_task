@@ -1,0 +1,22 @@
+# for module compiling
+import os
+from building import *
+
+# get current dir path
+cwd = GetCurrentDir()
+objs = []
+
+# init src and inc vars
+src = []
+inc = [cwd]
+
+src += Glob('./*.c');
+objs = DefineGroup('htd_device', src, depend = ['SOC_FAMILY_NORDIC'], CPPPATH = inc, LOCAL_CCFLAGS = '') 
+
+list = os.listdir(cwd)
+if GetDepend('SOC_FAMILY_NORDIC'):
+    list = os.listdir(cwd)
+    for item in list:
+        if os.path.isfile(os.path.join(cwd, item, 'SConscript')):
+            objs = objs + SConscript(os.path.join(item, 'SConscript'))
+Return('objs')           
