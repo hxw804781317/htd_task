@@ -14,7 +14,7 @@ inc = [cwd]
 
 if GetDepend('HTD_USING_SDCARD'):
     src = src + Glob('./*.c')
-    objs = DefineGroup('peripherals', src, depend = [''], CPPPATH = inc, LOCAL_CCFLAGS = '')
+    objs = DefineGroup('htd_peripherals', src, depend = [''], CPPPATH = inc, LOCAL_CCFLAGS = '')
     for d in list:
         path = os.path.join(cwd, d)
         if os.path.isfile(os.path.join(path, 'SConscript')):

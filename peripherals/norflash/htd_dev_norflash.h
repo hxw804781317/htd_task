@@ -27,7 +27,7 @@ extern "C" {
 // norflash 容量, 实际以读取到的参数为准
 #ifndef NORFLASH_MAP_CAPACITY
     #ifdef HTD_NORFLASH_CAPACITY
-        #define NORFLASH_MAP_CAPACITY       HTD_NORFLASH_CAPACITY
+        #define NORFLASH_MAP_CAPACITY       ((HTD_NORFLASH_CAPACITY)*1024*1024)
     #else
         #define NORFLASH_MAP_CAPACITY       (32*1024*1024)
     #endif

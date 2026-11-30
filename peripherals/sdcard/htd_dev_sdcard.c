@@ -75,10 +75,17 @@ HTD_PIN_INT_FUNC_REGISTER(HTD_SDCARD_DETECT_PIN, sdcard_detect_pin_irq_handle);
 
 
 
-
-
 //////////////////////////////////////////////////////////////////////
-#if defined(HTD_SDCARD_PIN_CMD) && (HTD_SDCARD_PIN_CMD != PIN_NUM_INVALID)
+static const htd_dev_sdcard_t* m_sdcard_dev = NULL;
+
+// @brief 注册设备
+int32_t htd_dev_sdcard_register(const htd_dev_sdcard_t* p_dev)
+{
+    if (m_sdcard_dev == NULL && p_dev) {
+        m_sdcard_dev = p_dev;
+    }
+    return 0;
+}
 
 // @brief 初始化
 int32_t htd_dev_sdcard_init(void)
@@ -95,61 +102,55 @@ bool htd_dev_sdcard_is_plug_in(void)
 #if (defined(HTD_SDCARD_DETECT_PIN) && (HTD_SDCARD_DETECT_PIN != PIN_NUM_INVALID))
     return sdcard_pin_read();
 #else
-    return false;
+    return (m_sdcard_dev != NULL);
+
 #endif
 }
 
 // @brief 打开
 sdcard_handle_t htd_dev_sdcard_open(void)
 { 
-    sdio_user_config_t sdio_user_config;
-    sdio_user_config.pin_cmd = HTD_SDCARD_PIN_CMD;
-    sdio_user_config.pin_sck = HTD_SDCARD_PIN_SCK;
-    sdio_user_config.pin_d0 = HTD_SDCARD_PIN_D0;
-    sdio_user_config.pin_d1 = HTD_SDCARD_PIN_D1;
-    sdio_user_config.pin_d2 = HTD_SDCARD_PIN_D2;
-    sdio_user_config.pin_d3 = HTD_SDCARD_PIN_D3;
-    return (sdcard_handle_t)htd_dev_sdio_open(HTD_SDCARD_BUS_NAME, &sdio_user_config);
+    ASSERT(m_sdcard_dev);
+    return m_sdcard_dev->open_handle();
 }
 
 // @brief 关闭 
 int32_t htd_dev_sdcard_close(sdcard_handle_t p_handle)
 {
-    int32_t ret = htd_dev_sdio_close((sdio_handle_t*)p_handle);
-    if (ret != ERROR_CODE_SUCCESS) {
-        return ret;
-    }
-    return ret;
+    ASSERT(m_sdcard_dev);
+    return m_sdcard_dev->close_handle(p_handle);
 }
 
 // @brief 读块数据
 // @return 成功返回0，失败返回对应的错误码
 int32_t htd_dev_sdcard_block_read(sdcard_handle_t p_handle, uint32_t block_idx, uint8_t* p_data, uint32_t block_count)
 {
-    return htd_dev_sdio_block_read((sdio_handle_t*)p_handle, block_idx, p_data, block_count);
+    ASSERT(m_sdcard_dev);
+    return m_sdcard_dev->read_handle(p_handle, block_idx, p_data, block_count);
 }
 
 // @brief 写块数据
 // @return 成功返回0，失败返回对应的错误码
 int32_t htd_dev_sdcard_block_write(sdcard_handle_t p_handle, uint32_t block_idx, const uint8_t* p_data, uint32_t block_count)
 {
-    return htd_dev_sdio_block_write((sdio_handle_t*)p_handle, block_idx, p_data, block_count);
+    ASSERT(m_sdcard_dev);
+    return m_sdcard_dev->write_handle(p_handle, block_idx, p_data, block_count);
 }
 
 // @brief 擦除
 // @return 成功返回0，失败返回对应的错误码
 int32_t htd_dev_sdcard_block_erase(sdcard_handle_t p_handle, uint32_t block_idx, uint32_t block_count)
 {
-    return htd_dev_sdio_block_erase((sdio_handle_t*)p_handle, block_idx, block_count);
+    ASSERT(m_sdcard_dev);
+    return m_sdcard_dev->erase_handle(p_handle, block_idx, block_count);
 }
 
 // @brief 获取SD卡信息
 int32_t htd_dev_sdcard_info_get(sdcard_handle_t p_handle, dev_sdcard_info_t* p_info)
 {
-    return htd_dev_sdio_info_get((sdio_handle_t*)p_handle, p_info);
+    ASSERT(m_sdcard_dev);
+    return m_sdcard_dev->info_get_handle(p_handle, p_info);
 }
-#endif
-
 
 
 

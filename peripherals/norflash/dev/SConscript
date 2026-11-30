@@ -14,5 +14,5 @@ if GetDepend('BSP_USING_PC_SIMULATOR'):
 else:
     src += Glob('./*.c');
 
-objs = DefineGroup('peripherals', src, depend = ['HTD_USING_NORFLASH'], CPPPATH = inc, LOCAL_CCFLAGS = '')             
+objs = DefineGroup('htd_peripherals', src, depend = ['HTD_USING_NORFLASH'], CPPPATH = inc, LOCAL_CCFLAGS = '')             
 Return('objs')

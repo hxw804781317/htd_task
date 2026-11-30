@@ -18,5 +18,5 @@ if GetDepend('HTD_PIXEL_LED_USING_SIMULATE'):
 if GetDepend('HTD_PIXEL_LED_USING_WS2812B'):
     src += Glob('./drv_pled_ws2812b.c');
 
-objs = DefineGroup('peripherals', src, depend = ['HTD_USING_PIXEL_LED'], CPPPATH = inc, LOCAL_CCFLAGS = '')             
+objs = DefineGroup('htd_peripherals', src, depend = ['HTD_USING_PIXEL_LED'], CPPPATH = inc, LOCAL_CCFLAGS = '')             
 Return('objs')

@@ -13,5 +13,5 @@ src = []
 inc = [cwd]
 
 src = src + Glob('./*.c')
-objs = DefineGroup('peripherals', src, depend = ['HTD_USING_NANDFLASH'], CPPPATH = inc, LOCAL_CCFLAGS = '')            
+objs = DefineGroup('htd_peripherals', src, depend = ['HTD_USING_NANDFLASH'], CPPPATH = inc, LOCAL_CCFLAGS = '')            
 Return('objs')

@@ -16,17 +16,14 @@ extern "C" {
 #ifdef HTD_USING_NORFLASH
     #include "htd_dev_norflash.h"
 #endif
-#ifdef HTD_USING_PIXEL_LED
-    #include "htd_dev_pixel_led.h"
-#endif
-#ifdef BSP_USING_SDIO
-    #include "htd_dev_sdio.h"
+#ifdef HTD_USING_NANDFLASH
+    #include "htd_dev_nandflash.h"
 #endif
 #ifdef HTD_USING_SDCARD
     #include "htd_dev_sdcard.h"
 #endif
-#ifdef BSP_USING_USBD_MSC_BOOTUF2
-    #include "bootuf2.h"
+#ifdef HTD_USING_PIXEL_LED
+    #include "htd_dev_pixel_led.h"
 #endif
 
 
