@@ -47,6 +47,8 @@ int32_t htd_dev_sdcard_register(const htd_dev_sdcard_t* p_dev);
 int32_t htd_dev_sdcard_init(void);
 // @brief 判断是否已经插入
 bool htd_dev_sdcard_is_plug_in(void);
+
+
 // @brief 打开
 sdcard_handle_t htd_dev_sdcard_open(void);
 // @brief 关闭 

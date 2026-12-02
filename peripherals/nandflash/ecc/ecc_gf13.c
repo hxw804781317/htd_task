@@ -14,7 +14,7 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-#include "gf13.h"
+#include "ecc_gf13.h"
 
 #ifdef GF13_NO_TABLES
 

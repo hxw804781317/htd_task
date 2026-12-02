@@ -14,7 +14,7 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-#include "hamming.h"
+#include "ecc_hamming.h"
 
 #define HAMMING_LOG2_CHUNK_SIZE		9
 #define HAMMING_LOG2_CHUNK_BITS		(HAMMING_LOG2_CHUNK_SIZE + 3)
@@ -54,13 +54,13 @@ static const uint8_t bit_count[] = {
 	0x05, 0x06, 0x06, 0x07, 0x06, 0x07, 0x07, 0x08
 };
 
-static hamming_ecc_t parity_scan(const uint8_t *chunk, size_t len)
+static ecc_hamming_t parity_scan(const uint8_t *chunk, size_t len)
 {
 	uint8_t column = 0;
 	uint16_t line = 0;
 	uint16_t line_bar = 0;
-	hamming_ecc_t out = 0;
-	int i;
+	ecc_hamming_t out = 0;
+	uint32_t i;
 
 	/* Let the bits in chunk be partitioned into the following
 	 * subsets:
@@ -71,7 +71,7 @@ static hamming_ecc_t parity_scan(const uint8_t *chunk, size_t len)
 	 *    P1': bits  2,  3,  6,  7, 10, 11, 14, 15...
 	 *    P2 : bits  0,  1,  2,  3,  8,  9, 10, 11...
 	 *    P2': bits  4,  5,  6,  7, 12, 13, 14, 15...
-         *    P3 : bits  0,  1,  2,  3,  4,  5,  6,  7...
+     *    P3 : bits  0,  1,  2,  3,  4,  5,  6,  7...
 	 *    P3': bits  8,  9, 10, 11, 12, 13, 14, 15...
 	 *
 	 * That is, given a bit position i, and a pair of sets (Pm,
@@ -125,9 +125,9 @@ static hamming_ecc_t parity_scan(const uint8_t *chunk, size_t len)
 	return out ^ 0xffffff;
 }
 
-void hamming_generate(const uint8_t *chunk, size_t len, uint8_t *ecc)
+void ecc_hamming_generate(const uint8_t *chunk, size_t len, uint8_t *ecc)
 {
-	hamming_ecc_t p = parity_scan(chunk, len);
+	ecc_hamming_t p = parity_scan(chunk, len);
 
 	ecc[0] = p;
 	p >>= 8;
@@ -136,11 +136,11 @@ void hamming_generate(const uint8_t *chunk, size_t len, uint8_t *ecc)
 	ecc[2] = p;
 }
 
-hamming_ecc_t hamming_syndrome(const uint8_t *chunk, size_t len,
+ecc_hamming_t ecc_hamming_syndrome(const uint8_t *chunk, size_t len,
 			       const uint8_t *ecc)
 {
-	const hamming_ecc_t p = parity_scan(chunk, len);
-	hamming_ecc_t q = 0;
+	const ecc_hamming_t p = parity_scan(chunk, len);
+	ecc_hamming_t q = 0;
 
 	q |= ecc[2];
 	q <<= 8;
@@ -151,7 +151,7 @@ hamming_ecc_t hamming_syndrome(const uint8_t *chunk, size_t len,
 	return p ^ q;
 }
 
-int hamming_repair(uint8_t *chunk, size_t len, hamming_ecc_t syndrome)
+int ecc_hamming_repair(uint8_t *chunk, size_t len, ecc_hamming_t syndrome)
 {
 	int pos = 0;
 	int pos_bit = 1;
@@ -180,10 +180,13 @@ int hamming_repair(uint8_t *chunk, size_t len, hamming_ecc_t syndrome)
 		syndrome >>= 2;
 		pos_bit <<= 1;
 	}
-
+    
 	/* Flip the bit back */
-	if ((pos >> 3) < len)
+	if ((pos >> 3) < len) {
 		chunk[pos >> 3] ^= 1 << (pos & 7);
-
+    }
 	return 0;
 }
+
+
+

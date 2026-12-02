@@ -12,7 +12,7 @@ inc = [cwd]
 
 if GetDepend('HTD_USING_NANDFLASH'):
     src = src + Glob('./*.c');
-    objs = DefineGroup('htd_peripherals', src, depend = [''], CPPPATH = inc, LOCAL_CCFLAGS = '')
+    objs = DefineGroup('peripherals_spi_nand', src, depend = [''], CPPPATH = inc, LOCAL_CCFLAGS = '')
     for d in list:
         path = os.path.join(cwd, d)
         if os.path.isfile(os.path.join(path, 'SConscript')):

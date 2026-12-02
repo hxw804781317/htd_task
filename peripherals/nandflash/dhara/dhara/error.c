@@ -14,30 +14,31 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-#ifndef ECC_HAMMING_H_
-#define ECC_HAMMING_H_
-
-#include <stdint.h>
 #include <stddef.h>
+#include "error.h"
 
-/* ECC size is fixed. Chunk size can't be any larger than the maximum
- * given below. Hamming codes can correct 1-bit errors and detect 2-bit
- * errors within a chunk.
- */
-#define HAMMING_MAX_CHUNK_SIZE	512
-#define HAMMING_ECC_SIZE	3
+const char *dhara_strerror(dhara_error_t err)
+{
+    static const char *const messages[DHARA_E_MAX] = {
+        [DHARA_E_NONE] = "No error",
+        [DHARA_E_BAD_BLOCK] = "Bad page/eraseblock",
+        [DHARA_E_ECC] = "ECC failure",
+        [DHARA_E_TOO_BAD] = "Too many bad blocks",
+        [DHARA_E_RECOVER] = "Journal recovery is required",
+        [DHARA_E_JOURNAL_FULL] = "Journal is full",
+        [DHARA_E_NOT_FOUND] = "No such sector",
+        [DHARA_E_MAP_FULL] = "Sector map is full",
+        [DHARA_E_CORRUPT_MAP] = "Sector map is corrupted"
+    };
+    const char *msg = NULL;
 
-/* Generate ECC bytes for the given page */
-void hamming_generate(const uint8_t *chunk, size_t len, uint8_t *ecc);
+    if ((err >= 0) && (err < DHARA_E_MAX)) {
+        msg = messages[err];
+    }
 
-/* Calculate ECC parity for a given page. If zero, the page is ok. */
-typedef uint32_t hamming_ecc_t;
+    if (msg) {
+        return msg;
+    }
 
-hamming_ecc_t hamming_syndrome(const uint8_t *chunk, size_t len, const uint8_t *ecc);
-
-/* Attempt to repair ECC errors. Returns 0 if successful, -1 if an error
- * occurs.
- */
-int hamming_repair(uint8_t *chunk, size_t len, hamming_ecc_t syndrome);
-
-#endif
+    return "Unknown error";
+}

@@ -8,8 +8,8 @@ inc = [cwd, cwd + '/dhara']
 src = []
 objs = []
 
-src = Glob('dhara/*.c')
-src = src + Glob('./*.c')
+src += Glob('./dhara/*.c');
+src += Glob('./*.c');
 
-objs = DefineGroup('htd_vfs_dhara', src, depend = ['HTD_VFS_USING_LIB_DHARA'], CPPPATH = inc)
+objs = DefineGroup('peripherals_spi_nand', src, depend = [''], CPPPATH = inc)
 Return('objs')

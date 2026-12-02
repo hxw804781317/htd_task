@@ -17,7 +17,7 @@ extern "C" {
     #include "htd_dev_norflash.h"
 #endif
 #ifdef HTD_USING_NANDFLASH
-    #include "htd_dev_nandflash.h"
+    #include "nandflash/htd_dev_nand_spi_dhara.h"
 #endif
 #ifdef HTD_USING_SDCARD
     #include "htd_dev_sdcard.h"

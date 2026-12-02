@@ -38,25 +38,16 @@ typedef uint32_t dhara_block_t;
 
 
 typedef struct dhara_nand {
-    /* Base-2 logarithm of the page size. If your device supports
-     * partial programming, you may want to subdivide the actual
-     * pages into separate ECC-correctable regions and present those
-     * as pages.
-     */
+    /* 上层私有的设备上下文，由 nand_spi_dhara_port.c 使用。 */
+    void* p_dev;
+
+    /* Dhara 算法所需的几何参数。 */
     uint8_t log2_page_size;
-    // 一个块多少页，转成2的N次方
     uint8_t log2_ppb;
-    // 块数量，一个块对应一个擦除单位
     unsigned int num_blocks;
-    // 相对起始块 id
-    dhara_block_t start_block_id;
-    
-    bool (*is_bad_handle)(dhara_block_t block_id);
-    void (*mark_bad_handle)(dhara_block_t block_id);
-    int32_t (*block_erase_handle)(uint32_t block_id);
-    int32_t (*page_write_handle)(uint32_t page_id, const uint8_t* p_data, uint32_t data_len);
-    int32_t (*page_read_handle)(uint32_t page_id, uint32_t offset, uint8_t* p_data, uint32_t data_len);
-}dhara_nand_dev_t;
+    /* 分区起始块号；整片使用时为 0。 */
+    unsigned int start_block_id;
+} dhara_nand_dev_t;
 
 
 
@@ -83,8 +74,6 @@ int dhara_nand_read(const dhara_nand_dev_t *n, dhara_page_t p,
 // @brief 利用可能的内部缓存将一页复制到另一页
 int dhara_nand_copy(const dhara_nand_dev_t *n, dhara_page_t src, dhara_page_t dst, dhara_error_t *err);
 
-// @brief 求数值 data 是2的n次方
-uint32_t dhara_log2_off_data(uint32_t data);
 
 
 #ifdef __cplusplus

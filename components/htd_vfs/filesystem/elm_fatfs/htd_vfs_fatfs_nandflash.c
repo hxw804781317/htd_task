@@ -5,11 +5,30 @@
 #include <htd_vfs_process.h>
 
 
-#if defined(HTD_VFS_USING_LIB_DHARA) && defined(HTD_VFS_USING_ELM_FATFS) && defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)
+#if defined(HTD_VFS_USING_ELM_FATFS) && defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)
 #include <ff.h>
 #include <diskio.h>
+#include "htd_dev_nand_spi.h"
 #include "dhara_port.h"
 #include "map.h"
+
+typedef struct {
+    elm_fatfs_dev_t dev;
+    struct dhara_map dhara_map;
+    struct dhara_nand dhara_nand;
+    uint8_t page_buffer[];
+} nandflash_dhara_dev_t;
+
+// @brief 计算 floor(log2(n))；n 必须大于 0
+static uint8_t nandflash_log2_u32(uint32_t n)
+{
+    uint8_t log = 0;
+    while (n > 1) {
+        n >>= 1;
+        log++;
+    }
+    return log;
+}
 
 // @brief 检查扇区范围是否有效
 static bool fatfs_nandflash_dhara_range_is_valid(const elm_fatfs_dev_t* p_dev, uint32_t sector, uint32_t count)
@@ -78,7 +97,10 @@ static int32_t fatfs_nandflash_dhara_sync(const elm_fatfs_dev_t* p_dev)
 static void fatfs_nandflash_dhara_destroy(const elm_fatfs_dev_t* p_fatfs_dev)
 {
     if (p_fatfs_dev) {
-        htd_free(p_fatfs_dev);
+        nandflash_dhara_dev_t* p_dev = (nandflash_dhara_dev_t*)p_fatfs_dev;
+        dhara_error_t err_code = DHARA_E_NONE;
+        dhara_map_sync(&p_dev->dhara_map, &err_code);
+        htd_free(p_dev);
     }
 }
 
@@ -91,17 +113,29 @@ elm_fatfs_dev_t* vfs_fatfs_nandflash_dhara_create(uint8_t disk_idx, uint32_t sta
         return NULL;
     }
 
-    uint32_t page_size = vfs_nandflash_page_data_size_get();
+    // 分区 map 仍然使用底层 nandspi 接口；如果没有初始化过，这里补一次。
+    if (nandspi_dev_init() != NANDFLASH_ERR_SUCCESS) {
+        print_error("nandspi init failed");
+        return NULL;
+    }
+
+    const nandspi_chip_info_t* p_info = nandspi_dev_chip_info_get();
+    if (!p_info) {
+        print_error("nandspi chip info is null");
+        return NULL;
+    }
+
+    uint32_t page_size = p_info->page_size;
     if (page_size < FF_MIN_SS || page_size > FF_MAX_SS || (page_size & (page_size - 1)) != 0) {
         print_error("invalid nand page_size=%u", page_size);
         return NULL;
     }
-    uint32_t pages_per_block = vfs_nandflash_pages_per_block_get();
+    uint32_t pages_per_block = (uint32_t)1u << p_info->log2_ppb;
     if (pages_per_block == 0 || (pages_per_block & (pages_per_block - 1)) != 0) {
         print_error("invalid nand pages_per_block=%u", pages_per_block);
         return NULL;
     }
-    uint32_t total_blocks = vfs_nandflash_block_count_get();
+    uint32_t total_blocks = p_info->num_blocks;
     if (block_count == 0 || start_block_id >= total_blocks || block_count > (total_blocks - start_block_id)) {
         print_error("nand block range out of device. start=%u, count=%u, total=%u",
                     start_block_id, block_count, total_blocks);
@@ -111,65 +145,52 @@ elm_fatfs_dev_t* vfs_fatfs_nandflash_dhara_create(uint8_t disk_idx, uint32_t sta
         print_error("invalid dhara gc_ratio=%u, block_count=%u", gc_ratio, block_count);
         return NULL;
     }
-    
-    // fatfs 文件系统读写接口对接
-    uint32_t user_data_size = page_size + sizeof(struct dhara_nand) + sizeof(struct dhara_map);
-    elm_fatfs_dev_t* p_fatfs_dev = htd_malloc(sizeof(elm_fatfs_dev_t) + user_data_size);
-    ASSERT(p_fatfs_dev);
-    htd_memset(p_fatfs_dev, 0, sizeof(elm_fatfs_dev_t));
-    p_fatfs_dev->disk_idx = disk_idx;
-    p_fatfs_dev->sector_size = page_size;
-    p_fatfs_dev->erase_sector_count = pages_per_block;
-    p_fatfs_dev->write_handle = fatfs_nandflash_dhara_write;
-    p_fatfs_dev->read_handle = fatfs_nandflash_dhara_read;
-    p_fatfs_dev->destroy_handle = fatfs_nandflash_dhara_destroy;
-    p_fatfs_dev->sync_handle = fatfs_nandflash_dhara_sync;
-    p_fatfs_dev->user_data_size = user_data_size;
 
-    // 硬件驱动接口和 dhara 库对接
-    struct dhara_map* p_dhara = (struct dhara_map*)(p_fatfs_dev + 1);
-    htd_memset(p_dhara, 0, sizeof(struct dhara_map));
-    
-    struct dhara_nand* p_dhara_dev = (struct dhara_nand*)(p_dhara + 1);
-    htd_memset(p_dhara_dev, 0, sizeof(struct dhara_nand));
-    p_dhara_dev->start_block_id = start_block_id;
-    p_dhara_dev->num_blocks = block_count;
-    p_dhara_dev->log2_page_size = dhara_log2_off_data(page_size);
-    print_warning("page_sie=%d, log2_page_size=%d, block_count=%d", page_size, p_dhara_dev->log2_page_size, block_count);
-    p_dhara_dev->log2_ppb = dhara_log2_off_data(pages_per_block);
-    print_warning("pages_per_block=%d, log2_ppb=%d", pages_per_block, p_dhara_dev->log2_ppb);
-    p_dhara_dev->block_erase_handle = vfs_nandflash_block_erase;
-    p_dhara_dev->page_write_handle = vfs_nandflash_page_write; 
-    p_dhara_dev->page_read_handle = vfs_nandflash_page_read;
-
-    uint8_t* p_page_buff = (uint8_t*)(p_dhara_dev + 1);
-    htd_memset(p_page_buff, 0, page_size);
-    dhara_map_init(p_dhara, p_dhara_dev, p_page_buff, gc_ratio);
-    
-    dhara_error_t err_code = DHARA_E_NONE;
-    if (0 != dhara_map_resume(p_dhara, &err_code)) {
-        // 空片首次使用时 DHARA 找不到 checkpoint，这是正常路径；只有容量为 0
-        // 才说明恢复失败到无法继续使用。
-        if (err_code == DHARA_E_TOO_BAD) {
-            print_warning("dhara no checkpoint, treat as blank nand.");
-        } else {
-            print_error("dhara resume failed. %s", dhara_strerror(err_code));
-        }
-    }
-    
-    // gc=1; sector_count=14578(32768)
-    // gc=2; sector_count=19608(32768)
-    // gc=3; sector_count=22123(32768)
-    // gc=4; sector_count=23632(32768)
-    p_fatfs_dev->sector_count = dhara_map_capacity(p_dhara);
-    if (p_fatfs_dev->sector_count == 0) {
-        print_error("dhara capacity is 0, block_count=%u", block_count);
-        htd_free(p_fatfs_dev);
+    nandflash_dhara_dev_t* p_dev = htd_malloc(sizeof(nandflash_dhara_dev_t) + page_size);
+    if (!p_dev) {
         return NULL;
     }
-    p_fatfs_dev->p_user_data = p_dhara;
-    htd_print("sector_count=%u, err_code=%d\n", p_fatfs_dev->sector_count, err_code);
-    return p_fatfs_dev;
+    htd_memset(p_dev, 0, sizeof(nandflash_dhara_dev_t) + page_size);
+
+    p_dev->dev.disk_idx = disk_idx;
+    p_dev->dev.sector_size = page_size;
+    p_dev->dev.erase_sector_count = (pages_per_block > 0x3FFu) ? 0x3FFu : pages_per_block;
+    p_dev->dev.write_handle = fatfs_nandflash_dhara_write;
+    p_dev->dev.read_handle = fatfs_nandflash_dhara_read;
+    p_dev->dev.destroy_handle = fatfs_nandflash_dhara_destroy;
+    p_dev->dev.sync_handle = fatfs_nandflash_dhara_sync;
+    p_dev->dev.user_data_size = sizeof(struct dhara_map) + sizeof(struct dhara_nand) + page_size;
+    p_dev->dev.p_user_data = &p_dev->dhara_map;
+
+    p_dev->dhara_nand.start_block_id = start_block_id;
+    p_dev->dhara_nand.num_blocks = block_count;
+    p_dev->dhara_nand.log2_page_size = nandflash_log2_u32(page_size);
+    p_dev->dhara_nand.log2_ppb = nandflash_log2_u32(pages_per_block);
+    htd_memset(p_dev->page_buffer, 0xFF, page_size);
+
+    dhara_map_init(&p_dev->dhara_map, &p_dev->dhara_nand, p_dev->page_buffer, gc_ratio);
+
+    dhara_error_t err_code = DHARA_E_NONE;
+    if (0 != dhara_map_resume(&p_dev->dhara_map, &err_code)) {
+        // 空片首次使用找不到 checkpoint 是正常路径。
+        if (err_code == DHARA_E_TOO_BAD || err_code == DHARA_E_NOT_FOUND || err_code == DHARA_E_RECOVER) {
+            print_warning("dhara no checkpoint, treat as blank nand. err=%s", dhara_strerror(err_code));
+            dhara_map_clear(&p_dev->dhara_map);
+        } else {
+            print_error("dhara resume failed. %s", dhara_strerror(err_code));
+            htd_free(p_dev);
+            return NULL;
+        }
+    }
+
+    p_dev->dev.sector_count = dhara_map_capacity(&p_dev->dhara_map);
+    if (p_dev->dev.sector_count == 0) {
+        print_error("dhara capacity is 0, block_count=%u", block_count);
+        htd_free(p_dev);
+        return NULL;
+    }
+    htd_print("sector_count=%u, err_code=%d\n", p_dev->dev.sector_count, err_code);
+    return &p_dev->dev;
 }
 
 // @brief 销毁文件系统设备
@@ -182,5 +203,8 @@ int32_t vfs_fatfs_nandflash_dhara_destroy(elm_fatfs_dev_t* p_fatfs_dev)
 }
 
 
-#endif /*defined(HTD_VFS_USING_LIB_DHARA) && defined(HTD_VFS_USING_ELM_FATFS) && defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)*/
+
+
+
+#endif /*defined(HTD_VFS_USING_ELM_FATFS) && defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)*/
 

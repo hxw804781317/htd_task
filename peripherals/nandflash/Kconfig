@@ -1,30 +1,75 @@
 menuconfig HTD_USING_NANDFLASH
     bool "Enable nandflash"
-    select BSP_USING_SPIM
-    select BSP_USING_QSPIM
     default n
-	
+    
 if HTD_USING_NANDFLASH
-	config HTD_NANDFLASH_BUS_NAME
-		string "nandflash bus name"
-		default "spim1"
-	config HTD_NANDFLASH_POWER_PIN
-		int "nandflash power pin number"
-		default -1
-	config HTD_NANDFLASH_POWER_PIN_ACTIVE_HIGH
-		bool "power pin is high is power on"
-		depends on (HTD_NANDFLASH_POWER_PIN >= 0)
-		default y 
-	config HTD_NANDFLASH_PIN_CS
-		int "nandflash cs pin number."
-		default -1
-	config HTD_NANDFLASH_PIN_SCK
-		int "nandflash sck pin number."
-		default -1
-	config HTD_NANDFLASH_PIN_MOSI
-		int "nandflash mosi pin number."
-		default -1
-	config HTD_NANDFLASH_PIN_MISO
-		int "nandflash miso pin number."
-		default -1
+    choice
+        prompt "select nandflash chip type."
+            default HTD_NANDFLASH_DEV_USING_SIMULATE
+        config HTD_NANDFLASH_DEV_USING_SIMULATE
+            bool "Using nandflash chip: Simulate"
+        config HTD_NANDFLASH_DEV_USING_WINBOND
+            bool "Using nandflash chip: Winbond"
+        config HTD_NANDFLASH_DEV_USING_MICRON
+            bool "Using nandflash chip: Micron"			
+    endchoice
+
+    config HTD_NANDFLASH_BUS_NAME
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        string "nandflash bus name"
+        default "spim1"
+    config HTD_NANDFLASH_POWER_PIN
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash power pin number"
+        default -1
+    config HTD_NANDFLASH_POWER_PIN_ACTIVE_HIGH
+        bool "power pin is high is power on"
+        depends on (HTD_NANDFLASH_POWER_PIN >= 0)
+        default y 
+        
+    config HTD_NANDFLASH_PIN_SPI_CS
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash SPI:cs pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_SPI_SCK
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash SPI:sck pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_SPI_MOSI
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash SPI:mosi pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_SPI_MISO
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash SPI:miso pin number."
+        default -1
+
+    config HTD_NANDFLASH_PIN_QSPI_CS
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash QSPI:cs pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_QSPI_SCK
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash QSPI:sck pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_QSPI_IO0
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash QSPI:io0 pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_QSPI_IO1
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash QSPI:io1 pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_QSPI_IO2
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash QSPI:io2 pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_QSPI_IO3
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash QSPI:io3 pin number."
+        default -1
+    config HTD_NANDFLASH_PIN_QSPI_RB
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash QSPI:ready/busy pin number (-1 if not connected)."
+        default -1
 endif

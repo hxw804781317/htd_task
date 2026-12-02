@@ -14,10 +14,14 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-#ifndef ECC_GF13_H_
-#define ECC_GF13_H_
+#ifndef _ECC_GF13_H_
+#define _ECC_GF13_H_
 
 #include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif /*__cplusplus*/
 
 /* Galois field tables of order 2^13-1 */
 #define GF13_ORDER	8191
@@ -29,6 +33,7 @@ typedef uint16_t	gf13_elem_t;
  * This results in much smaller (but also much slower) code.
  */
 
+#define GF13_NO_TABLES
 #ifdef GF13_NO_TABLES
 
 gf13_elem_t gf13_mul(gf13_elem_t a, gf13_elem_t b);
@@ -82,4 +87,8 @@ static inline gf13_elem_t gf13_mulx(gf13_elem_t a)
 
 #endif
 
-#endif
+#ifdef __cplusplus
+}
+#endif /*__cplusplus*/
+#endif /*_ECC_GF13_H_*/
+

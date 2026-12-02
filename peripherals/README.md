@@ -42,16 +42,26 @@ typedef struct {
 
 命令：`NORFLASH_CMD_SIZE_GET`（取容量）等，见 `htd_dev_norflash.h`。典型接法是把本驱动的 read/write/erase 包成 `flash_handle_t`，再交给 `htd_flash` / `htd_vfs`。
 
-### 1.3 NAND Flash
+### 1.3 SPI NAND Flash
+
+SPI NAND 分四层：`htd_dev_nand_spi` 芯片抽象、`htd_dev_nand_spi_dhara` 应用接口、`nand_spi_dhara_port` Dhara 对接、`dev/drv_nandflash_simulator` PC 模拟后端。
 
 | 原型 | 返回 | 说明 |
 | ---- | ---- | ---- |
-| `int32_t htd_dev_nandflash_register(const dev_nandflash_t* p_nandflash)` | `0` / 负值 | 注册器件（含 ECC 参数） |
-| `int32_t htd_dev_nandflash_page_read(uint32_t page_id, uint32_t offset, uint8_t* p_data, uint32_t data_len)` | `0` / 负值 | 页内偏移读，内部做 ECC 校验 |
-| `int32_t htd_dev_nandflash_page_write(uint32_t page_id, const uint8_t* p_data, uint32_t data_len)` | `0` / 负值 | 整页写 |
-| `int32_t htd_dev_nandflash_block_erase(uint32_t block_id)` | `0` / 负值 | 按块擦除 |
-| `uint32_t htd_dev_nandflash_page_data_size_get(void)` / `_page_spare_size_get(void)` / `_ecc_size_get(void)` / `_pages_per_block_get(void)` / `_block_count_get(void)` | 对应尺寸 | 供上层规划 FTL |
-| `void htd_dev_nandflash_show(void)` | — | 打印几何参数与坏块信息 |
+| `int32_t nandspi_dev_register(const nandspi_dev_t* p_dev)` | `0` / 负值 | 注册芯片抽象，全局单实例 |
+| `int32_t nandspi_dev_init(void)` / `nandspi_dev_uninit(void)` | `0` / 负值 | 初始化/关闭底层芯片 |
+| `const nandspi_chip_info_t* nandspi_dev_chip_info_get(void)` | 指针 | 页大小、OOB、块大小、块数、log2 几何参数 |
+| `int32_t nandspi_dev_page_read(uint32_t page_id, uint32_t offset, uint8_t* p_data, uint32_t len)` | `0` / 负值 | 页内偏移读，底层负责 ECC |
+| `int32_t nandspi_dev_page_write(uint32_t page_id, const uint8_t* p_data)` | `0` / 负值 | 整页主区写 |
+| `int32_t nandspi_dev_page_copy(uint32_t dst, uint32_t src)` | `0` / 负值 | 页拷贝 |
+| `int32_t nandspi_dev_block_erase(uint32_t block_id)` / `nandspi_dev_chip_erase(void)` | `0` / 负值 | 块擦/整片擦 |
+| `bool nandspi_dev_block_is_bad(uint32_t block_id)` / `nandspi_dev_page_is_free(uint32_t page_id)` | `true`/`false` | 坏块/空页判断 |
+| `int32_t htd_dev_nandflash_init(uint8_t gc_ratio)` / `htd_dev_nandflash_uninit(void)` | `0` / 负值 | 建立/销毁 Dhara FTL |
+| `int32_t htd_dev_nandflash_read/write(uint32_t page_id, uint8_t* p_data, uint32_t page_count)` | `0` / 负值 | 按逻辑页连续读写 |
+| `int32_t htd_dev_nandflash_sync/trim/gc/erase_chip(void)` | `0` / 负值 | 落盘、删除逻辑页、GC、整片擦除 |
+| `htd_dev_nandflash_page_size_get/oob_size_get/block_size_get/block_count_get/page_count_get/capacity_get` | 对应数值 | 供 VFS/FatFs 规划分区 |
+
+Dhara 逻辑容量受 `gc_ratio` 和保留块影响，通常小于物理页数；分区通过 `dhara_nand.start_block_id` 支持非零起始块。
 
 ### 1.4 SD 卡
 

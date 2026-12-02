@@ -185,7 +185,9 @@ int vfs_win32_open(htd_vfs_fd_t *p_fd)
     }
 
     p_filepath = win32_dirpath_dup(p_fd->path);
-    HANDLE file_handle = CreateFile(p_filepath, GENERIC_READ|GENERIC_WRITE, 0, NULL, create_type, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE file_handle = CreateFile(p_filepath, GENERIC_READ|GENERIC_WRITE,
+                                    FILE_SHARE_READ|FILE_SHARE_WRITE,
+                                    NULL, create_type, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file_handle == INVALID_HANDLE_VALUE) {
         print_error("create file failed. filepath=%s", p_filepath);
         htd_free(p_filepath);

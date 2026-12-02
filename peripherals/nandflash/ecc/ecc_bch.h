@@ -14,11 +14,16 @@
  * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  */
 
-#ifndef ECC_BCH_H_
-#define ECC_BCH_H_
+#ifndef _ECC_BCH_H_
+#define _ECC_BCH_H_
 
 #include <stdint.h>
 #include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif /*__cplusplus*/
+
 
 /* Bose-Chaudhuri-Hocquenghem error correcting codes, as described in:
  *
@@ -31,7 +36,7 @@
  */
 typedef uint64_t bch_poly_t;
 
-struct bch_def {
+typedef struct {
 	/* Number of syndromes to compute when decoding */
 	int		syns;
 
@@ -45,7 +50,7 @@ struct bch_def {
 
 	/* Number of ECC bytes */
 	int		ecc_bytes;
-};
+} ecc_bch_t;
 
 /* Maximum number of ECC bytes (required for 4-bit codes). Some codes
  * require less than this.
@@ -59,13 +64,13 @@ struct bch_def {
 #define BCH_MAX_CHUNK_SIZE	(1023 - BCH_MAX_ECC)
 
 /* BCH codes for 1, 2, 3 and 4-bit ECC */
-extern const struct bch_def bch_1bit;
-extern const struct bch_def bch_2bit;
-extern const struct bch_def bch_3bit;
-extern const struct bch_def bch_4bit;
+extern const ecc_bch_t bch_1bit;
+extern const ecc_bch_t bch_2bit;
+extern const ecc_bch_t bch_3bit;
+extern const ecc_bch_t bch_4bit;
 
 /* Generate ECC bytes for the given page. */
-void bch_generate(const struct bch_def *bch,
+void ecc_bch_generate(const ecc_bch_t *bch,
 		  const uint8_t *chunk, size_t len,
 		  uint8_t *ecc);
 
@@ -76,14 +81,19 @@ void bch_generate(const struct bch_def *bch,
  * The ECC mask is constructed so that a fully erased page passes
  * verification.
  */
-int bch_verify(const struct bch_def *bch,
+int ecc_bch_verify(const ecc_bch_t *bch,
 	       const uint8_t *chunk, size_t len,
 	       const uint8_t *ecc);
 
-/* Correct errors. After correction, bch_verify() should be run again to
+/* Correct errors. After correction, ecc_bch_verify() should be run again to
  * check for uncorrectable errors.
  */
-void bch_repair(const struct bch_def *bch,
+void ecc_bch_repair(const ecc_bch_t *bch,
 		uint8_t *chunk, size_t len, uint8_t *ecc);
 
-#endif
+
+#ifdef __cplusplus
+}
+#endif /*__cplusplus*/
+#endif /*_ECC_BCH_H_*/
+

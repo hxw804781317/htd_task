@@ -97,43 +97,40 @@ __STATIC_INLINE void vfs_mutex_unlock(vfs_mutex_lock_t* p_lock)
 //////////////////////////////////////////////////////////////////////
 #if defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)
 #include "htd_device.h"
-// @brief 读页数据(不读oob数据), page_id 为相对页序号
-// 注意：该接口需要做好坏块管理和ECC校正
-__STATIC_INLINE int32_t vfs_nandflash_page_read(uint32_t page_id, uint32_t offset, uint8_t* p_data, uint32_t data_len)
+// @brief 打开
+__STATIC_INLINE void* vfs_nandflash_open(uint8_t gc_ratio, uint32_t start_block_id, uint32_t block_count)
 {
-    return htd_dev_nandflash_page_read(page_id, offset, p_data, data_len);
+    return htd_dev_nandflash_open(gc_ratio, start_block_id, block_count);
 }
-// @brief 写页数据(不写oob数据), page_id 为相对页序号
-// 注意：该接口需要做好坏块管理和ECC校正
-__STATIC_INLINE int32_t vfs_nandflash_page_write(uint32_t page_id, const uint8_t* p_data, uint32_t data_len)
+// @brief 关闭
+__STATIC_INLINE int32_t vfs_nandflash_close(void* p_nandhandle)
 {
-    return htd_dev_nandflash_page_write(page_id, p_data, data_len);
+    return htd_dev_nandflash_close(p_nandhandle);
 }
-// @brief 擦除一块数据, block_id 为相对块序号
-// 注意：该接口需要做好坏块管理和ECC校正
-__STATIC_INLINE int32_t vfs_nandflash_block_erase(uint32_t block_id)
+// @brief 读页数据(不读oob数据), page_id 为逻辑页
+__STATIC_INLINE int32_t vfs_nandflash_page_read(void* p_nandhandle, uint32_t page_id, uint8_t* p_data, uint32_t page_count)
 {
-    return htd_dev_nandflash_block_erase(block_id);
+    return htd_dev_nandflash_page_read(p_nandhandle, page_id, p_data, page_count);
 }
-// @brief 获取页数据大小
-__STATIC_INLINE uint32_t vfs_nandflash_page_data_size_get(void)
+// @brief 写页数据(不写oob数据), page_id 为逻辑页
+__STATIC_INLINE int32_t vfs_nandflash_page_write(void* p_nandhandle, uint32_t page_id, const uint8_t* p_data, uint32_t page_count)
 {
-    return htd_dev_nandflash_page_data_size_get();
+    return htd_dev_nandflash_page_write(p_nandhandle, page_id, p_data, page_count);
 }
-// @brief 获取 oob 大小
-__STATIC_INLINE uint32_t vfs_nandflash_page_spare_size_get(void)
+// @brief 同步
+__STATIC_INLINE int32_t vfs_nandflash_sync(void* p_nandhandle)
 {
-    return htd_dev_nandflash_page_spare_size_get();
+    return htd_dev_nandflash_sync(p_nandhandle);
 }
-// @brief 获取一个块多少页
-__STATIC_INLINE uint32_t vfs_nandflash_pages_per_block_get(void)
+// @brief 获取扇区大小
+__STATIC_INLINE uint32_t vfs_nandflash_page_size_get(void* p_nandhandle)
 {
-    return htd_dev_nandflash_pages_per_block_get();
+    return htd_nandflash_phy_page_size_get();
 }
-// @brief 获取总共多少块
-__STATIC_INLINE uint32_t vfs_nandflash_block_count_get(void)
+// @brief 获取扇区数量
+__STATIC_INLINE uint32_t vfs_nandflash_page_count_get(void* p_nandhandle)
 {
-    return htd_dev_nandflash_block_count_get();
+    return htd_dev_nandflash_page_count_get(p_nandhandle);
 }
 #endif /*defined(HTD_VFS_USING_NANDFLASH_DEV) && defined(HTD_USING_NANDFLASH)*/
 

@@ -2,24 +2,7 @@ menuconfig HTD_VFS_ENABLE
     bool "htd_vfs: virtual file system."
     default y
 
-if HTD_VFS_ENABLE
-    config HTD_VFS_USING_NORFLASH_DEV
-        select HTD_USING_NORFLASH
-        bool "Using norflash driver api."
-        default n
-    config HTD_VFS_USING_NANDFLASH_DEV
-        select HTD_USING_NANDFLASH
-        bool "Using nandflash driver api."
-        default n
-    config HTD_VFS_USING_LIB_DHARA
-        depends on (HTD_VFS_USING_NANDFLASH_DEV || HTD_VFS_USING_NORFLASH_DEV)
-        bool "Using dhara lib(a small FTL designed to be used in resource-constrained systems for managing Nand/Nor flash)."
-        default n
-    config HTD_VFS_USING_SDCARD_DEV
-        select HTD_USING_SDCARD
-        bool "Using SD-Card driver api"
-        default n
-     
+if HTD_VFS_ENABLE 
     config HTD_VFS_USING_POSIX
         bool "Using posix-like functions, open/read/write/close"
         default y
@@ -45,6 +28,21 @@ if HTD_VFS_ENABLE
         if HTD_VFS_USING_ELM_FATFS
             rsource "./lib/fatfs_Kconfig"
         endif
+    config HTD_VFS_USING_NANDFLASH_DEV
+        depends on HTD_VFS_USING_ELM_FATFS
+        select HTD_USING_NANDFLASH
+        bool "elm-fatfs nandflash driver."
+        default n
+    config HTD_VFS_USING_SDCARD_DEV
+        depends on HTD_VFS_USING_ELM_FATFS
+        select HTD_USING_SDCARD
+        bool "elm-fatfs SD-Card driver."
+        default n
+    config HTD_VFS_USING_NORFLASH_DEV
+        depends on HTD_VFS_USING_ELM_FATFS
+        select HTD_USING_NORFLASH
+        bool "elm-fatfs norflash driver."
+        default n
     config HTD_VFS_USING_LITTLE_FS
         bool "Enable little-fs"
         default n

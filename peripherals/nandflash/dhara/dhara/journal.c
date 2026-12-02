@@ -25,9 +25,9 @@
 /* Does the page buffer contain a valid checkpoint page? */
 static inline int hdr_has_magic(const uint8_t *buf)
 {
-	return (buf[0] == 'D') &&
-	       (buf[1] == 'h') &&
-	       (buf[2] == 'a');
+    return (buf[0] == 'D') &&
+           (buf[1] == 'h') &&
+           (buf[2] == 'a');
 }
 
 static inline void hdr_put_magic(uint8_t *buf)

@@ -15,44 +15,44 @@
  */
 
 #include <string.h>
-#include "bch.h"
-#include "gf13.h"
+#include "ecc_bch.h"
+#include "ecc_gf13.h"
 
 #define BCH_MAX_SYNS		8
 
-const struct bch_def bch_1bit = {
+const ecc_bch_t bch_1bit = {
 	.syns		= 2,
 	.generator	= 0x201b,
 	.degree		= 13,
 	.ecc_bytes	= 2
 };
 
-const struct bch_def bch_2bit = {
+const ecc_bch_t bch_2bit = {
 	.syns		= 4,
 	.generator	= 0x4d5154b,
 	.degree		= 26,
 	.ecc_bytes	= 4
 };
 
-const struct bch_def bch_3bit = {
+const ecc_bch_t bch_3bit = {
 	.syns		= 6,
 	.generator	= 0xbaf5b2bded,
 	.degree		= 39,
 	.ecc_bytes	= 5
 };
 
-const struct bch_def bch_4bit = {
+const ecc_bch_t bch_4bit = {
 	.syns		= 8,
 	.generator	= 0x14523043ab86ab,
 	.degree		= 52,
 	.ecc_bytes	= 7
 };
 
-static bch_poly_t chunk_remainder(const struct bch_def *def,
+static bch_poly_t chunk_remainder(const ecc_bch_t *def,
 				  const uint8_t *chunk, size_t len)
 {
 	bch_poly_t remainder = 0;
-	int i;
+	uint32_t i;
 
 	for (i = 0; i < len; i++) {
 		int j;
@@ -69,7 +69,7 @@ static bch_poly_t chunk_remainder(const struct bch_def *def,
 	return remainder;
 }
 
-static void pack_poly(const struct bch_def *def, bch_poly_t poly, uint8_t *ecc)
+static void pack_poly(const ecc_bch_t *def, bch_poly_t poly, uint8_t *ecc)
 {
 	int i;
 
@@ -79,7 +79,7 @@ static void pack_poly(const struct bch_def *def, bch_poly_t poly, uint8_t *ecc)
 	}
 }
 
-static bch_poly_t unpack_poly(const struct bch_def *def, const uint8_t *ecc)
+static bch_poly_t unpack_poly(const ecc_bch_t *def, const uint8_t *ecc)
 {
 	bch_poly_t poly = 0;
 	int i;
@@ -93,13 +93,13 @@ static bch_poly_t unpack_poly(const struct bch_def *def, const uint8_t *ecc)
 	return poly;
 }
 
-void bch_generate(const struct bch_def *bch,
+void ecc_bch_generate(const ecc_bch_t *bch,
 		  const uint8_t *chunk, size_t len, uint8_t *ecc)
 {
 	pack_poly(bch, chunk_remainder(bch, chunk, len), ecc);
 }
 
-int bch_verify(const struct bch_def *bch,
+int ecc_bch_verify(const ecc_bch_t *bch,
 	       const uint8_t *chunk, size_t len, const uint8_t *ecc)
 {
 	return (chunk_remainder(bch, chunk, len) == unpack_poly(bch, ecc)) ?
@@ -152,7 +152,7 @@ static gf13_elem_t poly_eval(const gf13_elem_t *s, gf13_elem_t x)
  * Error correction
  */
 
-static gf13_elem_t syndrome(const struct bch_def *bch,
+static gf13_elem_t syndrome(const ecc_bch_t *bch,
 			    const uint8_t *chunk,
 			    size_t len,
 			    bch_poly_t remainder,
@@ -160,7 +160,7 @@ static gf13_elem_t syndrome(const struct bch_def *bch,
 {
 	gf13_elem_t y = 0;
 	gf13_elem_t t = 1;
-	int i;
+	uint32_t i;
 
 	for (i = 0; i < len; i++) {
 		uint8_t c = chunk[i] ^ 0xff;
@@ -236,7 +236,7 @@ static void berlekamp_massey(const gf13_elem_t *s, int N,
 	memcpy(sigma, C, MAX_POLY);
 }
 
-void bch_repair(const struct bch_def *bch,
+void ecc_bch_repair(const ecc_bch_t *bch,
 		uint8_t *chunk, size_t len, uint8_t *ecc)
 {
 	const bch_poly_t remainder = unpack_poly(bch, ecc);

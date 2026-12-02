@@ -4,6 +4,7 @@
 #define DEBUG_TAG              "fatfs.nor"
 #include <htd_vfs_process.h>
 
+// 不推荐这种搭配方式，只读文件系统或者要求在windows桌面兼容场景时使用
 #if defined(HTD_VFS_USING_NORFLASH_DEV) && defined(HTD_VFS_USING_ELM_FATFS) && defined(HTD_USING_NORFLASH)
 #include <ff.h>
 #include <diskio.h>
