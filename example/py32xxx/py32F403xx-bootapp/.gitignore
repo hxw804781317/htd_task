@@ -25,3 +25,4 @@ cconfig.h
 /JLinkLog.txt
 /bin
 /version.h
+/partition.bin

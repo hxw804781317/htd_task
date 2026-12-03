@@ -17,6 +17,10 @@ extern "C" {
     #include "htd_console_process.h"
 #endif
 
+#ifdef HTD_PARTITION_ENABLE
+    #include "htd_partition.h"
+#endif
+
 #ifdef HTD_VFS_ENABLE
     #include "htd_vfs_process.h"
 #endif

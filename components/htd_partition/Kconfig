@@ -1,0 +1,9 @@
+menuconfig HTD_PARTITION_ENABLE
+    bool "partition enable."
+    default y
+	
+if HTD_PARTITION_ENABLE
+	config HTD_PARTITION_ADDR
+		hex "The Partition Addr"
+		default 0x8008000
+endif

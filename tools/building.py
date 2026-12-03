@@ -111,6 +111,38 @@ def GenCconfigFile(env, BuildOptions):
                 # add HAVE_CCONFIG_H definition
                 env.AppendUnique(CPPDEFINES = ['HAVE_CCONFIG_H'])
 
+# 当前工程目录存在 flash_map.xlsx 时，调用 partition 工具生成 partition.bin
+def GenPartitionBin():
+    if GetOption('clean'):
+        return False
+
+    bsp_root = Dir('#').abspath
+    xlsx = os.path.join(bsp_root, 'flash_map.xlsx')
+    if not os.path.isfile(xlsx):
+        return False
+
+    script = os.path.join(os_root, 'tools', 'partition', 'partion_flash_map_to_bin.py')
+    output = os.path.join(bsp_root, 'partition.bin')
+    if not os.path.isfile(script):
+        print('Warning: partition script not found: %s' % script)
+        return False
+
+    # excel 没更新且 bin 已存在时跳过，避免每次 scons 都重新转换
+    if os.path.isfile(output) and os.path.getmtime(output) >= os.path.getmtime(xlsx):
+        return True
+
+    py_exe = sys.executable
+    if not os.path.basename(py_exe).lower().startswith('python'):
+        py_exe = 'python'
+
+    print('Generating partition table: %s -> %s' % (xlsx, output))
+    import subprocess
+    ret = subprocess.call([py_exe, script, xlsx, '-o', output], cwd=bsp_root)
+    if ret != 0:
+        print('Error: failed to generate partition.bin (exit %d)' % ret)
+        sys.exit(ret)
+    return True
+
 # 编译前环境准备
 def PrepareBuilding(env, root_directory, tag='v'):
     global BuildOptions
@@ -242,6 +274,9 @@ def PrepareBuilding(env, root_directory, tag='v'):
 
     # 生成 cconfig.h 文件
     GenCconfigFile(env, BuildOptions)
+
+    # 工程目录存在 flash_map.xlsx 时自动生成 partition.bin
+    GenPartitionBin()
 
     # auto append '_REENT_SMALL' when using newlib 'nano.specs' option
     if config.PLATFORM in ['gcc'] and str(env['LINKFLAGS']).find('nano.specs') != -1:
@@ -743,6 +778,9 @@ def EndBuilding(target, program = None):
     Clean(target, 'rtua.py')
     Clean(target, 'rtua.pyc')
     Clean(target, '.sconsign.dblite')
+    # scons -c 时一并清掉自动生成的分区表
+    if os.path.isfile(os.path.join(Dir('#').abspath, 'flash_map.xlsx')):
+        Clean(target, 'partition.bin')
 
     if GetOption('target'):
         GenTargetProject(program);

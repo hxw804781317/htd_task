@@ -1,0 +1,14 @@
+# for module compiling
+import os
+from building import *
+
+cwd = GetCurrentDir()
+inc = []
+src = []
+objs = []
+
+
+src += Glob('./*.c');
+inc += [cwd];
+objs = DefineGroup('htd_console', src, depend = ['HTD_PARTITION_ENABLE'], CPPPATH = inc, LOCAL_CCFLAGS = '')           
+Return('objs')

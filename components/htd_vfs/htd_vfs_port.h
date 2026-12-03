@@ -157,7 +157,7 @@ __STATIC_INLINE int32_t vfs_norflash_erase(uint32_t addr, uint32_t size)
 // @brief 获取起始地址, 失败返回0xffffffff
 __STATIC_INLINE uint32_t vfs_norflash_phy_saddr_get(void)
 {
-    return htd_dev_norflash_phy_saddr_get();
+    return htd_dev_norflash_map_saddr_get();
 }
 // @brief 获取擦除的大小，单位字节;
 __STATIC_INLINE uint32_t vfs_norflash_erase_unit_get(void)
