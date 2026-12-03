@@ -97,11 +97,13 @@ uint32_t htd_dev_norflash_page_write(uint32_t page_idx, const uint8_t* p_data, u
 
 
 // @brief 获取起始地址, 失败返回0xffffffff
-uint32_t htd_dev_norflash_phy_saddr_get(void);
+uint32_t htd_dev_norflash_map_saddr_get(void);
 // @brief 获取结束地址, 失败返回0xffffffff
-uint32_t htd_dev_norflash_phy_eaddr_get(void);
+uint32_t htd_dev_norflash_map_eaddr_get(void);
 // @brief 获取大小
 uint32_t htd_dev_norflash_capacity_get(void);
+// @brief 判断是否为 norflash 地址
+bool htd_dev_norflash_addr_is(uint32_t addr);
 // @brief 获取擦除的大小，单位字节;
 uint32_t htd_dev_norflash_erase_unit_get(void);
 // @brief 获取页大小

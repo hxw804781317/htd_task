@@ -257,14 +257,14 @@ uint32_t htd_dev_norflash_page_write(uint32_t page_idx, const uint8_t* p_data, u
     return (p_data - p_start);
 }
 
-// @brief 获取起始地址, 失败返回0xffffffff
-uint32_t htd_dev_norflash_phy_saddr_get(void)
+// @brief 获取映射起始地址, 失败返回0xffffffff
+uint32_t htd_dev_norflash_map_saddr_get(void)
 {
     return NORFLASH_MAP_START_ADDR;
 }
 
-// @brief 获取结束地址, 失败返回0xffffffff
-uint32_t htd_dev_norflash_phy_eaddr_get(void)
+// @brief 获取映射结束地址, 失败返回0xffffffff
+uint32_t htd_dev_norflash_map_eaddr_get(void)
 {
     uint32_t capacity = htd_dev_norflash_capacity_get();
     return NORFLASH_MAP_START_ADDR + capacity;
@@ -282,6 +282,17 @@ uint32_t htd_dev_norflash_capacity_get(void)
     } 
     norflash_enable(false);
     return param;
+}
+
+// @brief 判断是否为 norflash 地址
+bool htd_dev_norflash_addr_is(uint32_t addr)
+{
+    uint32_t start = htd_dev_norflash_map_saddr_get();
+    uint32_t end = htd_dev_norflash_map_eaddr_get();
+    if (addr >= start && addr < end) {
+        return true;
+    }
+    return false;
 }
 
 // @brief 获取擦除的大小，单位字节;
@@ -326,7 +337,7 @@ static void norflash_test(void)
     htd_memset(buff, 'a', sizeof(buff));
 
     // 同页读写测试
-    uint32_t addr = htd_dev_norflash_phy_saddr_get();
+    uint32_t addr = htd_dev_norflash_map_saddr_get();
     uint32_t page_size = htd_dev_norflash_page_size_get();
     htd_dev_norflash_erase(addr, page_size*8);
     htd_dev_norflash_write(addr, buff, buff_len);

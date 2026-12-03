@@ -8,10 +8,10 @@
 
 //////////////////////////////////////////////////////////////////////
 static const htd_eeprom_dev_t *m_eeprom_dev = NULL;
-static htd_mutex_lock_t m_eeprom_lock;
-#define eeprom_dev_lock_init()           do { bool ret = htd_mutex_lock_init(&m_eeprom_lock, "eeprom"); ASSERT(ret); }while(0)
-#define eeprom_dev_lock()                do { htd_mutex_lock(&m_eeprom_lock);} while(0)
-#define eeprom_dev_unlock()              do { htd_mutex_unlock(&m_eeprom_lock);} while(0)
+static htd_mutex_lock_t *m_eeprom_lock = NULL;
+#define eeprom_dev_lock_init()           do { m_eeprom_lock = htd_mutex_lock_create("eeprom"); ASSERT(m_eeprom_lock); }while(0)
+#define eeprom_dev_lock()                do { htd_mutex_lock(m_eeprom_lock);} while(0)
+#define eeprom_dev_unlock()              do { htd_mutex_unlock(m_eeprom_lock);} while(0)
 
 
 // @brief 注册(只能调用一次)
@@ -68,12 +68,12 @@ int32_t htd_dev_eeprom_write(uint32_t addr, const uint8_t* p_data, uint32_t data
 uint32_t htd_dev_eeprom_size_get(void)
 {
     ASSERT(m_eeprom_dev);
-    
-    uint32_t param;
+
+    uint32_t param = 0;
     eeprom_dev_lock();
-    if (sizeof(param) != m_eeprom_dev->ctrl_handle(EEPROM_CMD_SIZE_GET, &param, sizeof(param))) {
+    if (m_eeprom_dev->ctrl_handle(EEPROM_CMD_SIZE_GET, &param, sizeof(param)) < 0) {
         param = 0;
-    } 
+    }
     eeprom_dev_unlock();
     return param;
 }
@@ -90,7 +90,10 @@ int32_t htd_dev_eeprom_init(void)
 int32_t htd_dev_eeprom_uninit(void)
 {
     ASSERT(m_eeprom_dev);
-    return 0;
+    eeprom_dev_lock();
+    int32_t ret = m_eeprom_dev->ctrl_handle(EEPROM_CMD_CLOSE, NULL, 0);
+    eeprom_dev_unlock();
+    return ret;
 }
 
 
