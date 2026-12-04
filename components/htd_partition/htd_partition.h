@@ -103,6 +103,8 @@ typedef struct {
 int32_t htd_partition_init(void);
 // @brief 查找块(所有块，名字+type+subtype必须唯一)
 int32_t htd_partition_get(htd_partition_item_t* p_item, const char* p_name, partition_type_t type, partition_subtype_t subtype);
+// @brief 按指定序号获取，返回 PARTITION_ERR_NOT_FOUND 就停下来
+int32_t htd_partition_query(uint32_t idx, htd_partition_item_t* p_item);
 // @brief 打印整个区块信息
 void htd_partition_show(void);
 

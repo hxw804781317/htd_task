@@ -3,6 +3,7 @@
 #define DEBUG_LVL   4       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG   "partition.port"
 #include "htd_partition_port.h"
+#include "htd_device.h"
 
 
 // @brief 获取 flash 读取句柄
@@ -21,7 +22,7 @@ partition_flash_read_handle_t partition_flash_read_handle_get(uint32_t addr)
     return NULL;
 }
 
-// @brief 初始化 sha256;
+// @brief crc32
 uint32_t partition_crc32(uint8_t* p_data, uint32_t data_len, uint32_t crcval)
 {
     return htd_sfw_crc32(p_data, data_len, crcval);

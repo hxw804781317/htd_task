@@ -105,9 +105,31 @@ int32_t htd_partition_get(htd_partition_item_t* p_item, const char* p_name, part
     return PARTITION_ERR_NOT_FOUND;
 }
 
+// @brief 按指定序号获取，返回 PARTITION_ERR_NOT_FOUND 就停下来
+int32_t htd_partition_query(uint32_t idx, htd_partition_item_t* p_item)
+{
+    ASSERT(p_item);
+    
+    partition_flash_read_handle_t read_handle = m_partition_flash_read_handle;
+    if (read_handle == NULL || m_partition_item_count == 0 || idx >= m_partition_item_count) {
+        return PARTITION_ERR_NOT_FOUND;
+    }
+
+    uint32_t addr = HTD_PARTITION_ADDR + sizeof(htd_partition_head_t);
+    addr += idx * sizeof(htd_partition_item_t);
+    htd_memset(p_item, 0xff, sizeof(htd_partition_item_t));
+    read_handle(addr, (uint8_t *)p_item, sizeof(htd_partition_item_t));
+    if (p_item->magic != HTD_PARTITION_ITEM_MAGIC) {
+        return PARTITION_ERR_NOT_FOUND;
+    }
+    return PARTITION_ERR_SUCCESS;
+}
+
 // @brief 打印整个区块信息
 void htd_partition_show(void)
 {
+    uint32_t i;
+    htd_partition_item_t item;
     partition_flash_read_handle_t read_handle = m_partition_flash_read_handle;
     if (read_handle == NULL || m_partition_item_count == 0) {
         return ;
@@ -117,11 +139,11 @@ void htd_partition_show(void)
     // #   name             type   sub    address    size       erase  gc     ofs
     htd_print("%-3s %-16s %-6s %-6s %-10s %-10s %-6s %-6s %-4s\r\n",
               "#", "name", "type", "sub", "address", "size", "erase", "gc", "ofs");
-    uint32_t addr = HTD_PARTITION_ADDR + sizeof(htd_partition_head_t);
-    htd_partition_item_t item;
-    for (uint32_t i = 0; i < m_partition_item_count; i++) {
-        htd_memset(&item, 0xff, sizeof(htd_partition_item_t));
-        read_handle(addr, (uint8_t *)&item, sizeof(htd_partition_item_t));
+    
+    for (i=0; i<HTD_PARTITION_ITEM_COUNT_MAX; i++) {
+        if (PARTITION_ERR_NOT_FOUND == htd_partition_query(i, &item)) {
+            break;
+        }
         // name 可能没有结束符，拷贝到本地缓冲再补 '\0'
         htd_print("%-3u %-16s 0x%02X   0x%02X   0x%08X 0x%08X 0x%04X 0x%02X 0x%03X\r\n",
                   (unsigned int)i,
@@ -133,7 +155,6 @@ void htd_partition_show(void)
                   (unsigned int)item.erase_size,
                   (unsigned int)item.gc_radio,
                   (unsigned int)(sizeof(htd_partition_head_t) + i * sizeof(htd_partition_item_t)));
-        addr += sizeof(htd_partition_item_t);
     }
 }
 
