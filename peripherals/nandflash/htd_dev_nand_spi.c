@@ -6,13 +6,13 @@
 #include "htd_dev_nand_spi.h"
 
 
-static const nandspi_dev_t *m_nandflash = NULL;
+static const spi_nandflash_dev_t *m_nandflash = NULL;
 static htd_sem_lock_t *m_nandflash_lock = NULL;
 static uint32_t m_init_reference = 0;
 
 
 // @brief 注册(只能调用一次)
-int32_t nandspi_dev_register(const nandspi_dev_t* p_nandflash)
+int32_t spi_nandflash_dev_register(const spi_nandflash_dev_t* p_nandflash)
 {
     ASSERT(p_nandflash);
     ASSERT(p_nandflash->page_read_handle);
@@ -44,7 +44,7 @@ int32_t nandspi_dev_register(const nandspi_dev_t* p_nandflash)
 }
 
 // @brief 初始化，这个必须能多次调用
-int32_t nandspi_dev_init(void)
+int32_t spi_nandflash_dev_init(void)
 {
     ASSERT(m_nandflash);
     if (m_nandflash_lock == NULL) {
@@ -67,7 +67,7 @@ int32_t nandspi_dev_init(void)
 }
 
 // @brief 去初始化
-int32_t nandspi_dev_uninit(void)
+int32_t spi_nandflash_dev_uninit(void)
 {
     ASSERT(m_nandflash);
     if (m_init_reference > 0) {
@@ -84,16 +84,16 @@ int32_t nandspi_dev_uninit(void)
 }
 
 // @brief 获取芯片信息
-const nandspi_chip_info_t* nandspi_dev_chip_info_get(void)
+const nandspi_chip_info_t* spi_nandflash_dev_chip_info_get(void)
 {
     ASSERT(m_nandflash);
     return &m_nandflash->chip_info;
 }
 
 // @brief 获取容量（仅主数据区，不含 OOB）
-uint32_t nandspi_dev_capacity_get(void)
+uint32_t spi_nandflash_dev_capacity_get(void)
 {
-    const nandspi_chip_info_t* p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t* p_info = spi_nandflash_dev_chip_info_get();
     if (!p_info) {
         return 0;
     }
@@ -102,7 +102,7 @@ uint32_t nandspi_dev_capacity_get(void)
 }
  
 // @brief 按页读数据(page_id 为页序号)
-int32_t nandspi_dev_page_read(uint32_t page_id, uint32_t offset, uint8_t *p_data, uint32_t data_len)
+int32_t spi_nandflash_dev_page_read(uint32_t page_id, uint32_t offset, uint8_t *p_data, uint32_t data_len)
 {
     ASSERT(m_nandflash);
     ASSERT(p_data);
@@ -120,7 +120,7 @@ int32_t nandspi_dev_page_read(uint32_t page_id, uint32_t offset, uint8_t *p_data
 }
 
 // @brief 按页写数据
-int32_t nandspi_dev_page_write(uint32_t page_id, const uint8_t* p_data)
+int32_t spi_nandflash_dev_page_write(uint32_t page_id, const uint8_t* p_data)
 {
     ASSERT(m_nandflash);
     ASSERT(p_data);
@@ -133,7 +133,7 @@ int32_t nandspi_dev_page_write(uint32_t page_id, const uint8_t* p_data)
 }
 
 // @brief 页拷贝
-int32_t nandspi_dev_page_copy(uint32_t page_dst, uint32_t page_src)
+int32_t spi_nandflash_dev_page_copy(uint32_t page_dst, uint32_t page_src)
 {
     ASSERT(m_nandflash);
 
@@ -145,7 +145,7 @@ int32_t nandspi_dev_page_copy(uint32_t page_dst, uint32_t page_src)
 }
 
 // @brief 判断块是否空闲
-bool nandspi_dev_page_is_free(uint32_t page_id)
+bool spi_nandflash_dev_page_is_free(uint32_t page_id)
 {
     ASSERT(m_nandflash);
 
@@ -157,7 +157,7 @@ bool nandspi_dev_page_is_free(uint32_t page_id)
 }
 
 // @brief 擦除一块数据
-int32_t nandspi_dev_block_erase(uint32_t block_id)
+int32_t spi_nandflash_dev_block_erase(uint32_t block_id)
 {
     ASSERT(m_nandflash);
     if (block_id >= m_nandflash->chip_info.num_blocks) {
@@ -167,14 +167,14 @@ int32_t nandspi_dev_block_erase(uint32_t block_id)
 }
 
 // @brief 擦除整个芯片
-int32_t nandspi_dev_chip_erase(void)
+int32_t spi_nandflash_dev_chip_erase(void)
 {
     ASSERT(m_nandflash);
     return m_nandflash->ctrl_handle(NANDFLASH_CMD_ERASE_CHIP, NULL, 0);
 }
 
 // @brief 判断是否为坏块
-bool nandspi_dev_block_is_bad(uint32_t block_id)
+bool spi_nandflash_dev_block_is_bad(uint32_t block_id)
 {
     ASSERT(m_nandflash);
     if (block_id >= m_nandflash->chip_info.num_blocks) {
@@ -184,7 +184,7 @@ bool nandspi_dev_block_is_bad(uint32_t block_id)
 }
 
 // @brief 标记为坏块
-int32_t nandspi_dev_block_bad_mark(uint32_t block_id)
+int32_t spi_nandflash_dev_block_bad_mark(uint32_t block_id)
 {
     ASSERT(m_nandflash);
     if (block_id >= m_nandflash->chip_info.num_blocks) {
@@ -194,7 +194,7 @@ int32_t nandspi_dev_block_bad_mark(uint32_t block_id)
 }
 
 // @brief 加锁
-void nandspi_dev_lock(void)
+void spi_nandflash_dev_lock(void)
 {
     if (m_nandflash_lock) {
         htd_sem_lock(m_nandflash_lock);
@@ -202,7 +202,7 @@ void nandspi_dev_lock(void)
 }
 
 // @brief 解锁
-void nandspi_dev_unlock(void)
+void spi_nandflash_dev_unlock(void)
 {
     if (m_nandflash_lock) {
         htd_sem_unlock(m_nandflash_lock);
@@ -210,11 +210,11 @@ void nandspi_dev_unlock(void)
 }
 
 // @brief 展示已经挂载的nandflash信息
-void nandspi_dev_info_show(void)
+void spi_nandflash_dev_info_show(void)
 {
     ASSERT(m_nandflash);
 
-    const nandspi_chip_info_t* p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t* p_info = spi_nandflash_dev_chip_info_get();
     print_debug("\tmap_addr: 0x%08x, mid=0x%02x, dev_id=0x%04x", 
         NANDFLASH_MAP_START_ADDR, p_info->manufacturer_id, p_info->device_id);
     print_debug("\tpage_size=%u(byte), block_size=%u(byte), num_blocks=%u, num_planes=%u", 

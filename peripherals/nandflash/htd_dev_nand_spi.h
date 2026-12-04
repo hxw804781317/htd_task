@@ -30,6 +30,10 @@ extern "C" {
 #define NANDFLASH_ERR_INVALID_PARAM         -0x8103
 #define NANDFLASH_ERR_INVALID_DATA          -0x8104
 #define NANDFLASH_ERR_FAILED                -0x8105
+#define NANDFLASH_ERR_NOT_FIND              -0x8106
+#define NANDFLASH_ERR_INVALID_STATE         -0x8107
+#define NANDFLASH_ERR_TIMEOUT               -0x8108
+#define NANDFLASH_ERR_NOT_FINISHED          -0x8109
 
 // 命令
 #define NANDFLASH_CMD_NONE                  0           
@@ -37,12 +41,11 @@ extern "C" {
 #define NANDFLASH_CMD_ERASE_CHIP            2           // 擦除整个芯片
 #define NANDFLASH_CMD_BLOCK_IS_BAD          3           // 判断是否坏块
 #define NANDFLASH_CMD_BLOCK_BAD_MARK        4           // 坏块标记
-/* 兼容旧拼写，后续新代码不要再使用 BLACK。 */
-#define NANDFLASH_CMD_BLACK_BAD_MARK        NANDFLASH_CMD_BLOCK_BAD_MARK
 #define NANDFLASH_CMD_PAGE_IS_FREE          5           // 是否为空闲页
-#define NANDFLASH_CMD_INIT                  6           // 初始化
-#define NANDFLASH_CMD_UNINIT                7           // 去初始化
-#define NANDFLASH_CMD_INFO_SHOW             8
+#define NANDFLASH_CMD_PAGE_ECC_STATUS       6           // 页ECC状态
+#define NANDFLASH_CMD_INIT                  7           // 初始化
+#define NANDFLASH_CMD_UNINIT                8           // 去初始化
+#define NANDFLASH_CMD_INFO_SHOW             9
 typedef uint32_t nandflash_cmd_t;
 
 
@@ -134,41 +137,41 @@ typedef struct {
     int32_t (*ctrl_handle)(nandflash_cmd_t cmd, void* p_param, uint32_t param_len);
     // ECC 状态解码器（可选，真实 SPI NAND 芯片驱动使用）
     const struct nand_ecc_decoder_s *ecc_decoder;
-} nandspi_dev_t;
+} spi_nandflash_dev_t;
 
 
 // @brief 注册(只能调用一次)
-int32_t nandspi_dev_register(const nandspi_dev_t* p_nandflash);
+int32_t spi_nandflash_dev_register(const spi_nandflash_dev_t* p_nandflash);
 // @brief 初始化
-int32_t nandspi_dev_init(void);
+int32_t spi_nandflash_dev_init(void);
 // @brief 去初始化
-int32_t nandspi_dev_uninit(void);
+int32_t spi_nandflash_dev_uninit(void);
 // @brief 获取芯片信息
-const nandspi_chip_info_t* nandspi_dev_chip_info_get(void);
+const nandspi_chip_info_t* spi_nandflash_dev_chip_info_get(void);
 // @brief 获取容量
-uint32_t nandspi_dev_capacity_get(void);
+uint32_t spi_nandflash_dev_capacity_get(void);
 // @brief 按页读数据(page_id 为页序号)
-int32_t nandspi_dev_page_read(uint32_t page_id, uint32_t offset, uint8_t *p_data, uint32_t data_len);
+int32_t spi_nandflash_dev_page_read(uint32_t page_id, uint32_t offset, uint8_t *p_data, uint32_t data_len);
 // @brief 按页写数据
-int32_t nandspi_dev_page_write(uint32_t page_id, const uint8_t* p_data);
+int32_t spi_nandflash_dev_page_write(uint32_t page_id, const uint8_t* p_data);
 // @brief 页拷贝
-int32_t nandspi_dev_page_copy(uint32_t page_dst, uint32_t page_src);
+int32_t spi_nandflash_dev_page_copy(uint32_t page_dst, uint32_t page_src);
 // @brief 判断块是否空闲
-bool nandspi_dev_page_is_free(uint32_t page_id);
+bool spi_nandflash_dev_page_is_free(uint32_t page_id);
 // @brief 擦除一块数据
-int32_t nandspi_dev_block_erase(uint32_t block_id);
+int32_t spi_nandflash_dev_block_erase(uint32_t block_id);
 // @brief 擦除整个芯片
-int32_t nandspi_dev_chip_erase(void);
+int32_t spi_nandflash_dev_chip_erase(void);
 // @brief 判断是否为坏块
-bool nandspi_dev_block_is_bad(uint32_t block_id);
+bool spi_nandflash_dev_block_is_bad(uint32_t block_id);
 // @brief 标记为坏块
-int32_t nandspi_dev_block_bad_mark(uint32_t block_id);
+int32_t spi_nandflash_dev_block_bad_mark(uint32_t block_id);
 // @brief 加锁
-void nandspi_dev_lock(void);
+void spi_nandflash_dev_lock(void);
 // @brief 解锁
-void nandspi_dev_unlock(void);
+void spi_nandflash_dev_unlock(void);
 // @brief 展示已经挂载的nandflash信息
-void nandspi_dev_info_show(void);
+void spi_nandflash_dev_info_show(void);
 
 
 #ifdef __cplusplus

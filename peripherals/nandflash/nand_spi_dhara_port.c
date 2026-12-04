@@ -30,14 +30,14 @@ static void dhara_nand_error_set(int32_t ret, dhara_error_t *err, dhara_error_t 
 int dhara_nand_is_bad(const struct dhara_nand *n, dhara_block_t b)
 {
     b += (dhara_block_t)n->start_block_id;
-    return nandspi_dev_block_is_bad(b) ? 1 : 0;
+    return spi_nandflash_dev_block_is_bad(b) ? 1 : 0;
 }
 
 // @brief 标记为坏块
 void dhara_nand_mark_bad(const struct dhara_nand *n, dhara_block_t b)
 {
     b += (dhara_block_t)n->start_block_id;
-    int32_t ret = nandspi_dev_block_bad_mark(b);
+    int32_t ret = spi_nandflash_dev_block_bad_mark(b);
     if (ret != NANDFLASH_ERR_SUCCESS) {
         print_error("mark bad failed. block=%u, ret=%d", b, ret);
     }
@@ -47,7 +47,7 @@ void dhara_nand_mark_bad(const struct dhara_nand *n, dhara_block_t b)
 int dhara_nand_erase(const struct dhara_nand *n, dhara_block_t b, dhara_error_t *err)
 {
     b += (dhara_block_t)n->start_block_id;
-    int32_t ret = nandspi_dev_block_erase(b);
+    int32_t ret = spi_nandflash_dev_block_erase(b);
     if (NANDFLASH_ERR_SUCCESS != ret) {
         // Dhara 约定：擦除失败按坏块处理。
         dhara_nand_error_set(ret, err, DHARA_E_BAD_BLOCK);
@@ -62,7 +62,7 @@ int dhara_nand_prog(const struct dhara_nand *n, dhara_page_t p, const uint8_t *d
 {
     int32_t ret;
     p += (dhara_page_t)n->start_block_id << n->log2_ppb;
-    ret = nandspi_dev_page_write(p, data);
+    ret = spi_nandflash_dev_page_write(p, data);
     if (NANDFLASH_ERR_SUCCESS != ret) {
         // 页编程失败按坏块处理；Dhara 只要求返回 -1。
         dhara_nand_error_set(ret, err, DHARA_E_BAD_BLOCK);
@@ -76,7 +76,7 @@ int dhara_nand_prog(const struct dhara_nand *n, dhara_page_t p, const uint8_t *d
 int dhara_nand_is_free(const struct dhara_nand *n, dhara_page_t p)
 {
     p += (dhara_page_t)n->start_block_id << n->log2_ppb;
-    return nandspi_dev_page_is_free(p) ? 1 : 0;
+    return spi_nandflash_dev_page_is_free(p) ? 1 : 0;
 }
 
 // @brief 读取（可能是部分）NAND页面，如有必要尝试ECC
@@ -85,7 +85,7 @@ int dhara_nand_read(const struct dhara_nand *n, dhara_page_t p, size_t offset, s
 {
     int32_t ret;
     p += (dhara_page_t)n->start_block_id << n->log2_ppb;
-    ret = nandspi_dev_page_read(p, (uint32_t)offset, data, (uint32_t)length);
+    ret = spi_nandflash_dev_page_read(p, (uint32_t)offset, data, (uint32_t)length);
     if (NANDFLASH_ERR_SUCCESS != ret) {
         dhara_nand_error_set(ret, err, DHARA_E_ECC);
         print_error("read failed. page=%u, offset=%u, len=%u, ret=%d", p, (uint32_t)offset, (uint32_t)length, ret);
@@ -99,7 +99,7 @@ int dhara_nand_copy(const struct dhara_nand *n, dhara_page_t src, dhara_page_t d
 {
     dst += (dhara_page_t)n->start_block_id << n->log2_ppb;
     src += (dhara_page_t)n->start_block_id << n->log2_ppb;
-    int32_t ret = nandspi_dev_page_copy(dst, src);
+    int32_t ret = spi_nandflash_dev_page_copy(dst, src);
     if (NANDFLASH_ERR_SUCCESS != ret) {
         dhara_nand_error_set(ret, err, DHARA_E_ECC);
         print_error("copy failed. src=%u, dst=%u, ret=%d", src, dst, ret);

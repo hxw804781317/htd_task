@@ -64,14 +64,14 @@ nandflash_handle_t* htd_dev_nandflash_open(uint8_t gc_ratio, uint32_t start_bloc
         gc_ratio = 1;
     }
 
-    int32_t ret = nandspi_dev_init();
+    int32_t ret = spi_nandflash_dev_init();
     if (ret != NANDFLASH_ERR_SUCCESS) {
         return NULL;
     }
 
-    const nandspi_chip_info_t* p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t* p_info = spi_nandflash_dev_chip_info_get();
     if (!p_info) {
-        nandspi_dev_uninit();
+        spi_nandflash_dev_uninit();
         return NULL;
     }
     
@@ -79,13 +79,13 @@ nandflash_handle_t* htd_dev_nandflash_open(uint8_t gc_ratio, uint32_t start_bloc
     if (block_count == 0 || start_block_id >= p_info->num_blocks || block_count > (p_info->num_blocks - start_block_id)) {
         print_error("nand block range out of device. start=%u, count=%u, total=%u",
                     start_block_id, block_count, p_info->num_blocks);
-        nandspi_dev_uninit();
+        spi_nandflash_dev_uninit();
         return NULL;
     }
     
     dhara_nandflash_handle_t* p_handle = htd_malloc(sizeof(dhara_nandflash_handle_t) + p_info->page_size);
     if (!p_handle) {
-        nandspi_dev_uninit();
+        spi_nandflash_dev_uninit();
         return NULL;
     }
     htd_memset(p_handle, 0, sizeof(dhara_nandflash_handle_t) + p_info->page_size);
@@ -110,7 +110,7 @@ nandflash_handle_t* htd_dev_nandflash_open(uint8_t gc_ratio, uint32_t start_bloc
         } else {
             print_error("dhara resume failed. %s", dhara_strerror(err_code));
             dhara_nandflash_handle_free(p_handle);
-            nandspi_dev_uninit();
+            spi_nandflash_dev_uninit();
             return NULL;
         }
     }
@@ -120,7 +120,7 @@ nandflash_handle_t* htd_dev_nandflash_open(uint8_t gc_ratio, uint32_t start_bloc
     if (p_handle->page_count == 0) {
         print_error("dhara capacity is 0, block_count=%u", p_info->num_blocks);
         dhara_nandflash_handle_free(p_handle);
-        nandspi_dev_uninit();
+        spi_nandflash_dev_uninit();
         return NULL;
     }
     htd_print("page_count=%u, err_code=%d\n", p_handle->page_count, err_code);
@@ -135,15 +135,15 @@ int32_t htd_dev_nandflash_close(nandflash_handle_t* p_nandhandle)
 
     // 尽量把 journal 落盘；即使失败也要释放句柄并关闭底层设备。
     dhara_error_t err_code = DHARA_E_NONE;
-    nandspi_dev_lock();
+    spi_nandflash_dev_lock();
     int32_t sync_ret = dhara_map_sync(&p_handle->dhara_map, &err_code);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_unlock();
     if (sync_ret != 0) {
         print_error("dhara sync before uninit failed. %s", dhara_strerror(err_code));
     }
 
     dhara_nandflash_handle_free(p_handle);
-    int32_t uninit_ret = nandspi_dev_uninit();
+    int32_t uninit_ret = spi_nandflash_dev_uninit();
     if (sync_ret != 0) {
         return dhara_nandflash_error_map(err_code);
     }
@@ -164,20 +164,20 @@ int32_t htd_dev_nandflash_page_read(nandflash_handle_t* p_nandhandle, uint32_t p
         return NANDFLASH_ERR_INVALID_PARAM;
     }
 
-    nandspi_dev_lock();
+    spi_nandflash_dev_lock();
     dhara_error_t err_code = DHARA_E_NONE;
     uint32_t page_size = 1 << p_handle->dhara_dev.log2_page_size;
     while (page_count--) {
         print_debug("dhara read. page_id=%d, page_size=%d", page_id, page_size);
         if (0 != dhara_map_read(&p_handle->dhara_map, page_id, p_data, &err_code)) {
             print_error("dhara read failed. %s", dhara_strerror(err_code));
-            nandspi_dev_unlock();
+            spi_nandflash_dev_unlock();
             return dhara_nandflash_error_map(err_code);
         }
         p_data += page_size;
         page_id++;
     }
-    nandspi_dev_unlock();
+    spi_nandflash_dev_unlock();
     return NANDFLASH_ERR_SUCCESS;
 }
 
@@ -195,20 +195,20 @@ int32_t htd_dev_nandflash_page_write(nandflash_handle_t* p_nandhandle, uint32_t 
         return NANDFLASH_ERR_INVALID_PARAM;
     }
 
-    nandspi_dev_lock();
+    spi_nandflash_dev_lock();
     dhara_error_t err_code = DHARA_E_NONE;
     uint32_t page_size = 1 << p_handle->dhara_dev.log2_page_size;
     while (page_count--) {
         print_debug("dhara write. page_id=%d, page_size=%d", page_id, page_size);
         if (0 != dhara_map_write(&p_handle->dhara_map, page_id, p_data, &err_code)) {
             print_error("dhara write failed. %s", dhara_strerror(err_code));
-            nandspi_dev_unlock();
+            spi_nandflash_dev_unlock();
             return dhara_nandflash_error_map(err_code);
         }
         p_data += page_size;
         page_id++;
     }
-    nandspi_dev_unlock();
+    spi_nandflash_dev_unlock();
     return NANDFLASH_ERR_SUCCESS;
 }
 
@@ -217,14 +217,14 @@ int32_t htd_dev_nandflash_sync(nandflash_handle_t* p_nandhandle)
 {
     ASSERT(p_nandhandle);
     dhara_nandflash_handle_t* p_handle = (dhara_nandflash_handle_t*)p_nandhandle;
-    nandspi_dev_lock();
+    spi_nandflash_dev_lock();
     dhara_error_t err_code = DHARA_E_NONE;
     if (0 != dhara_map_sync(&p_handle->dhara_map, &err_code)) {
         print_error("dhara sync failed. %s", dhara_strerror(err_code));
-        nandspi_dev_unlock();
+        spi_nandflash_dev_unlock();
         return dhara_nandflash_error_map(err_code);
     }
-    nandspi_dev_unlock();
+    spi_nandflash_dev_unlock();
     return NANDFLASH_ERR_SUCCESS;
 }
 
@@ -238,13 +238,13 @@ int32_t htd_dev_nandflash_trim(nandflash_handle_t* p_nandhandle, uint32_t page_i
     }
 
     dhara_error_t err_code = DHARA_E_NONE;
-    nandspi_dev_lock();
+    spi_nandflash_dev_lock();
     if (0 != dhara_map_trim(&p_handle->dhara_map, page_id, &err_code)) {
         print_error("dhara trim failed. %s", dhara_strerror(err_code));
-        nandspi_dev_unlock();
+        spi_nandflash_dev_unlock();
         return dhara_nandflash_error_map(err_code);
     }
-    nandspi_dev_unlock();
+    spi_nandflash_dev_unlock();
     return NANDFLASH_ERR_SUCCESS;
 }
 
@@ -254,12 +254,12 @@ int32_t htd_dev_nandflash_gc(nandflash_handle_t* p_nandhandle)
     ASSERT(p_nandhandle);
     dhara_nandflash_handle_t* p_handle = (dhara_nandflash_handle_t*)p_nandhandle;
     dhara_error_t err_code = DHARA_E_NONE;
-    nandspi_dev_lock();
+    spi_nandflash_dev_lock();
     if (0 != dhara_map_gc(&p_handle->dhara_map, &err_code)){
-        nandspi_dev_unlock();
+        spi_nandflash_dev_unlock();
         return dhara_nandflash_error_map(err_code);
     }
-    nandspi_dev_unlock();
+    spi_nandflash_dev_unlock();
     return NANDFLASH_ERR_SUCCESS;
 }
 
@@ -291,57 +291,57 @@ uint32_t htd_dev_nandflash_page_count_get(nandflash_handle_t* p_nandhandle)
 // @brief 初始化
 int32_t htd_nandflash_init(void)
 {
-    return nandspi_dev_init();
+    return spi_nandflash_dev_init();
 }
 
 // @brief 去初始化
 int32_t htd_nandflash_uninit(void)
 {
-    return nandspi_dev_uninit();
+    return spi_nandflash_dev_uninit();
 }
 
 // @brief 标记坏块
 int32_t htd_nandflash_phy_block_bad_mark(uint32_t block_id)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_block_bad_mark(block_id);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_block_bad_mark(block_id);
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
 // @brief 判断是否为坏块
 int32_t htd_nandflash_phy_block_is_bad(uint32_t block_id)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_block_is_bad(block_id);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_block_is_bad(block_id);
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
 // @brief 擦除块
 int32_t htd_nandflash_phy_block_erase(uint32_t block_id)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_block_erase(block_id);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_block_erase(block_id);
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
 // @brief 擦除整个芯片
 int32_t htd_nandflash_chip_erase(void)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_chip_erase();
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_chip_erase();
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
 // @brief 判断页是否空闲
 bool htd_nandflash_phy_page_is_free(uint32_t page_id)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_page_is_free(page_id);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_page_is_free(page_id);
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
@@ -349,9 +349,9 @@ bool htd_nandflash_phy_page_is_free(uint32_t page_id)
 // @param page_id 物理页id
 int32_t htd_nandflash_phy_page_read(uint32_t page_id, uint32_t offset, uint8_t *p_data, uint32_t data_len)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_page_read(page_id, offset, p_data, data_len);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_page_read(page_id, offset, p_data, data_len);
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
@@ -359,46 +359,46 @@ int32_t htd_nandflash_phy_page_read(uint32_t page_id, uint32_t offset, uint8_t *
 // @param page_id 物理页id
 int32_t htd_nandflash_phy_page_write(uint32_t page_id, const uint8_t* p_data)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_page_write(page_id, p_data);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_page_write(page_id, p_data);
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
 // @brief 页拷贝
 int32_t htd_nandflash_phy_page_copy(uint32_t page_dst, uint32_t page_src)
 {
-    nandspi_dev_lock();
-    int32_t ret = nandspi_dev_page_copy(page_dst, page_src);
-    nandspi_dev_unlock();
+    spi_nandflash_dev_lock();
+    int32_t ret = spi_nandflash_dev_page_copy(page_dst, page_src);
+    spi_nandflash_dev_unlock();
     return ret;
 }
 
 // @brief 获取整个nandflash的物理块数量
 uint32_t htd_nandflash_phy_block_count_get(void)
 {
-    const nandspi_chip_info_t *p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t *p_info = spi_nandflash_dev_chip_info_get();
     return p_info->num_blocks;
 }
 
 // @brief 获取nandflash页数据区大小（不含 OOB）
 uint32_t htd_nandflash_phy_page_size_get(void)
 {
-    const nandspi_chip_info_t *p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t *p_info = spi_nandflash_dev_chip_info_get();
     return p_info->page_size;
 }
 
 // @brief 获取每页 OOB 大小
 uint32_t htd_nandflash_phy_oob_size_get(void)
 {
-    const nandspi_chip_info_t *p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t *p_info = spi_nandflash_dev_chip_info_get();
     return p_info ? p_info->oob_size : 0;
 }
 
 // @brief 获取块大小（仅主数据区）
 uint32_t htd_nandflash_phy_block_size_get(void)
 {
-    const nandspi_chip_info_t *p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t *p_info = spi_nandflash_dev_chip_info_get();
     return p_info ? p_info->block_size : 0;
 }
 

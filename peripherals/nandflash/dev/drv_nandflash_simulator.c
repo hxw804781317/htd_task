@@ -5,7 +5,7 @@
 #include "htd_device.h"
 #include "htd_dev_nand_spi.h"
 
-#if defined(_WIN32) && (defined(HTD_NANDFLASH_USING_SIMULATE))
+#if defined(_WIN32) && (defined(HTD_NANDFLASH_DEV_USING_SIMULATE))
 #include "htd_vfs_process.h"
 #include "htd_vfs_posix.h"
 #include "ecc_bch.h"
@@ -661,7 +661,7 @@ static uint8_t nand_log2_u32(uint32_t n)
 // @brief 注册到上层应用中
 int32_t nandflash_simulator_register(void)
 {
-    static nandspi_dev_t nandflash_simulator = {
+    static spi_nandflash_dev_t nandflash_simulator = {
         .chip_info = {
             .manufacturer_id = 0xFE,
             .device_id = 0xFE,
@@ -684,7 +684,7 @@ int32_t nandflash_simulator_register(void)
     nandflash_simulator.chip_info.log2_page_size = nand_log2_u32(NANDFLASH_PAGE_DATA_SIZE);
     nandflash_simulator.chip_info.log2_ppb = nand_log2_u32(NANDFLASH_PAGE_PER_BLOCK);
     print_debug("nandflash simulator register.");
-    return nandspi_dev_register(&nandflash_simulator);
+    return spi_nandflash_dev_register(&nandflash_simulator);
 }
 DEVICE_INIT_FUNC_REGISTER(nandflash_simulator_register);
 #endif /*defined(_WIN32) && ...*/

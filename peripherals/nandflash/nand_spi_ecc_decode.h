@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
 #ifndef _DRV_NANDFLASH_ECC_DECODE_H_
 #define _DRV_NANDFLASH_ECC_DECODE_H_
 
@@ -98,13 +100,13 @@ typedef struct nand_ecc_ext_reg_ops_s {
     /** 如果该 C0h 值必须通过扩展寄存器细化，则为 true。 */
     bool (*needs_read)(uint8_t status_c0);
     /** 读取扩展寄存器字节。 */
-    int32_t (*read)(nandspi_dev_t *dev, uint8_t *reg_value);
+    int32_t (*read)(spi_nandflash_dev_t *dev, uint8_t *reg_value);
     /** 将扩展寄存器字节映射为状态。仅使用 read 返回的值调用。 */
     nand_ecc_status_t (*decode)(uint8_t reg_value);
 } nand_ecc_ext_reg_ops_t;
 
 /**
- * @brief 每个芯片的 ECC 状态解码器，安装到 nandspi_dev_t::ecc_decoder。
+ * @brief 每个芯片的 ECC 状态解码器，安装到 spi_nandflash_dev_t::ecc_decoder。
  *
  * 读页之后，驱动读取 C0h。如果设置了 ext_reg_ops 且
  * ext_reg_ops->needs_read(C0h) 为 true，则读取扩展寄存器并调用
@@ -189,7 +191,7 @@ nand_ecc_status_t nand_ecc_status_from_count(uint8_t count);
  * @return 数据可用时返回 ESP_OK；状态不可纠正或无效时返回 ESP_FAIL；扩展寄存器
  *         读取错误原样返回（此时记录的状态为 NAND_ECC_INVALID）。
  */
-int32_t nand_ecc_check_status(nandspi_dev_t *dev, uint8_t status_c0);
+int32_t nand_ecc_check_status(spi_nandflash_dev_t *dev, uint8_t status_c0);
 
 
 #ifdef __cplusplus

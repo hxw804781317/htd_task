@@ -147,7 +147,7 @@ bool nand_ecc_2bit_reports_correction(uint8_t status_c0)
  * @return 数据可用时返回 ESP_OK；状态不可纠正或无效时返回 ESP_FAIL；扩展寄存器
  *         读取错误原样返回（此时记录的状态为 NAND_ECC_INVALID）。
  */
-int32_t nand_ecc_check_status(nandspi_dev_t *dev, uint8_t status_c0)
+int32_t nand_ecc_check_status(spi_nandflash_dev_t *dev, uint8_t status_c0)
 {
     const nand_ecc_decoder_t *decoder = dev->ecc_decoder;
     nand_ecc_status_t *out = &dev->chip_info.ecc_data.ecc_corrected_bits_status;
