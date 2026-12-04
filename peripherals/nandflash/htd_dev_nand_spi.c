@@ -66,12 +66,34 @@ int32_t spi_nandflash_dev_init(void)
     return NANDFLASH_ERR_SUCCESS;
 }
 
+// @brief 设置总线数据线宽(1/2/4)，必须在 init 之前调用
+int32_t spi_nandflash_dev_bus_mode_set(uint8_t lines)
+{
+    ASSERT(m_nandflash);
+    if (lines != NANDFLASH_BUS_LINES_SINGLE && lines != NANDFLASH_BUS_LINES_DUAL &&
+        lines != NANDFLASH_BUS_LINES_QUAD) {
+        return NANDFLASH_ERR_INVALID_PARAM;
+    }
+    return m_nandflash->ctrl_handle(NANDFLASH_CMD_SET_BUS_MODE, &lines, sizeof(lines));
+}
+
+// @brief 获取当前数据线宽
+uint8_t spi_nandflash_dev_bus_mode_get(void)
+{
+    ASSERT(m_nandflash);
+    return m_nandflash->bus_lines ? m_nandflash->bus_lines : NANDFLASH_BUS_LINES_SINGLE;
+}
+
 // @brief 去初始化
 int32_t spi_nandflash_dev_uninit(void)
 {
     ASSERT(m_nandflash);
+
+    if (m_init_reference == 0) {
+        return NANDFLASH_ERR_SUCCESS;
+    }
+    m_init_reference--;
     if (m_init_reference > 0) {
-        m_init_reference--;
         return NANDFLASH_ERR_SUCCESS;
     }
 

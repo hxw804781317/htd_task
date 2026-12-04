@@ -101,7 +101,10 @@ nandflash_handle_t* htd_dev_nandflash_open(uint8_t gc_ratio, uint32_t start_bloc
     dhara_map_init(&p_handle->dhara_map, &p_handle->dhara_dev, p_handle->dhara_page_buff, gc_ratio);
     
     dhara_error_t err_code = DHARA_E_NONE;
-    if (0 != dhara_map_resume(&p_handle->dhara_map, &err_code)) {
+    spi_nandflash_dev_lock();
+    int32_t resume_ret = dhara_map_resume(&p_handle->dhara_map, &err_code);
+    spi_nandflash_dev_unlock();
+    if (0 != resume_ret) {
         // 空片首次使用时 DHARA 找不到 checkpoint，这是正常路径；
         // 此时把 journal 显式清空，后续写入会建立新的 checkpoint。
         if (err_code == DHARA_E_NOT_FOUND || err_code == DHARA_E_TOO_BAD || err_code == DHARA_E_RECOVER) {

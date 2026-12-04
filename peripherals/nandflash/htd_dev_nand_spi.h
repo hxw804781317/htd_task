@@ -46,7 +46,13 @@ extern "C" {
 #define NANDFLASH_CMD_INIT                  7           // 初始化
 #define NANDFLASH_CMD_UNINIT                8           // 去初始化
 #define NANDFLASH_CMD_INFO_SHOW             9
+#define NANDFLASH_CMD_SET_BUS_MODE          10          // 设置数据线宽(1/2/4)，只能在 init 之前调用
 typedef uint32_t nandflash_cmd_t;
+
+// 数据线宽
+#define NANDFLASH_BUS_LINES_SINGLE          1           // 1-1-1：0x0B 读、0x84 写
+#define NANDFLASH_BUS_LINES_DUAL            2           // 1-2-2：0xBB 读、写仍走 0x84
+#define NANDFLASH_BUS_LINES_QUAD            4           // 1-4-4：0xEB 读、0x32 写
 
 
 
@@ -114,6 +120,7 @@ typedef struct {
     uint8_t quad_enable_bit_pos;            /*!< 四线使能位的位置 */
     uint8_t num_planes;                     /*!< Flash 中的平面数量 */
     uint8_t num_luns_per_target;            /*!< 每个 target 的 LUN 数量，块在各 LUN 间均匀分配；默认 1 */
+    uint8_t qio_dummy_cycles;               /*!< 四线快读（EBh）的 dummy 周期数；单线模式下不使用 */
 } nandspi_chip_info_t;
 
 /* ECC 状态解码器由 nand_spi_ecc_decode.h 定义；这里只保存指针，避免头文件循环包含。 */
@@ -122,7 +129,10 @@ struct nand_ecc_decoder_s;
 typedef struct {
     // 芯片信息
     nandspi_chip_info_t chip_info;
-    
+
+    // 总线数据线宽：1=单线、2=双线、4=四线；默认取自 HTD_NANDFLASH_BUS_LINES
+    uint8_t bus_lines;
+
     uint8_t *dhara_page_buffer;
     uint8_t *read_page_buffer;
     void* p_user_data;
@@ -144,6 +154,10 @@ typedef struct {
 int32_t spi_nandflash_dev_register(const spi_nandflash_dev_t* p_nandflash);
 // @brief 初始化
 int32_t spi_nandflash_dev_init(void);
+// @brief 设置总线数据线宽(1/2/4)，必须在 init 之前调用；切到双线/四线后需重新 init
+int32_t spi_nandflash_dev_bus_mode_set(uint8_t lines);
+// @brief 获取当前数据线宽
+uint8_t spi_nandflash_dev_bus_mode_get(void);
 // @brief 去初始化
 int32_t spi_nandflash_dev_uninit(void);
 // @brief 获取芯片信息

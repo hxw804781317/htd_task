@@ -8,10 +8,8 @@ if HTD_USING_NANDFLASH
             default HTD_NANDFLASH_DEV_USING_SIMULATE
         config HTD_NANDFLASH_DEV_USING_SIMULATE
             bool "Using nandflash chip: Simulate"
-        config HTD_NANDFLASH_DEV_USING_WINBOND
-            bool "Using nandflash chip: Winbond"
-        config HTD_NANDFLASH_DEV_USING_MICRON
-            bool "Using nandflash chip: Micron"			
+        config HTD_NANDFLASH_DEV_USING_SPI
+            bool "Using spi-nandflash chip."		
     endchoice
 
     config HTD_NANDFLASH_BUS_NAME
@@ -26,6 +24,12 @@ if HTD_USING_NANDFLASH
         bool "power pin is high is power on"
         depends on (HTD_NANDFLASH_POWER_PIN >= 0)
         default y 
+
+    config HTD_NANDFLASH_BUS_LINES
+        depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)
+        int "nandflash data lines (1: spi, 2: dual, 4: quad)"
+        range 1 4
+        default 1 
         
     config HTD_NANDFLASH_PIN_SPI_CS
         depends on (!HTD_NANDFLASH_DEV_USING_SIMULATE)

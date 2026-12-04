@@ -20,12 +20,19 @@ extern "C" {
 #define CMD_PROGRAM_EXECUTE 0x10
 #define CMD_PROGRAM_LOAD    0x84
 #define CMD_PROGRAM_LOAD_X4 0x34
+#define CMD_PROGRAM_LOAD_QUAD 0x32      // 四线输入页编程（1-1-4）：地址 1 线、数据 4 线
 #define CMD_READ_FAST       0x0B
 #define CMD_READ_X2         0x3B
 #define CMD_READ_X4         0x6B
 #define CMD_ERASE_BLOCK     0xD8
-#define CMD_READ_DIO        0xBB
-#define CMD_READ_QIO        0xEB
+#define CMD_READ_DIO        0xBB        // 双线 I/O 快读（1-2-2）
+#define CMD_READ_QIO        0xEB        // 四线 I/O 快读（1-4-4）
+
+// 各读命令在地址之后的空时钟数（1 字节 dummy = 8 个时钟）
+#define NAND_DUMMY_CLOCKS_1X        8       // 0x0B / 0x3B / 0x6B
+#define NAND_DUMMY_CLOCKS_DIO       4       // 0xBB
+#define NAND_DUMMY_CLOCKS_QIO       4       // 0xEB，芯片可用 qio_dummy_cycles 覆盖
+#define NAND_DUMMY_CLOCKS_LOAD_X4   8       // 0x32
 
 #define REG_PROTECT                     0xA0
 #define REG_CONFIG                      0xB0
