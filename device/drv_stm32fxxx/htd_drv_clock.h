@@ -21,6 +21,10 @@ void drv_clock_uart_enable(void* p_instance, bool is_enable);
 void drv_clock_spi_enable(void* p_instance, bool is_enable);
 // @brief 使能 i2c 时钟
 void drv_clock_i2c_enable(void* p_instance, bool is_enable);
+// @brief 使能 QUADSPI 时钟
+void drv_clock_qspi_enable(void* p_instance, bool is_enable);
+// @brief 使能 定时器 时钟
+void drv_clock_timer_enable(void* p_instance, bool is_enable);
 
 
 #ifdef __cplusplus

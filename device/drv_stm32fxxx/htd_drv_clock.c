@@ -325,4 +325,68 @@ void drv_clock_i2c_enable(void* p_instance, bool is_enable)
 #endif
 }
 
+// @brief 使能 QUADSPI 时钟
+// @note STM32F4/F7 只有一个 QUADSPI 实例，时钟挂在 AHB3 上
+void drv_clock_qspi_enable(void* p_instance, bool is_enable)
+{
+#if defined(QUADSPI)
+    if (p_instance == QUADSPI) {
+        if (is_enable) {
+            __HAL_RCC_QSPI_CLK_ENABLE();
+        } else {
+            __HAL_RCC_QSPI_CLK_DISABLE();
+        }
+        return;
+    }
+#endif
+}
 
+
+
+//////////////////////////////////////////////////////////////////////
+// @brief 使能定时器时钟
+void drv_clock_timer_enable(void* p_instance, bool is_enable)
+{
+#if defined(TIM1)
+    if (p_instance == TIM1) { if (is_enable) { __HAL_RCC_TIM1_CLK_ENABLE(); } else { __HAL_RCC_TIM1_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM2)
+    if (p_instance == TIM2) { if (is_enable) { __HAL_RCC_TIM2_CLK_ENABLE(); } else { __HAL_RCC_TIM2_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM3)
+    if (p_instance == TIM3) { if (is_enable) { __HAL_RCC_TIM3_CLK_ENABLE(); } else { __HAL_RCC_TIM3_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM4)
+    if (p_instance == TIM4) { if (is_enable) { __HAL_RCC_TIM4_CLK_ENABLE(); } else { __HAL_RCC_TIM4_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM5)
+    if (p_instance == TIM5) { if (is_enable) { __HAL_RCC_TIM5_CLK_ENABLE(); } else { __HAL_RCC_TIM5_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM6)
+    if (p_instance == TIM6) { if (is_enable) { __HAL_RCC_TIM6_CLK_ENABLE(); } else { __HAL_RCC_TIM6_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM7)
+    if (p_instance == TIM7) { if (is_enable) { __HAL_RCC_TIM7_CLK_ENABLE(); } else { __HAL_RCC_TIM7_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM8)
+    if (p_instance == TIM8) { if (is_enable) { __HAL_RCC_TIM8_CLK_ENABLE(); } else { __HAL_RCC_TIM8_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM9)
+    if (p_instance == TIM9) { if (is_enable) { __HAL_RCC_TIM9_CLK_ENABLE(); } else { __HAL_RCC_TIM9_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM10)
+    if (p_instance == TIM10) { if (is_enable) { __HAL_RCC_TIM10_CLK_ENABLE(); } else { __HAL_RCC_TIM10_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM11)
+    if (p_instance == TIM11) { if (is_enable) { __HAL_RCC_TIM11_CLK_ENABLE(); } else { __HAL_RCC_TIM11_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM12)
+    if (p_instance == TIM12) { if (is_enable) { __HAL_RCC_TIM12_CLK_ENABLE(); } else { __HAL_RCC_TIM12_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM13)
+    if (p_instance == TIM13) { if (is_enable) { __HAL_RCC_TIM13_CLK_ENABLE(); } else { __HAL_RCC_TIM13_CLK_DISABLE(); } return; }
+#endif
+#if defined(TIM14)
+    if (p_instance == TIM14) { if (is_enable) { __HAL_RCC_TIM14_CLK_ENABLE(); } else { __HAL_RCC_TIM14_CLK_DISABLE(); } return; }
+#endif
+}

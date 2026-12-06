@@ -442,6 +442,17 @@ typedef struct {
 
 
 
+//////////////////////////////////////////////////////////////////////
+// QUADSPI 引脚复用：STM32F4 的 QUADSPI 引脚分布在 AF9/AF10 上，
+// 具体复用号请对照芯片手册 <端口n 复用功能映射表>，与下面默认值不一致时在此覆盖。
+// 默认按 STM32F4 评估板接法：PB6(BK1_NCS) 走 AF10，PB2(CLK)/PD11~PD13/PE2 走 AF9
+#if defined(QUADSPI)
+    #ifndef HTD_QSPI1_PIN_AF
+        #define HTD_QSPI1_PIN_AF(pin_num)   (((pin_num) == PIN_NUM_GET(B, 6)) ? GPIO_AF10_QUADSPI : GPIO_AF9_QUADSPI)
+    #endif
+#endif
+
+
 #ifdef __cplusplus
 }
 #endif

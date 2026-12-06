@@ -42,9 +42,12 @@ sdio_handle_t* htd_dev_sdio_open(const char* p_name, const sdio_user_config_t* p
 int32_t htd_dev_sdio_close(sdio_handle_t* p_handle)
 {
     if (p_handle) {
+        int32_t err_code = 0;
         const htd_dev_t* p_dev = p_handle->p_dev;
         if (p_dev) {
-            if (ERROR_CODE_SUCCESS == p_dev->ctrl_handle(p_handle, HTD_SDIO_CMD_CLOSE, NULL, 0)) {
+            err_code = p_dev->ctrl_handle(p_handle, HTD_SDIO_CMD_CLOSE, NULL, 0);
+            ASSERT(HTD_DEV_CLOSE_IS_VALID(err_code));
+            if (ERROR_CODE_SUCCESS == err_code) {
                 if (p_handle->pin_cmd != PIN_NUM_INVALID) {
                     htd_pin_hiz_set(p_handle->pin_cmd);
                 }
@@ -66,6 +69,7 @@ int32_t htd_dev_sdio_close(sdio_handle_t* p_handle)
             }
         }
         htd_free(p_handle);
+        return err_code;
     }
     return 0;
 }

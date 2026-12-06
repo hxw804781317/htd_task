@@ -306,7 +306,7 @@ static int32_t htd_sfw_spim_write(sfw_spim_t* p_object, const uint8_t* p_data, u
             p_object->handle(p_object, *p_data++);
         }
     }
-    return p_data - p_start;
+    return (int32_t)(p_data - p_start);
 }
 
 // @brief 接收数据，必须为阻塞模式
@@ -319,7 +319,154 @@ static int32_t htd_sfw_spim_read(sfw_spim_t* p_object, uint8_t* p_data, uint32_t
         }
     }
     //print_hex("spim read", p_start, p_data-p_start);
-    return p_data - p_start;
+    return (int32_t)(p_data - p_start);
+}
+
+// @brief 取第 index 根数据线的引脚（0=IO0/MOSI, 1=IO1/MISO, 2=IO2, 3=IO3）
+static pin_num_t sfw_spim_data_pin(const spim_user_config_t* p_user_config, uint8_t index)
+{
+    switch (index) {
+    case 0:  return p_user_config->pin_mosi;
+    case 1:  return p_user_config->pin_miso;
+    case 2:  return p_user_config->pin_io2;
+    default: return p_user_config->pin_io3;
+    }
+}
+
+// @brief 设置数据线方向：output=true 输出，false 上拉输入
+static void sfw_spim_data_dir_set(const spim_user_config_t* p_user_config, uint8_t lines, bool output)
+{
+    for (uint8_t i = 0; i < lines; i++) {
+        pin_num_t pin = sfw_spim_data_pin(p_user_config, i);
+        if (PIN_NUM_INVALID == pin) {
+            continue;
+        }
+        if (output) {
+            htd_pin_output_pp_set(pin);
+        } else {
+            htd_pin_input_set(pin, HTD_PIN_PULLUP);
+        }
+    }
+}
+
+// @brief 多线宽写：每个时钟在 lines 根线上各送 1 bit（先送高位）
+static void sfw_spim_lines_write(sfw_spim_t* p_object, const uint8_t* p_data, uint32_t data_len, uint8_t lines)
+{
+    const spim_user_config_t* p_user_config = p_object->who->p_user_config;
+    for (uint32_t n = 0; n < data_len; n++) {
+        uint8_t value = p_data[n];
+        for (int32_t bit = 7; bit >= 0; bit -= (int32_t)lines) {
+            for (uint8_t k = 0; k < lines; k++) {
+                pin_num_t pin = sfw_spim_data_pin(p_user_config, k);
+                if (PIN_NUM_INVALID != pin) {
+                    htd_pin_write(pin, (value >> (bit - (int32_t)k)) & 0x01);
+                }
+            }
+            sfw_spim_delay(p_object);
+            htd_pin_write(p_user_config->pin_sck, 1);
+            sfw_spim_delay(p_object);
+            htd_pin_write(p_user_config->pin_sck, 0);
+            sfw_spim_delay(p_object);
+        }
+    }
+}
+
+// @brief 多线宽读：每个时钟从 lines 根线上各取 1 bit（高位在前）
+static void sfw_spim_lines_read(sfw_spim_t* p_object, uint8_t* p_data, uint32_t data_len, uint8_t lines)
+{
+    const spim_user_config_t* p_user_config = p_object->who->p_user_config;
+    for (uint32_t n = 0; n < data_len; n++) {
+        uint8_t value = 0;
+        for (int32_t bit = 7; bit >= 0; bit -= (int32_t)lines) {
+            sfw_spim_delay(p_object);
+            htd_pin_write(p_user_config->pin_sck, 1);
+            sfw_spim_delay(p_object);
+            for (uint8_t k = 0; k < lines; k++) {
+                pin_num_t pin = sfw_spim_data_pin(p_user_config, k);
+                if (PIN_NUM_INVALID != pin && htd_pin_read(pin)) {
+                    value |= (uint8_t)(1u << (bit - (int32_t)k));
+                }
+            }
+            htd_pin_write(p_user_config->pin_sck, 0);
+            sfw_spim_delay(p_object);
+        }
+        p_data[n] = value;
+    }
+}
+
+// @brief 空时钟（dummy）：只翻 SCK，不传数据
+static void sfw_spim_lines_dummy(sfw_spim_t* p_object, uint32_t clocks)
+{
+    const spim_user_config_t* p_user_config = p_object->who->p_user_config;
+    while (clocks--) {
+        sfw_spim_delay(p_object);
+        htd_pin_write(p_user_config->pin_sck, 1);
+        sfw_spim_delay(p_object);
+        htd_pin_write(p_user_config->pin_sck, 0);
+        sfw_spim_delay(p_object);
+    }
+}
+
+// @brief 多线宽事务：命令(1 线) + 地址(addr_lines) + dummy + 数据(data_lines)
+static int32_t htd_sfw_spim_xfer_lines(spim_handle_t* p_handle, const spim_lines_xfer_t* p_xfer)
+{
+    if (p_xfer->cmd_lines != SPIM_LINE_SINGLE) {
+        return -ERROR_CODE_NOT_SUPPORTED;
+    }
+    if (p_xfer->addr_lines != SPIM_LINE_SINGLE && p_xfer->addr_lines != SPIM_LINE_DUAL && p_xfer->addr_lines != SPIM_LINE_QUAD) {
+        return -ERROR_CODE_NOT_SUPPORTED;
+    }
+    if (p_xfer->data_lines != SPIM_LINE_SINGLE && p_xfer->data_lines != SPIM_LINE_DUAL && p_xfer->data_lines != SPIM_LINE_QUAD) {
+        return -ERROR_CODE_NOT_SUPPORTED;
+    }
+
+    sfw_spim_t* p_object = (sfw_spim_t*)p_handle->p_dev->p_object;
+    const spim_user_config_t* p_user_config = p_handle->p_user_config;
+    if (SPIM_LINE_QUAD == p_xfer->data_lines || SPIM_LINE_QUAD == p_xfer->addr_lines) {
+        if (PIN_NUM_INVALID == p_user_config->pin_io2 || PIN_NUM_INVALID == p_user_config->pin_io3) {
+            print_error("quad mode needs io2/io3 pins.");
+            return -ERROR_CODE_NOT_SUPPORTED;
+        }
+    }
+
+    uint8_t addr[4];
+    htd_mutex_lock(p_object->lock);
+    if (p_object->who != p_handle) {
+        sfw_spim_param_init(p_handle, p_object);
+    }
+    sfw_spim_cs_enable_set(p_handle, true);
+
+    // 命令阶段固定单线
+    sfw_spim_data_dir_set(p_user_config, SPIM_LINE_SINGLE, true);
+    p_object->handle(p_object, p_xfer->command);
+
+    // 地址阶段
+    if (p_xfer->addr_bytes > 0) {
+        for (uint32_t i = 0; i < p_xfer->addr_bytes; i++) {
+            addr[i] = (uint8_t)(p_xfer->address >> (8 * (p_xfer->addr_bytes - 1 - i)));
+        }
+        sfw_spim_data_dir_set(p_user_config, p_xfer->addr_lines, true);
+        sfw_spim_lines_write(p_object, addr, p_xfer->addr_bytes, p_xfer->addr_lines);
+    }
+
+    // 数据阶段的方向要在 dummy 之前定好：读操作得先把数据线放开，写操作先配成输出
+    if (p_xfer->tx && p_xfer->tx_len) {
+        sfw_spim_data_dir_set(p_user_config, p_xfer->data_lines, true);
+    } else if (p_xfer->rx && p_xfer->rx_len) {
+        sfw_spim_data_dir_set(p_user_config, p_xfer->data_lines, false);
+    }
+
+    sfw_spim_lines_dummy(p_object, p_xfer->dummy_clocks);
+
+    if (p_xfer->tx && p_xfer->tx_len) {
+        sfw_spim_lines_write(p_object, p_xfer->tx, p_xfer->tx_len, p_xfer->data_lines);
+    } else if (p_xfer->rx && p_xfer->rx_len) {
+        sfw_spim_lines_read(p_object, p_xfer->rx, p_xfer->rx_len, p_xfer->data_lines);
+    }
+
+    sfw_spim_cs_enable_set(p_handle, false);
+    htd_mutex_unlock(p_object->lock);
+    return (int32_t)p_xfer->rx_len;
 }
 
 // @brief 收发控制, 返回发送的个数
@@ -360,6 +507,8 @@ int32_t htd_sfw_spim_ctrl(void* handle, uint32_t cmd, void* p_param, uint32_t pa
         return htd_sfw_spim_close(p_handle);
     } else if (cmd == HTD_SPIM_CMD_XFER) {
         return htd_sfw_spim_xfer(p_handle, (spim_msg_t*)p_param, param_len);
+    } else if (cmd == HTD_SPIM_CMD_XFER_LINES) {
+        return htd_sfw_spim_xfer_lines(p_handle, (const spim_lines_xfer_t*)p_param);
     } else {
         return (-ERROR_CODE_NOT_FOUND);
     }
@@ -392,4 +541,5 @@ DEVICE_INIT_FUNC_REGISTER(htd_sfw_spim_init);
     HTD_DEV_REGISTER(sfw_spim4, HTD_SPIM_DEV_IDENTIFY, htd_sfw_spim_ctrl, &m_spim_sfw_object[SPIM4_SFW_INDEX]);
 #endif
 #endif /*(defined(BSP_USING_SFW_SPIM0) || defined(BSP_USING_SFW_SPIM1) || defined(BSP_USING_SFW_SPIM2) || defined(BSP_USING_SFW_SPIM3) || defined(BSP_USING_SFW_SPIM4))*/
+
 

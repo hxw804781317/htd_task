@@ -398,30 +398,32 @@ static int32_t uart_close_handle(htd_serial_handle_t* p_handle)
 {
     int32_t ret = 0;
     uart_object_t *p_object = (uart_object_t*)p_handle->p_dev->p_object;
-    if (p_object->who) {
-        py32_uart_dma_uninit(p_object);
-        ret = HAL_UART_DeInit(&p_object->handle);
-        if (ret != HAL_OK) {
-            print_error("p_object close failed. ret=%d", ret);
-            ASSERT(0);
-        }
-        // 禁用串口时钟
-        drv_clock_uart_enable(p_object->uart_config->Instance, false);
-        if (p_object->p_info) {
-            if (p_object->p_info->tx_cache) {
-                htd_drv_free(p_object->p_info->tx_cache);
-                p_object->p_info->tx_cache = NULL;
-            }
-            if (p_object->p_info->rx_cache) {
-                htd_drv_free(p_object->p_info->rx_cache);
-                p_object->p_info->rx_cache = NULL;
-            }
-            htd_drv_free(p_object->p_info);
-            p_object->p_info = NULL;
-        }
-        p_object->who = NULL;
-        print_warning("uart close success.");
+    if (p_object->who == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
+	
+    py32_uart_dma_uninit(p_object);
+    ret = HAL_UART_DeInit(&p_object->handle);
+    if (ret != HAL_OK) {
+        print_error("p_object close failed. ret=%d", ret);
+        ASSERT(0);
+    }
+    // 禁用串口时钟
+    drv_clock_uart_enable(p_object->uart_config->Instance, false);
+    if (p_object->p_info) {
+        if (p_object->p_info->tx_cache) {
+            htd_drv_free(p_object->p_info->tx_cache);
+            p_object->p_info->tx_cache = NULL;
+        }
+        if (p_object->p_info->rx_cache) {
+            htd_drv_free(p_object->p_info->rx_cache);
+            p_object->p_info->rx_cache = NULL;
+        }
+        htd_drv_free(p_object->p_info);
+        p_object->p_info = NULL;
+    }
+    p_object->who = NULL;
+    print_warning("uart close success.");
     return ret;
 }
 
@@ -461,23 +463,34 @@ static int32_t py32_uart_write(uart_object_t *p_object)
     return data_len;
 }
 
+
 // @brief 写入数据; 先写入缓冲区，缓冲区满了，触发发送
 static int32_t uart_write_handle(htd_serial_handle_t* p_handle, const uint8_t* p_data, uint32_t data_len)
 {
+    // 写阻塞时连续这么久一个字节都没写进 FIFO，就判定外设已停止搬运(最慢波特率下一个字节也远快于此)
+    #define UART_WRITE_STALL_MS     200
     ASSERT(p_handle);
     
     uint32_t write_len;
     const uint8_t* p_start = p_data;
     uart_object_t *p_object = (uart_object_t*)p_handle->p_dev->p_object;
     py32_uart_info_t* p_info = p_object->p_info;
+    uint32_t progress_ms = htd_time_ms_get();
     
     // 打开发送
     while (data_len) {
         write_len = htd_fifo_write(&p_info->write_fifo, p_data, data_len);
         if (write_len == 0) {
+            // FIFO 满: 让出 CPU 等 DMA/中断把数据搬走，不要在这里空转
+            if (htd_time_ms_diff(htd_time_ms_get(), progress_ms) >= UART_WRITE_STALL_MS) {
+                print_error("uart write stalled. left=%d", data_len);
+                break;
+            }
             py32_uart_write(p_object);
+            htd_sleep_ms(1);
             continue;
         }
+        progress_ms = htd_time_ms_get();
         p_data += write_len;
         data_len -= write_len;
     }

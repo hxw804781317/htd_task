@@ -266,6 +266,10 @@ static int32_t drv_spim_close(spim_handle_t *p_handle)
 {
     spim_object_t* p_object = (spim_object_t*)p_handle->p_dev->p_object;
     htd_mutex_lock(p_object->lock);
+    if (p_object->reference == 0) {
+        htd_mutex_unlock(p_object->lock);
+        return (-ERROR_CODE_INVALID_STATE);
+    }
     if (p_object->reference == 1) {
         nrfx_spim_uninit(p_object->p_intance);
         p_object->who = NULL;

@@ -101,6 +101,13 @@ int32_t drv_pin_af_i2c2(pin_num_t pin_scl, pin_num_t pin_sda);
 int32_t drv_pin_af_i2c3(pin_num_t pin_scl, pin_num_t pin_sda);
 
 
+// @brief 引脚复用为 PWM 输出（polarity: 0 先高, 1 先低；GD32 的极性由 PWM 模式决定，引脚层忽略）
+int32_t drv_pin_af_pwm(pin_num_t pin_num, uint32_t af_pwm, uint8_t polarity);
+// @brief 引脚复用为单脉冲输出
+int32_t drv_pin_af_occ(pin_num_t pin_num, uint32_t af_occ, uint8_t polarity);
+// @brief 引脚复用为 SDIO（d1..d3 传 PIN_NUM_INVALID 表示单线模式）
+int32_t drv_pin_af_sdio(pin_num_t pin_cmd, pin_num_t pin_clk, pin_num_t pin_d0,
+                        pin_num_t pin_d1, pin_num_t pin_d2, pin_num_t pin_d3);
 
 #ifdef __cplusplus
 extern "C" {

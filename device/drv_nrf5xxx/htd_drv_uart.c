@@ -155,15 +155,17 @@ static int32_t uart_open_handle(htd_serial_handle_t* p_handle)
 static int32_t uart_close_handle(htd_serial_handle_t* p_handle)
 {
     uart_object_t *p_object = (uart_object_t*)p_handle->p_dev->p_object;
-    if (p_object->who) {
-        app_uart_close();
-        if (p_object->p_buffer) {
-            htd_free(p_object->p_buffer);
-            p_object->p_buffer = NULL;
-        }
-        p_object->who = NULL;
-        print_warning("uart close success.");
+    if (p_object->who == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
+
+    app_uart_close();
+    if (p_object->p_buffer) {
+        htd_free(p_object->p_buffer);
+        p_object->p_buffer = NULL;
+    }
+    p_object->who = NULL;
+    print_warning("uart close success.");
     return 0;
 }
 

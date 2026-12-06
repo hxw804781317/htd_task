@@ -314,31 +314,32 @@ static int32_t adc_voltage_open(htd_adc_handle_t* p_handle, htd_adc_user_config_
 static int32_t adc_close_handle(htd_adc_handle_t* p_handle)
 {
     htd_adc_object_t* p_object = (htd_adc_object_t*)p_handle->p_dev->p_object;
-    if (p_object->p_info) {
-        p_object->p_info->reference--;
-
-        // 关闭内部 Vref 通道
-        if (p_handle->vref_onoff && p_object->p_info->vref_onoff_reference) {
-            p_object->p_info->vref_onoff_reference--;
-            if (p_object->p_info->vref_onoff_reference == 0) {
-                LL_ADC_SetCommonPathInternalCh(__LL_ADC_COMMON_INSTANCE(p_object->adc_config->instance), LL_ADC_PATH_INTERNAL_NONE);
-            }
+    if (p_object->p_info == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
+    }
+	
+    p_object->p_info->reference--;
+    // 关闭内部 Vref 通道
+    if (p_handle->vref_onoff && p_object->p_info->vref_onoff_reference) {
+        p_object->p_info->vref_onoff_reference--;
+        if (p_object->p_info->vref_onoff_reference == 0) {
+            LL_ADC_SetCommonPathInternalCh(__LL_ADC_COMMON_INSTANCE(p_object->adc_config->instance), LL_ADC_PATH_INTERNAL_NONE);
         }
+    }
         
-        // 关闭AWD
-        if (p_handle->awd_notify_handle == p_object->p_info->awd_notify_handle) {
-            drv_adc_awd_uninit(p_object);
-            p_object->p_info->awd_notify_handle = NULL;
-        }
-        if (p_object->p_info->reference == 0) {
-            htd_free(p_object->p_info);
-            p_object->p_info = NULL;
-            // 最后关闭
-            LL_ADC_Disable(p_object->adc_config->instance);
-            NVIC_DisableIRQ(p_object->adc_config->irq_type);
-            // 关时钟
-            drv_clock_adc_enable(p_object->adc_config->instance, false);
-        }
+    // 关闭AWD
+    if (p_handle->awd_notify_handle == p_object->p_info->awd_notify_handle) {
+        drv_adc_awd_uninit(p_object);
+        p_object->p_info->awd_notify_handle = NULL;
+    }
+    if (p_object->p_info->reference == 0) {
+        htd_free(p_object->p_info);
+        p_object->p_info = NULL;
+        // 最后关闭
+        LL_ADC_Disable(p_object->adc_config->instance);
+        NVIC_DisableIRQ(p_object->adc_config->irq_type);
+        // 关时钟
+        drv_clock_adc_enable(p_object->adc_config->instance, false);
     }
     return ERROR_CODE_SUCCESS;
 }

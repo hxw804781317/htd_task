@@ -55,6 +55,7 @@ int32_t htd_dev_timer_destroy(htd_timer_handle_t* p_handle)
 {
     ASSERT(p_handle && p_handle->p_dev);
     int32_t err_code = p_handle->p_dev->ctrl_handle(p_handle, HTD_TIMER_CMD_DESTROY, NULL, 0);
+    ASSERT(HTD_DEV_CLOSE_IS_VALID(err_code));
     htd_free(p_handle);
     return err_code;
 }

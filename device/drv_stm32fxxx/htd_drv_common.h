@@ -58,15 +58,27 @@ extern "C" {
 #endif
 #ifdef USART3
     #define UART3                           USART3
-    #define UART3_IRQn                      USART3_IRQn
-    #define UART3_IRQHandler                USART3_IRQHandler
+    #if defined(SOC_SERIES_STM32F0)
+        // F0 上 USART3 与 USART4 共用 USART3_4 这一个向量
+        #define UART3_IRQn                  USART3_4_IRQn
+        #define UART3_IRQHandler            USART3_4_IRQHandler
+    #else
+        #define UART3_IRQn                  USART3_IRQn
+        #define UART3_IRQHandler            USART3_IRQHandler
+    #endif
     #define __HAL_RCC_UART3_CLK_ENABLE      __HAL_RCC_USART3_CLK_ENABLE
     #define __HAL_RCC_UART3_CLK_DISABLE     __HAL_RCC_USART3_CLK_DISABLE
 #endif
 #ifdef USART4
     #define UART4                           USART4
-    #define UART4_IRQn                      USART4_IRQn
-    #define UART4_IRQHandler                USART4_IRQHandler
+    #if defined(SOC_SERIES_STM32F0)
+        // F0 上 USART3 与 USART4 共用 USART3_4 这一个向量
+        #define UART4_IRQn                  USART3_4_IRQn
+        #define UART4_IRQHandler            USART3_4_IRQHandler
+    #else
+        #define UART4_IRQn                  USART4_IRQn
+        #define UART4_IRQHandler            USART4_IRQHandler
+    #endif
     #define __HAL_RCC_UART4_CLK_ENABLE      __HAL_RCC_USART4_CLK_ENABLE
     #define __HAL_RCC_UART4_CLK_DISABLE     __HAL_RCC_USART4_CLK_DISABLE
 #endif

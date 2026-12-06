@@ -67,7 +67,12 @@ int32_t htd_dev_init(void)
         p_init = (dev_init_t*)p_item;
         if (p_init->magic == DEV_INIT_MAGIC) {
             print_debug("dev init. %s", p_init->name);
-            p_init->init_func();
+            // 初始化失败必须上报
+            int32_t ret = p_init->init_func();
+            if (ret != 0) {
+                print_error("dev init failed. %s, ret=%d", p_init->name, ret);
+                return ret;
+            }
         }
         p_item = htd_section_next_item_get(p_item, end, sizeof(dev_init_t));
     }
@@ -92,7 +97,7 @@ void htd_dev_evt_broadcast(htd_dev_evt_t evt, void* p_param, uint32_t param_len)
         if (handle->magic == HTD_EVT_MAGIC_VAL && handle->evt == evt) {
             handle->func(p_param, param_len);
         }
-        p_item = htd_section_next_item_get(p_item, end, sizeof(dev_init_t));
+        p_item = htd_section_next_item_get(p_item, end, sizeof(htd_evt_broadcast_t));
     }
 }
 

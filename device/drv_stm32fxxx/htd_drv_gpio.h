@@ -63,6 +63,22 @@ int32_t drv_pin_af_i2c3(pin_num_t pin_scl, pin_num_t pin_sda);
 
 
 
+// @brief 引脚复用为 PWM / 比较输出（复用号由各定时器通道表决定，F1 忽略该参数）
+int32_t drv_pin_af_pwm(pin_num_t pin, uint32_t pin_af, bool def_polarity);
+// @brief 引脚复用为 输入捕获 / 输出比较
+int32_t drv_pin_af_occ(pin_num_t pin, uint32_t pin_af, bool def_polarity);
+// @brief 引脚复用为 SDIO: CMD/CLK/D0..D3，不需要的引脚填 PIN_NUM_INVALID
+int32_t drv_pin_af_sdio(pin_num_t pin_cmd, pin_num_t pin_sck, pin_num_t pin_d0,
+                        pin_num_t pin_d1, pin_num_t pin_d2, pin_num_t pin_d3);
+
+// @brief 单个引脚复用为 QUADSPI（复用号由 HTD_QSPI1_PIN_AF(pin) 决定）
+int32_t drv_pin_af_qspi(pin_num_t pin);
+// @brief 引脚复用为 QUADSPI1: CLK/NCS/IO0/IO1/IO2/IO3，不需要的引脚填 PIN_NUM_INVALID
+int32_t drv_pin_af_qspi1(pin_num_t pin_clk, pin_num_t pin_ncs, pin_num_t pin_io0,
+                         pin_num_t pin_io1, pin_num_t pin_io2, pin_num_t pin_io3);
+
+
+
 #ifdef __cplusplus
 extern "C" {
 #endif

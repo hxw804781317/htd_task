@@ -37,6 +37,9 @@ typedef struct htd_dev_s {
         .ctrl_handle = ctrl_func,       \
     };
 
+// 断言句柄是否有效
+#define HTD_DEV_CLOSE_IS_VALID(err_code)            ((err_code) != (-ERROR_CODE_INVALID_STATE))
+
 // @brief 查找对应的设备
 htd_dev_t* htd_dev_find(const char* p_name, uint32_t identify_number);
 // @brief 展示所有设备
@@ -83,7 +86,7 @@ typedef struct {
 }htd_evt_broadcast_t;
 #define HTD_EVT_BROADCAST_SECTION       htd_broadcast_section
 #define HTD_EVT_BROADCAST_HANDLE_REGISTER(_evt, _notify_handle)        \
-    HTD_SECTION_ITEM_REGISTER(HTD_EVT_BROADCAST_SECTION, static const htd_evt_broadcast_t CONCAT_2(htd_broadcast_, notify_handle)) = {\
+    HTD_SECTION_ITEM_REGISTER(HTD_EVT_BROADCAST_SECTION, static const htd_evt_broadcast_t CONCAT_2(htd_broadcast_, _notify_handle)) = {\
         .magic = HTD_EVT_MAGIC_VAL,         \
         .evt = _evt,                        \
         .func = _notify_handle,             \

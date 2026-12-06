@@ -45,8 +45,10 @@ int32_t htd_adc_ctrl(htd_adc_handle_t* p_handle, htd_adc_cmd_t cmd, void* p_para
 int32_t htd_adc_close(htd_adc_handle_t* p_handle)
 {
     if (p_handle) {
-        p_handle->p_dev->ctrl_handle(p_handle, HTD_ADC_CMD_CLOSE, NULL, 0);
+        int32_t err_code = p_handle->p_dev->ctrl_handle(p_handle, HTD_ADC_CMD_CLOSE, NULL, 0);
+        ASSERT(HTD_DEV_CLOSE_IS_VALID(err_code));
         htd_free(p_handle);
+        return err_code;
     }
     return 0;
 }

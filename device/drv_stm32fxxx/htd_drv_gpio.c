@@ -723,6 +723,72 @@ int32_t drv_pin_af_spi6(pin_num_t pin_sck, pin_num_t pin_mosi, pin_num_t pin_mis
 
 
 
+//////////////////////////////////////////////////////////////////////
+// @brief 引脚复用为 QUADSPI
+// @note  STM32F4/F7 的 QUADSPI 引脚分散在 AF9/AF10 上（例如 PB6-NCS 是 AF10，
+//        PB2-CLK/PD11~PD13/PE2 是 AF9），所以复用号按引脚区分，见 HTD_QSPI1_PIN_AF(pin)
+#ifndef HTD_QSPI1_PIN_AF
+    #define HTD_QSPI1_PIN_AF(pin_num)   GPIO_AF9_QUADSPI
+#endif
+int32_t drv_pin_af_qspi(pin_num_t pin)
+{
+#if defined(QUADSPI)
+    GPIO_TypeDef* port;
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+    GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+#if defined(GPIO_SPEED_FREQ_VERY_HIGH)
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+#elif defined(GPIO_SPEED_FREQ_HIGH)
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+#endif
+    GPIO_InitStruct.Alternate = HTD_QSPI1_PIN_AF(pin);
+
+    port = STM_GPIO_PORT(pin);
+    GPIO_InitStruct.Pin = STM_GPIO_PIN(pin);
+    HAL_GPIO_Init(port, &GPIO_InitStruct);
+    return 0;
+#else
+    (void)pin;
+    return -1;
+#endif
+}
+
+// @brief 引脚复用为 QUADSPI1; CS 是硬件 NCS，同样需要复用为 QUADSPI 功能
+int32_t drv_pin_af_qspi1(pin_num_t pin_clk, pin_num_t pin_ncs, pin_num_t pin_io0,
+                         pin_num_t pin_io1, pin_num_t pin_io2, pin_num_t pin_io3)
+{
+#if defined(QUADSPI)
+    if (pin_clk != PIN_NUM_INVALID) {
+        drv_pin_af_qspi(pin_clk);
+    }
+    if (pin_ncs != PIN_NUM_INVALID) {
+        drv_pin_af_qspi(pin_ncs);
+    }
+    if (pin_io0 != PIN_NUM_INVALID) {
+        drv_pin_af_qspi(pin_io0);
+    }
+    if (pin_io1 != PIN_NUM_INVALID) {
+        drv_pin_af_qspi(pin_io1);
+    }
+    if (pin_io2 != PIN_NUM_INVALID) {
+        drv_pin_af_qspi(pin_io2);
+    }
+    if (pin_io3 != PIN_NUM_INVALID) {
+        drv_pin_af_qspi(pin_io3);
+    }
+    return 0;
+#else
+    (void)pin_clk; (void)pin_ncs; (void)pin_io0;
+    (void)pin_io1; (void)pin_io2; (void)pin_io3;
+    return -1;
+#endif
+}
+
+
+
+
+
 
 //////////////////////////////////////////////////////////////////////
 // @brief 引脚复用为 uart
@@ -920,3 +986,68 @@ int32_t drv_pin_af_uart10(pin_num_t pin_tx, pin_num_t pin_rx, pin_num_t pin_rts,
 
 
 
+
+//////////////////////////////////////////////////////////////////////
+// @brief 引脚复用为复用推挽输出
+static int32_t stm32_pin_af_pp_set(pin_num_t pin, uint32_t pin_af)
+{
+    GPIO_TypeDef* port;
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+    if (pin == PIN_NUM_INVALID) {
+        return (-ERROR_CODE_INVALID_PARAM);
+    }
+    port = STM_GPIO_PORT(pin);
+    if (port == NULL) {
+        return (-ERROR_CODE_INVALID_PARAM);
+    }
+
+    GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+#if defined(GPIO_SPEED_FREQ_VERY_HIGH)
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+#elif defined(GPIO_SPEED_FREQ_HIGH)
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+#endif
+#if defined(SOC_SERIES_STM32F1)
+    (void)pin_af;       // F1 没有 AF 号，复用由 AFIO 重映射寄存器决定
+#else
+    GPIO_InitStruct.Alternate = pin_af;
+#endif
+    GPIO_InitStruct.Pin = STM_GPIO_PIN(pin);
+    HAL_GPIO_Init(port, &GPIO_InitStruct);
+    return ERROR_CODE_SUCCESS;
+}
+
+// @brief 引脚复用为 PWM 输出
+int32_t drv_pin_af_pwm(pin_num_t pin, uint32_t pin_af, bool def_polarity)
+{
+    (void)def_polarity;     // 输出极性由定时器 CCER 的 CCxP 控制，引脚侧不区分
+    return stm32_pin_af_pp_set(pin, pin_af);
+}
+
+// @brief 引脚复用为 输入捕获 / 输出比较
+int32_t drv_pin_af_occ(pin_num_t pin, uint32_t pin_af, bool def_polarity)
+{
+    (void)def_polarity;
+    return stm32_pin_af_pp_set(pin, pin_af);
+}
+
+// @brief 引脚复用为 SDIO（STM32 全系列 SDIO 都在 AF12）
+int32_t drv_pin_af_sdio(pin_num_t pin_cmd, pin_num_t pin_sck, pin_num_t pin_d0,
+                        pin_num_t pin_d1, pin_num_t pin_d2, pin_num_t pin_d3)
+{
+    pin_num_t pin_table[6] = {pin_cmd, pin_sck, pin_d0, pin_d1, pin_d2, pin_d3};
+    int32_t ret = ERROR_CODE_SUCCESS;
+
+    for (uint32_t i=0; i<ARRAY_COUNT(pin_table); ++i) {
+        if (pin_table[i] == PIN_NUM_INVALID) {
+            continue;
+        }
+        ret = stm32_pin_af_pp_set(pin_table[i], 12);
+        if (ret != ERROR_CODE_SUCCESS) {
+            return ret;
+        }
+    }
+    return ret;
+}

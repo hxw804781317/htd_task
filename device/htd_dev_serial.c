@@ -46,20 +46,25 @@ int32_t htd_serial_close(htd_serial_handle_t* p_handle)
     if (p_handle == NULL) {
         return 0;
     }
+
     // 关闭
+    int32_t err_code = 0;
     if (p_handle->p_dev->ctrl_handle) {
-        p_handle->p_dev->ctrl_handle(p_handle, HTD_SERIAL_CMD_CLOSE, NULL, 0);
-        // 引脚设置为高阻态(保持引脚处于低电平状态)
-        if (p_handle->p_user_config->pin_rx != PIN_NUM_INVALID) {
-            htd_pin_input_analog_set(p_handle->p_user_config->pin_rx);
-        }
-        if (p_handle->p_user_config->pin_tx != PIN_NUM_INVALID) {
-            htd_pin_input_analog_set(p_handle->p_user_config->pin_tx);
+        err_code = p_handle->p_dev->ctrl_handle(p_handle, HTD_SERIAL_CMD_CLOSE, NULL, 0);
+        ASSERT(HTD_DEV_CLOSE_IS_VALID(err_code));
+        if (ERROR_CODE_SUCCESS == err_code) {
+            // 引脚设置为高阻态(保持引脚处于低电平状态)
+            if (p_handle->p_user_config->pin_rx != PIN_NUM_INVALID) {
+                htd_pin_input_analog_set(p_handle->p_user_config->pin_rx);
+            }
+            if (p_handle->p_user_config->pin_tx != PIN_NUM_INVALID) {
+                htd_pin_input_analog_set(p_handle->p_user_config->pin_tx);
+            }
         }
     }
     // 销毁
     htd_free(p_handle);
-    return 0;
+    return err_code;
 }
 
 // @brief 读数据

@@ -281,16 +281,25 @@ static int32_t drv_occ_open(htd_occ_handle_t* p_handle)
 static int32_t drv_occ_cc_close(htd_occ_handle_t* p_handle)
 {
     py32_occ_object_t* p_object = (py32_occ_object_t*)p_handle->p_dev->p_object;
+    if (p_object->p_info == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
+    }
+	
     const py32_occ_config_t* p_config = p_object->p_config;
     py32_occ_info_t* p_info = p_object->p_info;
+    bool found = false;
     for (uint32_t i=0; i<ARRAY_COUNT(p_info->who); ++i) {
         if (p_handle == p_info->who[i]) {
             py32_occ_dma_uninit(p_object, i);
             py32_occ_ch_stop(p_config->instance, i);
             __CLR_BIT(p_info->ch_use, i);
             p_info->who[i] = NULL;
+            found = true;
             break;
         }
+    }
+    if (!found) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
     
     if (p_info->ch_use == 0) {

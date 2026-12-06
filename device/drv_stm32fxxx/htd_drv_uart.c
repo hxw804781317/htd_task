@@ -261,7 +261,7 @@ static uint32_t stm32_uart_databits_get(htd_data_bits_t data_bits, htd_parity_t 
     uint32_t word_length = UART_WORDLENGTH_8B;
     switch (data_bits) {
         case HTD_DATA_BITS_8: {
-            if (parity == UART_PARITY_ODD || parity == UART_PARITY_EVEN) {
+            if (parity == HTD_PARI_ODD || parity == HTD_PARI_EVEN) {
                 word_length = UART_WORDLENGTH_9B;
             } else {
                 word_length = UART_WORDLENGTH_8B;
@@ -412,30 +412,32 @@ static int32_t uart_close_handle(htd_serial_handle_t* p_handle)
 {
     int32_t ret = 0;
     uart_object_t *p_object = (uart_object_t*)p_handle->p_dev->p_object;
-    if (p_object->who) {
-        stm32_uart_dma_uninit(p_object);
-        ret = HAL_UART_DeInit(&p_object->handle);
-        if (ret != HAL_OK) {
-            print_error("p_object close failed. ret=%d", ret);
-            ASSERT(0);
-        }
-        // 禁用串口时钟
-        drv_clock_uart_enable(p_object->uart_config->Instance, false);
-        if (p_object->p_info) {
-            if (p_object->p_info->tx_cache) {
-                htd_drv_free(p_object->p_info->tx_cache);
-                p_object->p_info->tx_cache = NULL;
-            }
-            if (p_object->p_info->rx_cache) {
-                htd_drv_free(p_object->p_info->rx_cache);
-                p_object->p_info->rx_cache = NULL;
-            }
-            htd_drv_free(p_object->p_info);
-            p_object->p_info = NULL;
-        }
-        p_object->who = NULL;
-        print_warning("uart close success.");
+    if (p_object->who == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
+	
+    stm32_uart_dma_uninit(p_object);
+    ret = HAL_UART_DeInit(&p_object->handle);
+    if (ret != HAL_OK) {
+        print_error("p_object close failed. ret=%d", ret);
+        ASSERT(0);
+    }
+    // 禁用串口时钟
+    drv_clock_uart_enable(p_object->uart_config->Instance, false);
+    if (p_object->p_info) {
+        if (p_object->p_info->tx_cache) {
+            htd_drv_free(p_object->p_info->tx_cache);
+            p_object->p_info->tx_cache = NULL;
+        }
+        if (p_object->p_info->rx_cache) {
+            htd_drv_free(p_object->p_info->rx_cache);
+            p_object->p_info->rx_cache = NULL;
+        }
+        htd_drv_free(p_object->p_info);
+        p_object->p_info = NULL;
+    }
+    p_object->who = NULL;
+    print_warning("uart close success.");
     return ret;
 }
 
@@ -478,20 +480,30 @@ static int32_t stm32_uart_write(uart_object_t *p_object)
 // @brief 写入数据; 先写入缓冲区，缓冲区满了，触发发送
 static int32_t uart_write_handle(htd_serial_handle_t* p_handle, const uint8_t* p_data, uint32_t data_len)
 {
+    // 写阻塞时连续这么久一个字节都没写进 FIFO，就判定外设已停止搬运(最慢波特率下一个字节也远快于此)
+    #define UART_WRITE_STALL_MS     200
     ASSERT(p_handle);
     
     uint32_t write_len;
     const uint8_t* p_start = p_data;
     uart_object_t *p_object = (uart_object_t*)p_handle->p_dev->p_object;
     stm_uart_info_t* p_info = p_object->p_info;
+    uint32_t progress_ms = htd_time_ms_get();
     
     // 打开发送
     while (data_len) {
         write_len = htd_fifo_write(&p_info->write_fifo, p_data, data_len);
         if (write_len == 0) {
+            // FIFO 满: 让出 CPU 等 DMA/中断把数据搬走，不要在这里空转
+            if (htd_time_ms_diff(htd_time_ms_get(), progress_ms) >= UART_WRITE_STALL_MS) {
+                print_error("uart write stalled. left=%d", data_len);
+                break;
+            }
             stm32_uart_write(p_object);
+            htd_sleep_ms(1);
             continue;
         }
+        progress_ms = htd_time_ms_get();
         p_data += write_len;
         data_len -= write_len;
     }
@@ -743,7 +755,11 @@ static void uart_int_handle(uart_object_t *p_object)
     HTD_DEV_REGISTER(uart2, HTD_SERIAL_DEV_IDENTIFY, uart_ctrl_handle, &m_uart_object[UART2_INDEX]);
 #endif /* BSP_USING_UART2 */
 #if defined(BSP_USING_UART3) && defined(UART3)
+#if defined(SOC_SERIES_STM32F0) && defined(BSP_USING_UART4) && defined(UART4)
+    // F0 上 USART3/USART4 共用一个向量：两个都开时，处理函数在 UART4 的块里统一给出
+#else
     void UART3_IRQHandler(void){uart_int_handle(&m_uart_object[UART3_INDEX]);}
+#endif
     #if defined(BSP_UART3_RX_USING_DMA)
         void UART3_RX_DMA_IRQHandler(void){HAL_DMA_IRQHandler(&m_uart_object[UART3_INDEX].p_info->dma_rx_info->dma_handle);}
     #endif /*defined(BSP_UART3_RX_USING_DMA)*/
@@ -772,7 +788,18 @@ static void uart_int_handle(uart_object_t *p_object)
     HTD_DEV_REGISTER(uart3, HTD_SERIAL_DEV_IDENTIFY, uart_ctrl_handle, &m_uart_object[UART3_INDEX]);
 #endif /* BSP_USING_UART3 */
 #if defined(BSP_USING_UART4) && defined(UART4)
+#if defined(SOC_SERIES_STM32F0)
+    // F0 上 USART3/USART4 共享 USART3_4 向量，一个处理函数把两个都派发掉
+    void UART4_IRQHandler(void)
+    {
+    #if defined(BSP_USING_UART3) && defined(UART3)
+        uart_int_handle(&m_uart_object[UART3_INDEX]);
+    #endif
+        uart_int_handle(&m_uart_object[UART4_INDEX]);
+    }
+#else
     void UART4_IRQHandler(void){uart_int_handle(&m_uart_object[UART4_INDEX]);}
+#endif
     #if defined(BSP_UART4_RX_USING_DMA)
         void UART4_RX_DMA_IRQHandler(void){HAL_DMA_IRQHandler(&m_uart_object[UART4_INDEX].p_info->dma_rx_info->dma_handle);}
     #endif /*defined(BSP_UART4_RX_USING_DMA)*/

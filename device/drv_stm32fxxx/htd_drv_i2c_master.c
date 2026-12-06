@@ -129,7 +129,11 @@ static int32_t drv_i2cm_close(i2cm_handle_t* p_handle)
     int32_t ret = ERROR_CODE_SUCCESS;
     i2cm_object_t* p_object = (i2cm_object_t*)p_handle->p_dev->p_object;
     htd_mutex_lock(p_object->lock);
-    if (p_object->reference <= 1) {
+    if (p_object->reference == 0) {
+        htd_mutex_unlock(p_object->lock);
+        return (-ERROR_CODE_INVALID_STATE);
+    }
+    if (p_object->reference == 1) {
         // 关闭中断
         HAL_NVIC_DisableIRQ(p_object->i2c_config->evirq_type);
         HAL_I2C_DeInit(&p_object->handle);
@@ -242,27 +246,55 @@ static int32_t drv_i2cm_xfer(i2cm_handle_t* p_handle, i2cm_msg_t* msg, uint32_t 
 #if defined(BSP_USING_I2CM1) && defined(I2C1)
     const static stm_i2c_config_t m_i2c1_config = {
         .Instance = I2C1,
-        .evirq_type = I2C1_EV_IRQn,  
+    #if defined(SOC_SERIES_STM32F0)
+        // F0 上 I2C 只有一个合并向量（I2C1_IRQn），没有 EV/ER 之分
+        .evirq_type = I2C1_IRQn,
+        .erirq_type = I2C1_IRQn,
+    #else
+        .evirq_type = I2C1_EV_IRQn,
         .erirq_type = I2C1_ER_IRQn,
+    #endif
         .pin_sck = PIN_NUM_GET(B, 6),
         .pin_sda = PIN_NUM_GET(B, 7),
         .pin_af_handle = drv_pin_af_i2c1,
     };
+#if defined(SOC_SERIES_STM32F0)
+    void I2C1_IRQHandler(void)
+    {
+        HAL_I2C_EV_IRQHandler(&m_i2cm_object[I2CM1_INDEX].handle);
+        HAL_I2C_ER_IRQHandler(&m_i2cm_object[I2CM1_INDEX].handle);
+    }
+#else
     void I2C1_EV_IRQHandler(void){HAL_I2C_EV_IRQHandler(&m_i2cm_object[I2CM1_INDEX].handle);}
     void I2C1_ER_IRQHandler(void){HAL_I2C_ER_IRQHandler(&m_i2cm_object[I2CM1_INDEX].handle);}
+#endif
     HTD_I2CM_DEV_REGISTER(i2cm1, drv_i2cm_open, drv_i2cm_close, drv_i2cm_xfer, &m_i2cm_object[I2CM1_INDEX]);
 #endif /* BSP_USING_I2CM1 */
 #if defined(BSP_USING_I2CM2) && defined(I2C2)
     const static stm_i2c_config_t m_i2c2_config = {
         .Instance = I2C2,
+    #if defined(SOC_SERIES_STM32F0)
+        // F0 上 I2C 只有一个合并向量（I2C2_IRQn）
+        .evirq_type = I2C2_IRQn,
+        .erirq_type = I2C2_IRQn,
+    #else
         .evirq_type = I2C2_EV_IRQn,
         .erirq_type = I2C2_ER_IRQn,
+    #endif
         .pin_sck = PIN_NUM_GET(B, 3),
         .pin_sda = PIN_NUM_GET(B, 10),
         .pin_af_handle = drv_pin_af_i2c2,
     };
+#if defined(SOC_SERIES_STM32F0)
+    void I2C2_IRQHandler(void)
+    {
+        HAL_I2C_EV_IRQHandler(&m_i2cm_object[I2CM2_INDEX].handle);
+        HAL_I2C_ER_IRQHandler(&m_i2cm_object[I2CM2_INDEX].handle);
+    }
+#else
     void I2C2_EV_IRQHandler(void){HAL_I2C_EV_IRQHandler(&m_i2cm_object[I2CM2_INDEX].handle);}
     void I2C2_ER_IRQHandler(void){HAL_I2C_ER_IRQHandler(&m_i2cm_object[I2CM2_INDEX].handle);}
+#endif
     HTD_I2CM_DEV_REGISTER(i2cm2, drv_i2cm_open, drv_i2cm_close, drv_i2cm_xfer, &m_i2cm_object[I2CM2_INDEX]);
 #endif /* BSP_USING_I2CM2 */
 #if defined(BSP_USING_I2CM3) && defined(I2C3)

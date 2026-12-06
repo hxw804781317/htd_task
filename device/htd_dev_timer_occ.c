@@ -68,6 +68,7 @@ int32_t htd_dev_occ_close(htd_occ_handle_t* p_handle)
 {
     ASSERT(p_handle);
     int32_t err_code = p_handle->p_dev->ctrl_handle(p_handle, HTD_OCC_CMD_CLOSE, NULL, 0);
+    ASSERT(HTD_DEV_CLOSE_IS_VALID(err_code));
     // 引脚设置为高阻态(保持引脚处于低电平状态)
     if (p_handle->pin_num != PIN_NUM_INVALID) {
         htd_pin_input_analog_set(p_handle->pin_num);

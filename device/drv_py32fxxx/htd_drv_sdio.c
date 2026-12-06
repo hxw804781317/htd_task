@@ -281,20 +281,22 @@ static int32_t drv_sdio_open(sdio_handle_t *p_handle)
 static int32_t drv_sdio_close(sdio_handle_t *p_handle)
 {
     sdio_object_t* p_object = (sdio_object_t*)p_handle->p_dev->p_object;
-    if (p_object->p_info) {
-        drv_sdio_waite_for_idle(p_object, 3000);
-        py32_sdio_dma_uninit(p_object);
-        HAL_SD_DeInit(&p_object->handle);
-        __HAL_SD_DISABLE_GLOBAL_IT(&p_object->handle);
-        __HAL_SD_CLEAR_FLAG(&p_object->handle, SDIO_STATIC_FLAGS);
-        HAL_NVIC_DisableIRQ(p_object->sdio_config->irq_type);
-        HAL_NVIC_ClearPendingIRQ(p_object->sdio_config->irq_type);
-        // 禁用时钟
-        drv_clock_sdio_enable(p_object->sdio_config->instance, false);
-        p_object->who = NULL;
-        htd_drv_free(p_object->p_info);
-        p_object->p_info = NULL;
+    if (p_object->p_info == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
+
+    drv_sdio_waite_for_idle(p_object, 3000);
+    py32_sdio_dma_uninit(p_object);
+    HAL_SD_DeInit(&p_object->handle);
+    __HAL_SD_DISABLE_GLOBAL_IT(&p_object->handle);
+    __HAL_SD_CLEAR_FLAG(&p_object->handle, SDIO_STATIC_FLAGS);
+    HAL_NVIC_DisableIRQ(p_object->sdio_config->irq_type);
+    HAL_NVIC_ClearPendingIRQ(p_object->sdio_config->irq_type);
+    // 禁用时钟
+    drv_clock_sdio_enable(p_object->sdio_config->instance, false);
+    p_object->who = NULL;
+    htd_drv_free(p_object->p_info);
+    p_object->p_info = NULL;
     return ERROR_CODE_SUCCESS;
 }
 

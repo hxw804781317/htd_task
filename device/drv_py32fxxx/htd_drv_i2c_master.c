@@ -130,6 +130,10 @@ static int32_t drv_i2cm_close(i2cm_handle_t* p_handle)
     int32_t ret = ERROR_CODE_SUCCESS;
     i2cm_object_t* p_object = (i2cm_object_t*)p_handle->p_dev->p_object;
     htd_mutex_lock(p_object->lock);
+    if (p_object->reference == 0) {
+        htd_mutex_unlock(p_object->lock);
+        return (-ERROR_CODE_INVALID_STATE);
+    }
     if (p_object->reference <= 1) {
         // 关闭中断
         HAL_NVIC_DisableIRQ(p_object->i2c_config->evirq_type);

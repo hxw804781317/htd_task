@@ -59,8 +59,11 @@ i2cm_handle_t* htd_i2cm_open(const char* p_name, const i2cm_user_config_t* p_use
 int32_t htd_i2cm_close(i2cm_handle_t* p_handle)
 {
     if (p_handle) {
+        int32_t err_code = ERROR_CODE_SUCCESS;
         if (p_handle->p_dev) {
-            if (ERROR_CODE_SUCCESS == p_handle->p_dev->close_handle(p_handle)) {
+            err_code = p_handle->p_dev->close_handle(p_handle);
+            ASSERT(HTD_DEV_CLOSE_IS_VALID(err_code));
+            if (ERROR_CODE_SUCCESS == err_code) {
                 // 引脚设置为高阻态(保持引脚处于低电平状态)
                 if (PIN_NUM_INVALID != p_handle->p_user_config->pin_sck) {
                     htd_pin_input_analog_set(p_handle->p_user_config->pin_sck);
@@ -71,6 +74,7 @@ int32_t htd_i2cm_close(i2cm_handle_t* p_handle)
             }
         }
         htd_free(p_handle);
+        return err_code;
     }
     return 0;
 }

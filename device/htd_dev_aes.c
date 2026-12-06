@@ -101,7 +101,7 @@ int htd_aes128_ecb_pkc7padding_encrypt(const uint8_t* p_in, uint16_t in_len, con
 int htd_aes128_ecb_pkc7padding_decrypt(const uint8_t* p_in, uint16_t in_len, const uint8_t* p_key, uint8_t *p_out)
 {
     uint16_t out_len = 0;
-    if (in_len & 15) {
+    if ((in_len & 15) || (in_len == 0)) {
        return 0;
     }
     while (in_len) {
@@ -110,8 +110,13 @@ int htd_aes128_ecb_pkc7padding_decrypt(const uint8_t* p_in, uint16_t in_len, con
        out_len += 16;
        in_len -= 16;
     }
-    //FIXME: 最后一个值必须小于等于16
-    out_len -= p_out[out_len - 1];
+    // 最后一个字节是填充长度，必须在 1~16 之间，否则说明密钥不对/数据损坏
+    uint8_t pad_len = p_out[out_len - 1];
+    if (pad_len == 0 || pad_len > 16) {
+        print_error("pkc7 padding error. pad_len=%d", pad_len);
+        return 0;
+    }
+    out_len -= pad_len;
     return out_len;
 }
 

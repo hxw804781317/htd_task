@@ -36,6 +36,7 @@ uint8_t htd_sfw_crc4_itu(const uint8_t *p_data, uint32_t data_len, uint8_t crcva
 uint8_t htd_sfw_crc5_epc(const uint8_t *p_data, uint32_t data_len, uint8_t crcval)
 {
     uint32_t i;
+    crcval <<= 3;
     while (data_len--) {
         crcval ^= *p_data++;
         for (i=0; i<8; i++) {

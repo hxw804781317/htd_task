@@ -408,19 +408,21 @@ static int32_t uart_open_handle(htd_serial_handle_t* p_handle)
 static int32_t uart_close_handle(htd_serial_handle_t* p_handle)
 {
     uart_object_t *p_object = (uart_object_t*)p_handle->p_dev->p_object;
-    if (p_object->who) {
-        gd32_uart_dma_uninit(p_object);
-        // 关闭串口
-        usart_disable(p_object->uart_config->instance);
-        // 禁用串口时钟
-        drv_clock_uart_enable(p_object->uart_config->instance, false);
-        if (p_object->p_info) {
-            htd_drv_free(p_object->p_info);
-            p_object->p_info = NULL;
-        }
-        p_object->who = NULL;
-        print_warning("uart close success.");
+    if (p_object->who == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
+
+    gd32_uart_dma_uninit(p_object);
+    // 关闭串口
+    usart_disable(p_object->uart_config->instance);
+    // 禁用串口时钟
+    drv_clock_uart_enable(p_object->uart_config->instance, false);
+    if (p_object->p_info) {
+        htd_drv_free(p_object->p_info);
+        p_object->p_info = NULL;
+    }
+    p_object->who = NULL;
+    print_warning("uart close success.");
     return 0;
 }
 
@@ -452,20 +454,30 @@ static int32_t gd32_uart_write_start(uart_object_t *p_object)
 // @brief 写入数据; 先写入缓冲区，缓冲区满了，触发发送
 static int32_t uart_write_handle(htd_serial_handle_t* p_handle, const uint8_t* p_data, uint32_t data_len)
 {
+    // 写阻塞时连续这么久一个字节都没写进 FIFO，就判定外设已停止搬运(最慢波特率下一个字节也远快于此)
+    #define UART_WRITE_STALL_MS     200
     ASSERT(p_handle);
     
     uint32_t write_len;
     const uint8_t* p_start = p_data;
     uart_object_t *p_object = (uart_object_t*)p_handle->p_dev->p_object;
     gd32_uart_info_t* p_info = p_object->p_info;
+    uint32_t progress_ms = htd_time_ms_get();
     
     // 打开发送
     while (data_len) {
         write_len = htd_fifo_write(&p_info->write_fifo, p_data, data_len);
         if (write_len == 0) {
+            // FIFO 满: 让出 CPU 等 DMA/中断把数据搬走，不要在这里空转
+            if (htd_time_ms_diff(htd_time_ms_get(), progress_ms) >= UART_WRITE_STALL_MS) {
+                print_error("uart write stalled. left=%d", data_len);
+                break;
+            }
             gd32_uart_write_start(p_object);
+            htd_sleep_ms(1);
             continue;
         }
+        progress_ms = htd_time_ms_get();
         p_data += write_len;
         data_len -= write_len;
     }
@@ -741,7 +753,7 @@ static void gd32_uart_int_handle(uart_object_t *p_object)
 #if defined(BSP_USING_UART2) && defined(UART2)
     void UART2_IRQHandler(void){gd32_uart_int_handle(&m_uart_object[UART2_INDEX]);}
     #if defined(BSP_UART2_RX_USING_DMA)
-        void UART2_TX_DMA_IRQHandler(void){gd32_uart_rx_dma_int_handle(&m_uart_object[UART2_INDEX]);}
+        void UART2_RX_DMA_IRQHandler(void){gd32_uart_rx_dma_int_handle(&m_uart_object[UART2_INDEX]);}
     #endif /*defined(BSP_UART2_RX_USING_DMA)*/
     #if defined(BSP_UART2_TX_USING_DMA)
         void UART2_TX_DMA_IRQHandler(void){gd32_uart_tx_dma_int_handle(&m_uart_object[UART2_INDEX]);}
@@ -779,7 +791,7 @@ static void gd32_uart_int_handle(uart_object_t *p_object)
         .instance = UART3,
         .pin_tx =  PIN_NUM_GET(C, 10),
         .pin_rx = PIN_NUM_GET(C, 11),
-        .irq_type = USART3_IRQn,
+        .irq_type = UART3_IRQn,
     #if defined(BSP_UART3_TX_USING_DMA) && defined(UART3_TX_DMA_INSTANCE)
         .dma_tx_request = UART3_TX_DMA_REQUEST,
         .dma_tx_handle = (void*)UART3_TX_DMA_INSTANCE,
@@ -826,7 +838,7 @@ static void gd32_uart_int_handle(uart_object_t *p_object)
     HTD_DEV_REGISTER(uart4, HTD_SERIAL_DEV_IDENTIFY, uart_ctrl_handle, &m_uart_object[UART4_INDEX]);
 #endif /* BSP_USING_UART4 */
 #if defined(BSP_USING_UART5) && defined(UART5)
-    void UART5_IRQHandler(void){gd32_uart_int_handle(&m_uart_object[UART5_INDEX]);}
+    void USART5_IRQHandler(void){gd32_uart_int_handle(&m_uart_object[UART5_INDEX]);}
     #if defined(BSP_UART5_RX_USING_DMA)
         void UART5_RX_DMA_IRQHandler(void){gd32_uart_rx_dma_int_handle(&m_uart_object[UART5_INDEX]);}
     #endif /*defined(BSP_UART5_RX_USING_DMA)*/
@@ -837,7 +849,7 @@ static void gd32_uart_int_handle(uart_object_t *p_object)
         .instance = UART5,
         .pin_tx =  PIN_NUM_GET(B, 13),
         .pin_rx = PIN_NUM_GET(B, 12),
-        .irq_type = UART5_IRQn,
+        .irq_type = USART5_IRQn,
     #if defined(BSP_UART5_TX_USING_DMA) && defined(UART5_TX_DMA_INSTANCE)
         .dma_tx_request = UART5_TX_DMA_REQUEST,
         .dma_tx_handle = (void*)UART5_TX_DMA_INSTANCE,
@@ -866,7 +878,7 @@ static void gd32_uart_int_handle(uart_object_t *p_object)
         .instance = UART6,
         .pin_tx =  PIN_NUM_GET(E, 8),
         .pin_rx = PIN_NUM_GET(E, 7),
-        .irq_type = USART6_IRQn,
+        .irq_type = UART6_IRQn,
     #if defined(BSP_UART6_TX_USING_DMA) && defined(UART6_TX_DMA_INSTANCE)
         .dma_tx_request = UART6_TX_DMA_REQUEST,
         .dma_tx_handle = (void*)UART6_TX_DMA_INSTANCE,

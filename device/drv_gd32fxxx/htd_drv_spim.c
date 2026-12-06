@@ -552,22 +552,24 @@ static int32_t drv_spim_close(spim_handle_t *p_handle)
     spim_object_t* p_object = (spim_object_t*)p_handle->p_dev->p_object;
     htd_mutex_lock(p_object->lock);
     gd32_spim_info_t* p_info = p_object->p_info;
-    if (p_info) {
-        if (p_info->reference <= 1) {
-            gd32_spim_dma_uninit(p_object);
-            spi_i2s_deinit(p_object->spim_config->instance);
-            spi_disable(p_object->spim_config->instance);
-            // 禁用时钟
-            drv_clock_spi_enable(p_object->spim_config->instance, false);
-            p_object->who = NULL;
-            p_info->reference = 0;
-            p_info->is_xfer_last = false;
-            htd_drv_free(p_info);
-            p_object->p_info = NULL;
-        } else {
-            p_info->reference--;
-            ret = -ERROR_CODE_COMPLETED;
-        }
+    if (p_info == NULL) {
+        htd_mutex_unlock(p_object->lock);
+        return (-ERROR_CODE_INVALID_STATE);
+    }
+    if (p_info->reference <= 1) {
+        gd32_spim_dma_uninit(p_object);
+        spi_i2s_deinit(p_object->spim_config->instance);
+        spi_disable(p_object->spim_config->instance);
+        // 禁用时钟
+        drv_clock_spi_enable(p_object->spim_config->instance, false);
+        p_object->who = NULL;
+        p_info->reference = 0;
+        p_info->is_xfer_last = false;
+        htd_drv_free(p_info);
+        p_object->p_info = NULL;
+    } else {
+        p_info->reference--;
+        ret = -ERROR_CODE_COMPLETED;
     }
     htd_mutex_unlock(p_object->lock);
     return ret;

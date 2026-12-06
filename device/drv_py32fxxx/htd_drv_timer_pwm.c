@@ -135,12 +135,16 @@ static int32_t py32_pwm_dma_init(py32_pwm_object_t* p_object, uint8_t ch_idx, pw
     dma_init.Direction = LL_DMA_DIRECTION_MEMORY_TO_PERIPH;
     dma_init.PeriphOrM2MSrcIncMode = LL_DMA_PERIPH_NOINCREMENT;
     dma_init.MemoryOrM2MDstIncMode = LL_DMA_MEMORY_INCREMENT;
+    // 外设宽度与内存宽度必须一致（参考手册要求 MSIZE = PSIZE，不一致时行为未定义）
     dma_init.PeriphOrM2MSrcDataSize = LL_DMA_PDATAALIGN_HALFWORD;
     if (p_info->duty_bytes == 1) {
+        dma_init.PeriphOrM2MSrcDataSize = LL_DMA_PDATAALIGN_BYTE;
         dma_init.MemoryOrM2MDstDataSize = LL_DMA_MDATAALIGN_BYTE;
     } else if (p_info->duty_bytes == 2) {
+        dma_init.PeriphOrM2MSrcDataSize = LL_DMA_PDATAALIGN_HALFWORD;
         dma_init.MemoryOrM2MDstDataSize = LL_DMA_MDATAALIGN_HALFWORD;
     } else {
+        dma_init.PeriphOrM2MSrcDataSize = LL_DMA_PDATAALIGN_WORD;
         dma_init.MemoryOrM2MDstDataSize = LL_DMA_MDATAALIGN_WORD;
     }
     dma_init.Priority = LL_DMA_PRIORITY_VERYHIGH;
@@ -240,7 +244,7 @@ static int32_t drv_pwm_open(htd_pwm_handle_t* p_handle, const htd_pwm_user_confi
         for (i=0; i<ARRAY_COUNT(p_config->pin_num); ++i) {
             if (p_config->pin_num[i] == p_user_config->pin_auto) {
                 flag = false;
-                drv_pin_af_pwm(p_user_config->pin_auto, p_config->pin_num_af[0], (p_handle->mode == HTD_PWM_MODE_HL) ? 0 : 1);
+                drv_pin_af_pwm(p_user_config->pin_auto, p_config->pin_num_af[i], (p_handle->mode == HTD_PWM_MODE_HL) ? 0 : 1);
                 py32_pwm_ch_disable(p_config->instance, i);
                 p_handle->pwm_channel = i;
                 break;
@@ -258,7 +262,7 @@ static int32_t drv_pwm_open(htd_pwm_handle_t* p_handle, const htd_pwm_user_confi
             if (p_config->pin_num[i] == p_handle->pin_num[i]) {
                 if (p_handle->pin_num[i] != PIN_NUM_INVALID) {
                     flag = false;
-                    drv_pin_af_pwm(p_handle->pin_num[i], p_config->pin_num_af[0], (p_handle->mode == HTD_PWM_MODE_HL) ? 0 : 1);
+                    drv_pin_af_pwm(p_handle->pin_num[i], p_config->pin_num_af[i], (p_handle->mode == HTD_PWM_MODE_HL) ? 0 : 1);
                     py32_pwm_ch_disable(p_config->instance, i);
                 }
             } else {
@@ -356,6 +360,10 @@ static int32_t drv_pwm_close(htd_pwm_handle_t* p_handle)
         LL_TIM_DisableAllOutputs(p_config->instance);
     }
     drv_clock_timer_enable(p_config->instance, false);
+    // 释放句柄信息并清空指向；否则本实例被永久占用(open 中 p_info 非空即返回 BUSY)，
+    // 且 p_info->who 会悬垂到已释放的 handle 上
+    htd_drv_free(p_info);
+    p_object->p_info = NULL;
     return 0;
 }
 
@@ -369,6 +377,10 @@ static int32_t drv_pwm_period_set(htd_pwm_handle_t* p_handle, uint16_t period)
     print_debug("set period: %u", period);
     p_handle->period = period;
     LL_TIM_SetAutoReload(p_object->p_config->instance, period);
+    // ARR 预装载已打开，这里补一次更新事件让新周期立即生效，
+    // 否则计数器和 DMA 会先按 ARR=0xffff 跑完一整轮（48MHz 下约 1.37ms）才切换到新周期
+    LL_TIM_GenerateEvent_UPDATE(p_object->p_config->instance);
+    LL_TIM_ClearFlag_UPDATE(p_object->p_config->instance);
     return 0;
 }
 
@@ -381,10 +393,13 @@ static int32_t drv_pwm_duty_set(htd_pwm_handle_t* p_handle, htd_pwm_duty_param_t
     }
 
     print_debug("set duty: %d->%u, period=%u", p_param->ch_idx, p_param->duty, p_handle->period);
+    ASSERT(p_param->ch_idx < ARRAY_COUNT(p_object->p_info->p_duty_array));
     ASSERT(p_param->duty <= p_handle->period);
     
     pwm_duty_array_info_t* p_duty = p_object->p_info->p_duty_array[p_param->ch_idx];
     if (p_duty) {
+        // 要释放的缓冲区可能正被 DMA/更新中断搬运，通道必须已停止
+        ASSERT(!p_object->p_info->ch_onoff[p_param->ch_idx]);
         if (p_object->p_info->dma_ch_idx == p_param->ch_idx) {
             py32_pwm_dma_uninit(p_object);
         }
@@ -418,8 +433,11 @@ static int32_t drv_pwm_duty_array_set(htd_pwm_handle_t* p_handle, htd_pwm_duty_a
     }
 
     // 释放占空比通道内存
+    ASSERT(p_param->ch_idx < ARRAY_COUNT(p_object->p_info->p_duty_array));
     pwm_duty_array_info_t* p_duty = p_object->p_info->p_duty_array[p_param->ch_idx];
     if (p_duty) {
+        // 要释放的缓冲区可能正被 DMA/更新中断搬运，通道必须已停止
+        ASSERT(!p_object->p_info->ch_onoff[p_param->ch_idx]);
         if (p_object->p_info->dma_ch_idx == p_param->ch_idx) {
             py32_pwm_dma_uninit(p_object);
         }
@@ -461,6 +479,8 @@ static int32_t drv_pwm_is_active(htd_pwm_handle_t* p_handle, uint8_t ch_idx)
     if (p_object->p_info == NULL || p_object->p_info->who != p_handle) {
         return (-ERROR_CODE_INVALID_STATE);
     }
+    // ch_idx 来自调用者，越界会读到相邻字段
+    ASSERT(ch_idx < ARRAY_COUNT(p_object->p_info->p_duty_array));
     return p_object->p_info->ch_onoff[ch_idx];
 }
 
@@ -614,6 +634,9 @@ static void drv_pwm_irq_handle(py32_pwm_object_t* p_object)
 // @brief DMA TC 中断句柄
 static void drv_pwm_dma_tc_irq_handle(py32_pwm_object_t* p_object)
 {
+    if (p_object->p_info == NULL) {
+        return;
+    }
     if (p_object->p_info->dma_ch_idx == 0xff) {
         print_debug("dma irq");
         return;

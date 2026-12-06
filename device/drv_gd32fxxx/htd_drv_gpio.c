@@ -883,5 +883,66 @@ int32_t drv_pin_af_uart7(pin_num_t pin_tx, pin_num_t pin_rx, pin_num_t pin_rts, 
 #endif
 }
 
+//////////////////////////////////////////////////////////////////////
+// @brief 引脚复用为 PWM 输出
+// @note  GD32 的输出极性由定时器 PWM0/PWM1 模式决定，引脚层不区分 polarity
+int32_t drv_pin_af_pwm(pin_num_t pin_num, uint32_t af_pwm, uint8_t polarity)
+{
+    uint32_t gpio_port, gpio_pin;
+    (void)polarity;
+    gpio_port = GD_GPIO_PORT(pin_num);
+    gpio_pin = GD_GPIO_PIN(pin_num);
+#if defined(GPIO_OMODE)
+    gpio_af_set(gpio_port, af_pwm, gpio_pin);
+    gpio_mode_set(gpio_port, GPIO_MODE_AF, GPIO_PUPD_NONE, gpio_pin);
+    gpio_output_options_set(gpio_port, GPIO_OTYPE_PP, GPIO_OSPEED_50MHZ, gpio_pin);
+#else
+    (void)af_pwm;
+    rcu_periph_clock_enable(RCU_AF);
+    gpio_init(gpio_port, GPIO_MODE_AF_PP, GPIO_OSPEED_50MHZ, gpio_pin);
 #endif
+    return 0;
+}
 
+// @brief 引脚复用为单脉冲输出（与 PWM 同源，同一套复用配置）
+int32_t drv_pin_af_occ(pin_num_t pin_num, uint32_t af_occ, uint8_t polarity)
+{
+    return drv_pin_af_pwm(pin_num, af_occ, polarity);
+}
+
+// @brief 引脚复用为 SDIO
+// @note  d1..d3 传 PIN_NUM_INVALID 表示只使用 CMD/CLK/D0 的单线模式
+int32_t drv_pin_af_sdio(pin_num_t pin_cmd, pin_num_t pin_clk, pin_num_t pin_d0,
+                        pin_num_t pin_d1, pin_num_t pin_d2, pin_num_t pin_d3)
+{
+    pin_num_t pins[6];
+    uint32_t gpio_port, gpio_pin;
+
+    pins[0] = pin_cmd;
+    pins[1] = pin_clk;
+    pins[2] = pin_d0;
+    pins[3] = pin_d1;
+    pins[4] = pin_d2;
+    pins[5] = pin_d3;
+
+#if !defined(GPIO_OMODE)
+    rcu_periph_clock_enable(RCU_AF);
+#endif
+    for (uint32_t i=0; i<ARRAY_COUNT(pins); ++i) {
+        if (pins[i] == PIN_NUM_INVALID) {
+            continue;
+        }
+        gpio_port = GD_GPIO_PORT(pins[i]);
+        gpio_pin = GD_GPIO_PIN(pins[i]);
+#if defined(GPIO_OMODE)
+        gpio_af_set(gpio_port, GPIO_AF_12, gpio_pin);       // F4xx: SDIO 固定 AF12
+        gpio_mode_set(gpio_port, GPIO_MODE_AF, GPIO_PUPD_PULLUP, gpio_pin);
+        gpio_output_options_set(gpio_port, GPIO_OTYPE_PP, GPIO_OSPEED_50MHZ, gpio_pin);
+#else
+        gpio_init(gpio_port, GPIO_MODE_AF_PP, GPIO_OSPEED_50MHZ, gpio_pin);
+#endif
+    }
+    return 0;
+}
+
+#endif

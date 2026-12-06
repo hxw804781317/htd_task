@@ -212,7 +212,12 @@ static int32_t drv_timer_cc_create(htd_timer_handle_t* p_handle)
 static int32_t drv_timer_cc_destroy(htd_timer_handle_t* p_handle)
 {
     py32_timer_object_t* p_object = (py32_timer_object_t*)p_handle->p_dev->p_object;
+    if (p_object->p_info == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
+    }
+	
     py32_timer_info_t* p_info = p_object->p_info;
+    bool found = false;
     for (uint32_t i=0; i<ARRAY_COUNT(p_info->who); ++i) {
         if (p_info->who[i] != p_handle) {
             continue;
@@ -220,6 +225,10 @@ static int32_t drv_timer_cc_destroy(htd_timer_handle_t* p_handle)
         p_info->ch_use &= (~(1<<i));
         p_info->who[i] = NULL;
         py32_timer_compare_ch_stop(p_object, i);
+        found = true;
+    }
+    if (!found) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
     
     if (p_info->ch_use == 0) {
@@ -394,11 +403,12 @@ static int32_t drv_timer_up_create(htd_timer_handle_t* p_handle)
 static int32_t drv_timer_up_destroy(htd_timer_handle_t* p_handle)
 {
     py32_timer_object_t* p_object = (py32_timer_object_t*)p_handle->p_dev->p_object;
-    if (p_object->p_info) {
-        htd_drv_free(p_object->p_info);
-        p_object->p_info = NULL;
+    if (p_object->p_info == NULL) {
+        return (-ERROR_CODE_INVALID_STATE);
     }
-
+	
+    htd_drv_free(p_object->p_info);
+    p_object->p_info = NULL;
     const py32_timer_config_t* p_config = p_object->p_config;
     HAL_NVIC_DisableIRQ(p_config->irq_type);
     LL_TIM_DisableCounter(p_config->instance);

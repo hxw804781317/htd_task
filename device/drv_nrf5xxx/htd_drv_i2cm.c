@@ -129,6 +129,11 @@ static int32_t drv_i2cm_close(i2cm_handle_t* p_handle)
 {
     i2cm_object_t* p_object = (i2cm_object_t*)p_handle->p_dev->p_object;
     htd_mutex_lock(p_object->lock);
+    if (p_object->reference == 0) {
+        htd_mutex_unlock(p_object->lock);
+        return (-ERROR_CODE_INVALID_STATE);
+    }
+	
     if (p_object->reference <= 1) {
         nrf_drv_twi_disable(p_object->i2cm_instance);
         nrf_drv_twi_uninit(p_object->i2cm_instance);

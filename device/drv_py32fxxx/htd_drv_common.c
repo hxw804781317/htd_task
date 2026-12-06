@@ -123,7 +123,7 @@ uint32_t htd_mcu_id_get(uint8_t* p_id, uint32_t id_len)
         p_id += copy_len;
         id_len -= copy_len;
     }
-    return p_id - p_start;
+    return (uint32_t)(p_id - p_start);
 }
 
 // @brief 获取内存堆信息，返回总共多少个内存堆
@@ -150,7 +150,7 @@ uint32_t htd_heap_partition_get(htd_ram_partition_t* p_info, uint32_t partition_
     if (idx == 0) {
         if (partition_count) {
             p_info->addr = D2_AHBSRAM_BASE;
-            p_info->size = D2_AXISRAM_SIZE;  
+            p_info->size = D2_AHBSRAM_SIZE;  
             partition_count--;
             p_info++;
         }
@@ -170,7 +170,7 @@ uint32_t htd_heap_partition_get(htd_ram_partition_t* p_info, uint32_t partition_
         idx--;
     }
 #endif
-    return p_info - p_start;
+    return (uint32_t)(p_info - p_start);
 }
 
 // @brief 显示设备信息
