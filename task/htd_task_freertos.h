@@ -136,6 +136,11 @@ void htd_sem_reset(htd_sem_t* sem);
 
 /////////////////////////////////信号量锁/////////////////////////////////////
 typedef StaticSemaphore_t htd_sem_lock_t;
+// @brief 初始化信号量的锁
+bool htd_sem_lock_init(htd_sem_lock_t* p_sem_lock, const char* p_name);
+// @brief 剥离信号量的锁
+int32_t htd_sem_lock_deinit(htd_sem_lock_t *p_sem_lock);
+
 // @brief 创建信号量锁
 htd_sem_lock_t* htd_sem_lock_create(const char* p_name);
 // @brief 销毁信号量锁

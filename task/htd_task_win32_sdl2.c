@@ -203,25 +203,58 @@ void htd_sem_reset(htd_sem_t* sem)
 
 
 /////////////////////////////////信号量锁/////////////////////////////////////
+typedef SDL_sem htd_sem_lock_t;
+
+typedef struct {
+    SDL_sem* sem_lock;
+}htd_sem_lock_t;
+
+// @brief 初始化信号量的锁
+bool htd_sem_lock_init(htd_sem_lock_t* p_sem_lock, const char* p_name)
+{
+    ASSERT(p_sem_lock);
+    p_sem_lock->sem_lock = SDL_CreateSemaphore(1);
+    return true;
+}
+
+// @brief 剥离信号量的锁
+int32_t htd_sem_lock_deinit(htd_sem_lock_t *p_sem_lock)
+{
+    if (p_sem_lock && p_sem_lock->sem_lock) {
+        SDL_DestroySemaphore(p_sem_lock->sem_lock);
+    }
+}
+
 // @brief 创建信号量锁
 htd_sem_lock_t* htd_sem_lock_create(const char* p_name)
 {
-    return (htd_sem_lock_t*)SDL_CreateSemaphore(1);
+    htd_sem_lock_t* p_sem_lock = (htd_sem_lock_t*)malloc(sizeof(htd_sem_lock_t));
+    ASSERT(p_sem_lock);
+    p_sem_lock->sem_lock = SDL_CreateSemaphore(1);
+    return p_sem_lock;
 }
 // @brief 销毁信号量锁
 void htd_sem_lock_destroy(htd_sem_lock_t* p_sem_lock)
 {
-    SDL_DestroySemaphore(p_sem_lock);
+    if (p_sem_lock && p_sem_lock->sem_lock) {
+        SDL_DestroySemaphore(p_sem_lock->sem_lock);
+        p_sem_lock->sem_lock = NULL;
+        free(p_sem_lock);
+    }
 }
 // @brief 加锁(-1)
 void htd_sem_lock(htd_sem_lock_t* p_sem_lock)
 {
-    SDL_SemWait(p_sem_lock);
+    if (p_sem_lock && p_sem_lock->sem_lock) {
+        SDL_SemWait(p_sem_lock->sem_lock);
+    }
 }
 // @brief 解锁(+1)
 void htd_sem_unlock(htd_sem_lock_t* p_sem_lock)
 {
-    SDL_SemPost(p_sem_lock);
+    if (p_sem_lock && p_sem_lock->sem_lock) {
+        SDL_SemPost(p_sem_lock->sem_lock);
+    }
 }
 
 

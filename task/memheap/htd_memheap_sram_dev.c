@@ -6,7 +6,7 @@
 #include "htd_memheap_sram_dev.h"
 
 static htd_memheap_dev_t* m_memheap_dev_table[HTD_MEMHEAP_SRAM_DEV_COUNT+1];
-static htd_sem_lock_t* m_memheap_ram_lock = NULL;
+static htd_sem_lock_t m_memheap_ram_lock;
 static uint8_t m_memheap_ram_is_init = 0;
 
 
@@ -18,8 +18,8 @@ int32_t htd_memheap_sram_dev_add(htd_memheap_dev_t* p_dev)
         for (i=0; i<ARRAY_COUNT(m_memheap_dev_table); ++i) {
             m_memheap_dev_table[i] = NULL;
         }
-        m_memheap_ram_lock = htd_sem_lock_create("htd_heap_ram");
-        ASSERT(m_memheap_ram_lock);
+        // 这里不要使用 htd_sem_lock_create, htd_sem_lock_create 该接口调用了htd_malloc
+        htd_sem_lock_init(&m_memheap_ram_lock, "htd_heap_ram");
         m_memheap_ram_is_init = 0xA5;
     }
     
@@ -44,14 +44,14 @@ int32_t htd_memheap_sram_dev_del(htd_memheap_dev_t* p_dev)
         return 0;
     }
 
-    htd_sem_lock(m_memheap_ram_lock);
+    htd_sem_lock(&m_memheap_ram_lock);
     for (uint32_t i=0; i<ARRAY_COUNT(m_memheap_dev_table); ++i) {
         if (m_memheap_dev_table[i] == p_dev) {
             m_memheap_dev_table[i] = NULL;
             break;
         }
     }
-    htd_sem_unlock(m_memheap_ram_lock);
+    htd_sem_unlock(&m_memheap_ram_lock);
     return 0;
 }
 
@@ -59,7 +59,7 @@ int32_t htd_memheap_sram_dev_del(htd_memheap_dev_t* p_dev)
 void* htd_memheap_sram_malloc(size_t size, void* fun)
 {
     void* p_ptr = NULL;
-    htd_sem_lock(m_memheap_ram_lock);
+    htd_sem_lock(&m_memheap_ram_lock);
     for (uint32_t i=0; i<ARRAY_COUNT(m_memheap_dev_table); ++i) {
         if (m_memheap_dev_table[i]) {
             p_ptr = m_memheap_dev_table[i]->alloc_handle(m_memheap_dev_table[i], size, fun);
@@ -68,7 +68,7 @@ void* htd_memheap_sram_malloc(size_t size, void* fun)
             }
         }
     }
-    htd_sem_unlock(m_memheap_ram_lock);
+    htd_sem_unlock(&m_memheap_ram_lock);
     return p_ptr;
 }
 
@@ -87,7 +87,7 @@ void* htd_memheap_sram_calloc(uint32_t count, size_t size, void* fun)
 void* htd_memheap_sram_realloc(void *p_ptr, size_t newsize, void* fun)
 {
     void* p_new_ptr = NULL;
-    htd_sem_lock(m_memheap_ram_lock);
+    htd_sem_lock(&m_memheap_ram_lock);
     for (uint32_t i=0; i<ARRAY_COUNT(m_memheap_dev_table); ++i) {
         if (m_memheap_dev_table[i]) {
             if (m_memheap_dev_table[i]->ctrl_handle(m_memheap_dev_table[i], HTD_MEMHEAP_CMD_PTR_TEST, p_ptr, sizeof(void*)) == 1) {
@@ -96,14 +96,14 @@ void* htd_memheap_sram_realloc(void *p_ptr, size_t newsize, void* fun)
             }
         }
     }
-    htd_sem_unlock(m_memheap_ram_lock);
+    htd_sem_unlock(&m_memheap_ram_lock);
     return p_new_ptr;
 }
 
 // @brief 释放内存
 void htd_memheap_sram_free(const void *p_ptr)
 {
-    htd_sem_lock(m_memheap_ram_lock);
+    htd_sem_lock(&m_memheap_ram_lock);
     for (uint32_t i=0; i<ARRAY_COUNT(m_memheap_dev_table); ++i) {
         if (m_memheap_dev_table[i]) {
             if (m_memheap_dev_table[i]->ctrl_handle(m_memheap_dev_table[i], HTD_MEMHEAP_CMD_PTR_TEST, (void*)p_ptr, sizeof(void*)) == 1) {
@@ -112,19 +112,19 @@ void htd_memheap_sram_free(const void *p_ptr)
             }
         }
     }
-    htd_sem_unlock(m_memheap_ram_lock);
+    htd_sem_unlock(&m_memheap_ram_lock);
 }
 
 // @brief 显示所有内存信息
 void htd_memheap_sram_dump(void)
 {
-    htd_sem_lock(m_memheap_ram_lock);
+    htd_sem_lock(&m_memheap_ram_lock);
     for (uint32_t i=0; i<ARRAY_COUNT(m_memheap_dev_table); ++i) {
         if (m_memheap_dev_table[i]) {
             m_memheap_dev_table[i]->ctrl_handle(m_memheap_dev_table[i], HTD_MEMHEAP_CMD_DUMP, NULL, 0);
         }
     }
-    htd_sem_unlock(m_memheap_ram_lock);
+    htd_sem_unlock(&m_memheap_ram_lock);
 }
 
 
