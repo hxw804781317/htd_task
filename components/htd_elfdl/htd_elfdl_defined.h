@@ -402,7 +402,18 @@ typedef struct {
 
 
 
-#if (__SIZEOF_POINTER__ == 8) || (defined _WIN64)
+/*
+ * 指针宽度判定
+ */
+#if defined(__SIZEOF_POINTER__)
+    #define HTD_ELF_PTR_BYTES                     __SIZEOF_POINTER__
+#elif defined(_WIN64) || defined(_M_X64) || defined(_M_AMD64) || defined(__LP64__) || defined(__x86_64__) || defined(__aarch64__)
+    #define HTD_ELF_PTR_BYTES                     8
+#else
+    #define HTD_ELF_PTR_BYTES                     4   /* armcc / 32 位 ARM / x86 */
+#endif
+
+#if (HTD_ELF_PTR_BYTES == 8)
     typedef uint64_t elf_addr_t;
     typedef elf64_hdr_t elf_hdr_t;
     typedef elf64_shdr_t elf_shdr_t;
@@ -416,7 +427,7 @@ typedef struct {
     #define ELF_R_TYPE(i)                         ((i) & 0xffffffff)
     #define ELF_R_INFO(sym,type)                  ((((uint64_t) (sym)) << 32) + (type))
     
-#elif (__SIZEOF_POINTER__ == 4) || (defined _WIN32)
+#else
     typedef uint32_t elf_addr_t;
     typedef elf32_hdr_t elf_hdr_t;
     typedef elf32_shdr_t elf_shdr_t;
@@ -429,8 +440,6 @@ typedef struct {
     #define ELF_R_TYPE(i)                         ((unsigned char) (i))
     #define ELF_R_INFO(s,t)                       (((s) << 8) + (unsigned char)(t))
     
-#else
-    #error "can't support."
 #endif
 
 #define ELF_INVALID_ADDR                      (0)
