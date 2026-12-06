@@ -72,6 +72,27 @@ scons --target=cmake     # 生成 CMakeLists.txt
 
 PC 仿真：用 VS2022 打开 `example/simulate/vs_sdl2_simulate/project.sln`，SDL2 在 `external/SDL2-2.0.7`。
 
+## 烧录
+
+地址只在 `flash_map.xlsx` 里定义。`flash` 直接读这张表取地址，`flash_map.bin` 只是烧到芯片、给固件自己查的那份：
+
+```
+flash_map.xlsx ──┬─▶ flash 按分区名取地址 ──▶ openocd / J-Link program
+                 └─partition 命令──────────────▶ partition.bin ──▶ 烧到 0x08048000 ──▶ 芯片分区表
+```
+
+`flash.json` 里只写"哪个文件进哪个分区"（`"partition": "app"`），地址不用手填。
+
+| 命令 | 说明 |
+| ---- | ---- |
+| `flash --list` | 校验配置，列出镜像和用到的分区 |
+| `flash --dry-run` | 只打印 OpenOCD 命令，不连板 |
+| `flash` | 按 `flash.json` 烧录 |
+| `flash --only bootloader,app` | 只烧指定项 |
+| `flash other.json` | 指定配置文件 |
+
+命令行来自 `htd_env_windows` 的 env 环境，命令名 `flash`。改了 xlsx 要重新生成 bin 并**重烧 `partition` 这一项**，否则芯片跑的还是旧表（`flash` 发现 bin 比 xlsx 旧会打 `[WARN]`）；详细流程见 [`example/stm32xxx/stm32f411xx-bootapp/README_flash_auto.md`](example/stm32xxx/stm32f411xx-bootapp/README_flash_auto.md)。
+
 ## 目录结构
 
 | 目录 | 内容 |

@@ -25,3 +25,6 @@ cconfig.h
 /JLinkLog.txt
 /bin
 /version.h
+/partition.bin
+/htd_partition_table.h
+/flash.json

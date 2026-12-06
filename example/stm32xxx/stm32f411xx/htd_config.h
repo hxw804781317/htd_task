@@ -46,9 +46,6 @@
 /* HTD_LED_USE_HW_TIMER is not set */
 /* HTD_FLASH_UTILITY_BOX_ENABLE is not set */
 #define HTD_VFS_ENABLE 1
-/* HTD_VFS_USING_NORFLASH_DEV is not set */
-/* HTD_VFS_USING_NANDFLASH_DEV is not set */
-/* HTD_VFS_USING_SDCARD_DEV is not set */
 #define HTD_VFS_USING_POSIX 1
 #define HTD_VFS_FD_MAX 16
 /* HTD_VFS_USING_ROMFS is not set */
@@ -66,11 +63,11 @@
 /* HTD_USING_NANDFLASH is not set */
 /* HTD_USING_NORFLASH is not set */
 /* HTD_USING_EEPROM is not set */
+/* HTD_USING_SDCARD is not set */
 /* HTD_SENSOR_USING_BAROMETER is not set */
 /* HTD_SENSOR_USING_GSENSOR is not set */
 /* HTD_SENSOR_USING_6AXIS is not set */
 /* HTD_USING_PIXEL_LED is not set */
-/* HTD_USING_SDCARD is not set */
 /* HTD_USING_NETWORK_SENSOR is not set */
 /* end of Hardware Drivers Config */
 
@@ -123,6 +120,10 @@
 /* BSP_USING_USB_HOST is not set */
 /* BSP_USING_TIM_PWM_OCC is not set */
 /* end of On-chip Peripheral Drivers */
+
+#include "htd_partition_table.h"
+
+#include "version.h"
 
 #include "htd_config_project.h"
 

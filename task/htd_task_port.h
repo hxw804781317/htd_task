@@ -12,6 +12,7 @@
 #include <stdarg.h>
 
 #include "htd_config.h"         // 引用配置文件
+#include "htd_partition.h"      // partition_flash_read_handle_t
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,6 +58,12 @@ void htd_delay_us(uint32_t us);
 void htd_assert_failed(const char* file, uint32_t line);
 // @brief 获取系统时间，单位毫秒(weak 函数，需要外部实现)
 uint32_t htd_time_ms_get(void);
+
+
+// @brief 获取 flash 读取句柄
+partition_flash_read_handle_t partition_flash_read_handle_get(uint32_t addr);
+// @brief crc32
+uint32_t partition_crc32(uint8_t* p_data, uint32_t data_len, uint32_t crcval);
 
 
 #ifdef __cplusplus

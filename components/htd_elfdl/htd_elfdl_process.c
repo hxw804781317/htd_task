@@ -213,12 +213,12 @@ static int32_t elfdl_dynsym_info_get(elfdl_module_t* p_module, elfdl_fd_t efd)
     p_module->p_symtab = NULL;
 
     const uint8_t* psaddr = (const uint8_t*)elfdl_space_addr_get(efd);
-    const elf_shdr_t *p_sh_dynstr = elf_section_find(psaddr, ".dynsym");
+    const elf_shdr_t *p_sh_dynstr = elf_section_find((const char*)psaddr, ".dynsym");
     if (p_sh_dynstr == NULL) {
         print_error("There are no section dynsym in this file.");
         return ERR_ELFDL_NOT_FOUND;
     }
-    const elf_shdr_t* p_strtab = elf_shdr_symtab_strtab_get(p_sh_dynstr, psaddr);
+    const elf_shdr_t* p_strtab = elf_shdr_symtab_strtab_get(p_sh_dynstr, (const char*)psaddr);
     if (NULL == p_strtab) {
         print_error("Thear are no section strtab in this file.");
         return ERR_ELFDL_NOT_FOUND;
@@ -1098,7 +1098,7 @@ void htd_elfdl_module_run(elfdl_module_t* p_module, int argc, char** argv)
     }
     
     if (p_module->p_entry_addr) {
-        main_handle = p_module->p_entry_addr;
+        main_handle = (module_main_t)p_module->p_entry_addr;
         main_handle(argc, argv);
     }
     if (p_module->deinit_fun) {

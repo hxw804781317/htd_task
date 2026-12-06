@@ -23,6 +23,7 @@
 #include "htd_tlv.h"
 
 #include "htd_task_port.h"
+#include "htd_partition.h"
 #include "htd_task_sch.h"
 #include "htd_task_thread_sch.h"
 

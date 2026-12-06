@@ -53,3 +53,5 @@ images/*
 /si_filelist.txt
 /project.sln
 /partition.bin
+/htd_partition_table.h
+/flash.json

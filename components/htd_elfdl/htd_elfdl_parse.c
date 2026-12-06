@@ -128,15 +128,15 @@ uint32_t elf_head_print(const char* p_elf_data)
     print_hex("  identification: ", p_hdr->e_ident, EI_NIDENT);
     htd_print("  type: %04x, machine: %04x\r\n", p_hdr->e_type, p_hdr->e_machine);
     htd_print("  version: %08x, entry: %08x\r\n", p_hdr->e_version, p_hdr->e_entry);
-    htd_print("  程序头起点:               %18d\r\n", p_hdr->e_phoff);
+    htd_print("  Start of program headers: %18d\r\n", p_hdr->e_phoff);
     htd_print("  Start of section headers: %18d\r\n", p_hdr->e_shoff);
     htd_print("  flag=%08x\r\n", p_hdr->e_flags);
-    htd_print("  本头大小：                %d\r\n", p_hdr->e_ehsize);
-    htd_print("  程序头大小：              %d\r\n", p_hdr->e_phentsize);
-    htd_print("  程序头数量：              %d\r\n", p_hdr->e_phnum);
-    htd_print("  节头大小：                %d\r\n", p_hdr->e_shentsize);
-    htd_print("  节头数量：                %d\r\n", p_hdr->e_shnum);
-    htd_print("  节名字表索引值：          %d\r\n", p_hdr->e_shstrndx);
+    htd_print("  Size of this header:      %18d\r\n", p_hdr->e_ehsize);
+    htd_print("  Size of program headers:  %18d\r\n", p_hdr->e_phentsize);
+    htd_print("  Number of program headers:%18d\r\n", p_hdr->e_phnum);
+    htd_print("  Size of section headers:  %18d\r\n", p_hdr->e_shentsize);
+    htd_print("  Number of section headers:%18d\r\n", p_hdr->e_shnum);
+    htd_print("  Section hdr strtab index: %18d\r\n", p_hdr->e_shstrndx);
     htd_print("\r\n\r\n");
     return sizeof(elf_hdr_t);
 }
@@ -153,7 +153,7 @@ void elf_shdr_print(const char* p_elf_data)
     p_shdr = (const elf_shdr_t*)&p_elf_data[p_hdr->e_shoff];
     const char* p_shstrab = p_elf_data + p_shdr[p_hdr->e_shstrndx].sh_offset;
 
-    htd_print("节头: \r\n");
+    htd_print("Section Headers:\r\n");
     htd_print("  [Nr] Name            |Type          |Addr       |Offset     |Size    |ES  |Flag|Lk|Info|Al|name_idx\r\n");
     for (i=0; i<p_hdr->e_shnum; ++i) {
         offset = p_shdr->sh_type == 0x70000003 ? 13 : p_shdr->sh_type;
@@ -164,7 +164,7 @@ void elf_shdr_print(const char* p_elf_data)
         htd_print("|%-4d|%-2d|%d\r\n", p_shdr->sh_info, p_shdr->sh_addralign, p_shdr->sh_name);
         p_shdr++;
     }
-    htd_print("  Offset: 文件偏移量, Size: 段大小\r\n");
+    htd_print("  Offset: file offset, Size: section size\r\n");
     htd_print("\r\n\r\n");
 }
 
@@ -175,7 +175,7 @@ void elf_program_hdr_print(const char* p_elf_data)
     const elf_phdr_t* p_phdr;
     uint32_t vstart_addr = 0xffffffff, vend_addr = 0;
 
-    htd_print("程序头: \r\n");
+    htd_print("Program Headers:\r\n");
     htd_print("  |Type|Offset   |VirtAddr   |PhysAddr   |FileSize |MemSize  |Flag       |Align\r\n");
     p_phdr = (const elf_phdr_t*)&p_elf_data[p_hdr->e_phoff];
     for (int i=0; i<p_hdr->e_phnum; ++i) {
@@ -192,7 +192,7 @@ void elf_program_hdr_print(const char* p_elf_data)
         }
         p_phdr++;
     }
-    htd_print("  虚拟程序地址: %x->%x, 大小: %x\r\n", vstart_addr, vend_addr, vend_addr-vstart_addr);
+    htd_print("  virtual program range: %x->%x, size: %x\r\n", vstart_addr, vend_addr, vend_addr-vstart_addr);
     htd_print("\r\n\r\n");
 }
 
@@ -248,7 +248,7 @@ void elf_section_dynamic_print(const char* p_elf_data)
     }
     
     htd_print("Dynamic section at offset 0x%x contains %d entries:\r\n", p_shdr->sh_offset, count);
-    htd_print("  |标记        |类型            |Name/Value\r\n");
+    htd_print("  |Tag         |Type            |Name/Value\r\n");
     while (count--) {
         htd_print("  |0x%08x  |%-16s|0x%x\r\n", p_info->d_tag, elf_dynamic_tag_name_get(p_info->d_tag), p_info->d_un.d_val);
         p_info++;
@@ -275,8 +275,8 @@ void elf_section_rel_dyn_print(const char* p_elf_data)
     idx = p_shdr_start[idx].sh_link;
     const char * p_strtab = p_elf_data + p_shdr_start[idx].sh_offset;
     
-    htd_print("重定位节 '.rel.dyn' at offset 0x%x contains %d entries:\r\n", p_shdr->sh_offset, count);
-    htd_print("  |偏移量     |信息       |符号值      |符号名称\r\n");
+    htd_print("Relocation section '.rel.dyn' at offset 0x%x contains %d entries:\r\n", p_shdr->sh_offset, count);
+    htd_print("  |Offset     |Info       |Sym.Value   |Sym.Name\r\n");
     while (count--) {
         const elf_sym_t *sym = &symtab[ELF_R_SYM(p_relocate->r_info)];
         htd_print("  |0x%08x |0x%08x ", p_relocate->r_offset, p_relocate->r_info);
@@ -442,13 +442,13 @@ void elf_file_parser(const char* p_filepath)
         return;
     }
 
-    elf_head_print(p_edata);
-    elf_shdr_print(p_edata);
-    elf_program_hdr_print(p_edata);
+    elf_head_print((char*)p_edata);
+    elf_shdr_print((char*)p_edata);
+    elf_program_hdr_print((char*)p_edata);
     
-    elf_section_dynamic_print(p_edata);
-    elf_section_symtab_print(p_edata);
-    elf_section_rel_dyn_print(p_edata);
+    elf_section_dynamic_print((char*)p_edata);
+    elf_section_symtab_print((char*)p_edata);
+    elf_section_rel_dyn_print((char*)p_edata);
     
     htd_free(p_edata);
 }

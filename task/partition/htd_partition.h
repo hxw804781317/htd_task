@@ -2,7 +2,6 @@
 #define _HTD_PARTITION_H_
 
 #include <stdint.h>
-#include "htd_partition_port.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -10,6 +9,11 @@ extern "C" {
 
 
 //////////////////////////////////////////////////////////////////////
+#ifndef HTD_PARTITION_ADDR
+    #define HTD_PARTITION_ADDR                  0x8000000
+#endif
+
+// 错误码
 #define PARTITION_ERR_SUCCESS                   0
 #define PARTITION_ERR_FAILED                    -0x8401
 #define PARTITION_ERR_NOT_FOUND                 -0x8402
@@ -68,6 +72,9 @@ typedef uint8_t partition_type_t;
 // 无效值
 #define PARTITION_SUBTYPE_ANY                   0xff
 typedef uint8_t partition_subtype_t;
+
+// 读flash句柄
+typedef int32_t (*partition_flash_read_handle_t)(uint32_t addr, uint8_t* p_data, uint32_t data_len);
 
 /**
  * @brief partition 头部信息

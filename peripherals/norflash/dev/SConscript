@@ -9,10 +9,6 @@ objs = []
 src = []
 inc = [cwd]
 
-if GetDepend('BSP_USING_PC_SIMULATOR'):
-    src += Glob('./drv_norflash_simulator.c');
-else:
-    src += Glob('./*.c');
-
+src += Glob('./*.c');
 objs = DefineGroup('htd_peripherals', src, depend = ['HTD_USING_NORFLASH'], CPPPATH = inc, LOCAL_CCFLAGS = '')             
 Return('objs')

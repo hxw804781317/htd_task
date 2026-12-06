@@ -3,3 +3,6 @@
 *.edl
 *.txt
 *.mo
+/partition.bin
+/htd_partition_table.h
+/flash.json

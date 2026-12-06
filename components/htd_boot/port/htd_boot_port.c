@@ -78,13 +78,11 @@ uint32_t boot_start_ms_get(void)
 
 
 //////////////////////////////////////////////////////////////////////
-#if defined(_WIN32)
 // @brief 擦除单位
 uint32_t boot_norflash_erase_unit_get(uint32_t addr)
 {
     return htd_dev_norflash_erase_unit_get();
 }
-#endif
 
 // @brief 打开
 const boot_flash_handle_t* boot_flash_handle_get(uint32_t addr)
@@ -100,11 +98,9 @@ const boot_flash_handle_t* boot_flash_handle_get(uint32_t addr)
         return &m_inflash_handle;
     }
 
-#if defined(_WIN32)
     // norflash
-    uint32_t start = htd_dev_norflash_phy_saddr_get();
-    uint32_t end = htd_dev_norflash_phy_eaddr_get();
-    if (start <= addr && addr < end) {
+#if defined(HTD_USING_NORFLASH)
+    if (htd_dev_norflash_addr_is(addr)) {
         const static boot_flash_handle_t m_norflash_handle = {
             .read_handle = htd_dev_norflash_read,
             .write_handle = htd_dev_norflash_write,
@@ -113,7 +109,7 @@ const boot_flash_handle_t* boot_flash_handle_get(uint32_t addr)
         };
         return &m_norflash_handle;
     }
-#endif
+#endif 
 
     print_error("addr=0x%08x", addr);
     ASSERT(0);

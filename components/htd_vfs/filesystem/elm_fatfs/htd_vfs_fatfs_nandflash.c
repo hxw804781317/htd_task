@@ -114,12 +114,12 @@ elm_fatfs_dev_t* vfs_fatfs_nandflash_dhara_create(uint8_t disk_idx, uint32_t sta
     }
 
     // 分区 map 仍然使用底层 nandspi 接口；如果没有初始化过，这里补一次。
-    if (nandspi_dev_init() != NANDFLASH_ERR_SUCCESS) {
+    if (spi_nandflash_dev_init() != NANDFLASH_ERR_SUCCESS) {
         print_error("nandspi init failed");
         return NULL;
     }
 
-    const nandspi_chip_info_t* p_info = nandspi_dev_chip_info_get();
+    const nandspi_chip_info_t* p_info = spi_nandflash_dev_chip_info_get();
     if (!p_info) {
         print_error("nandspi chip info is null");
         return NULL;

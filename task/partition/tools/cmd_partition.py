@@ -28,8 +28,15 @@ CRC 与固件 htd_sfw_crc32() 完全一致（CRC-32/ADCCP，初值 0xFFFFFFFF，
 等价于 Python zlib.crc32()。
 
 用法:
-    python flash_map_to_bin.py flash_map.xlsx
-    python flash_map_to_bin.py flash_map.xlsx -o flash_map.bin --pad-to 4096
+    partition flash_map.xlsx
+    partition flash_map.xlsx -o build/flash_map.bin --pad-to 4096
+
+每次转换同时生成:
+    partition.bin           烧到分区表扇区的二进制表
+    htd_partition_table.h   地址头文件，含 #define HTD_PARTITION_ADDR（取表里 partition 行）
+
+也可以不经 env，直接当脚本跑:
+    python cmd_partition.py flash_map.xlsx -o flash_map.bin
 
 依赖: openpyxl
 """
@@ -118,6 +125,29 @@ HEADER_ALIASES = {
 
 class ConvertError(Exception):
     pass
+
+
+# 生成的地址头文件（放在 bin 同目录，供 htd_partition.h include）
+HEADER_NAME = "htd_partition_table.h"
+HEADER_TEMPLATE = """// Copyright (c) 2026 Daven <804781317@qq.com>
+// SPDX-License-Identifier: MIT
+#ifndef _HTD_PARTITION_TABLE_H_
+#define _HTD_PARTITION_TABLE_H_
+
+
+#ifdef __cplusplus
+extern "C" {
+#endif /*__cplusplus*/
+
+
+#define HTD_PARTITION_ADDR                  0x%08X
+
+
+#ifdef __cplusplus
+}
+#endif /*__cplusplus*/
+#endif /*_HTD_PARTITION_TABLE_H_*/
+"""
 
 
 # ----------------------------------------------------------------------------
@@ -351,10 +381,39 @@ def build_entries(rows, name_len, args):
     return entries, warnings
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="把 flash_map.xlsx 转换为 htd_partition 模块使用的 flash_map.bin"
-    )
+# ----------------------------------------------------------------------------
+# 地址头文件
+# ----------------------------------------------------------------------------
+def pick_partition_entry(entries):
+    """取分区表自身那一条：名字叫 partition 优先，其次 type=partition_table。"""
+    for entry in entries:
+        if entry["name"].decode().lower() == "partition":
+            return entry
+    for entry in entries:
+        if entry["type"] == TYPE_MAP["partition_table"]:
+            return entry
+    return None
+
+
+def write_table_header(path, address):
+    """写 htd_partition_table.h，内容没变就不动文件（避免触发重编）。"""
+    text = HEADER_TEMPLATE % address
+    try:
+        with open(path, "r", encoding="utf-8") as fp:
+            if fp.read() == text:
+                return False
+    except OSError:
+        pass
+
+    folder = os.path.dirname(os.path.abspath(path))
+    if folder and not os.path.isdir(folder):
+        os.makedirs(folder)
+    with open(path, "w", encoding="utf-8", newline="\n") as fp:
+        fp.write(text)
+    return True
+
+
+def build_parser(parser):
     parser.add_argument("input", help="输入的 flash_map.xlsx")
     parser.add_argument("-o", "--output", help="输出 bin 路径（默认与输入同名 .bin）")
     parser.add_argument("--sheet", help="工作表名（默认第一张表）")
@@ -378,8 +437,14 @@ def main():
         help="输出按 N 字节对齐并在尾部填充 0xFF（默认 0，不填充）",
     )
     parser.add_argument("-q", "--quiet", action="store_true", help="只输出结果，不打印明细")
-    args = parser.parse_args()
+    parser.add_argument(
+        "--header",
+        help="生成的地址头文件路径（默认与输出 bin 同目录的 %s）" % HEADER_NAME,
+    )
+    return parser
 
+
+def cmd(args):
     output = args.output
     if not output:
         output = os.path.splitext(args.input)[0] + ".bin"
@@ -415,13 +480,32 @@ def main():
             if pad:
                 data += b"\xFF" * pad
 
+        out_dir = os.path.dirname(os.path.abspath(output))
+        if out_dir and not os.path.isdir(out_dir):
+            os.makedirs(out_dir)
+
         with open(output, "wb") as fp:
             fp.write(data)
 
         verify_file(output, args.name_len, item_size, entries)
+
+        # 同时生成地址头文件，供固件 include
+        header = args.header
+        if not header:
+            header = os.path.join(os.path.dirname(os.path.abspath(output)), HEADER_NAME)
+        table_entry = pick_partition_entry(entries)
+        header_changed = False
+        if table_entry is None:
+            warnings.append(
+                "表里没有 partition 分区（名字 partition 或 type=partition_table），跳过生成 %s"
+                % os.path.basename(header)
+            )
+            header = None
+        else:
+            header_changed = write_table_header(header, table_entry["address"])
     except ConvertError as err:
         sys.stderr.write("错误: %s\n" % err)
-        return 2
+        sys.exit(2)
 
     if not args.quiet:
         for message in warnings:
@@ -447,11 +531,38 @@ def main():
                      entry["erase"],
                      entry["gc"],
                      HEAD_SIZE + index * item_size))
+        if header:
+            print("")
+            print("地址宏 : %s -> #define HTD_PARTITION_ADDR 0x%08X%s"
+                  % (header, table_entry["address"], "" if header_changed else "（未变化）"))
         print("")
         print("文件大小: %d 字节" % len(data))
     else:
         print(output)
     return 0
+
+
+def add_parser(sub):
+    parser = sub.add_parser(
+        "partition",
+        prog="partition",
+        help="把 partition 的 flash_map.xlsx 转成设备可读的 flash_map.bin",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    build_parser(parser)
+    parser.set_defaults(func=cmd)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="partition",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    build_parser(parser)
+    args = parser.parse_args(argv)
+    return cmd(args)
 
 
 def verify_file(path, name_len, item_size, expected):

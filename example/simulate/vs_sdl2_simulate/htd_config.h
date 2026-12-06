@@ -37,10 +37,6 @@
 #define HTD_FLASH_LOG_ENABLE 1
 #define HTD_FLASH_VAR_ENABLE 1
 #define HTD_VFS_ENABLE 1
-#define HTD_VFS_USING_NORFLASH_DEV 1
-/* HTD_VFS_USING_NANDFLASH_DEV is not set */
-#define HTD_VFS_USING_LIB_DHARA 1
-/* HTD_VFS_USING_SDCARD_DEV is not set */
 #define HTD_VFS_USING_POSIX 1
 #define HTD_VFS_FD_MAX 16
 /* HTD_VFS_USING_ROMFS is not set */
@@ -66,6 +62,9 @@
 #define VFS_ELM_FATFS_REENTRANT 1
 /* end of elm-chan's FatFs, Generic FAT Filesystem Module */
 
+/* HTD_VFS_USING_NANDFLASH_DEV is not set */
+/* HTD_VFS_USING_SDCARD_DEV is not set */
+#define HTD_VFS_USING_NORFLASH_DEV 1
 /* HTD_VFS_USING_LITTLE_FS is not set */
 #define HTD_ELFDL_ENABLE 1
 #define ELFDL_LOAD_IN_SIMULATE 1
@@ -74,28 +73,59 @@
 /* end of components config */
 
 /* Hardware Drivers Config */
-/* HTD_USING_NANDFLASH is not set */
+#define HTD_USING_NANDFLASH 1
+#define HTD_NANDFLASH_DEV_USING_SIMULATE 1
+/* HTD_NANDFLASH_DEV_USING_SPI is not set */
 #define HTD_USING_NORFLASH 1
 #define HTD_NORFLASH_START_ADDR 0x12000000
 #define HTD_NORFLASH_CAPACITY 32
 #define HTD_NORFLASH_BUS_NAME "spim1"
 #define HTD_NORFLASH_POWER_PIN -1
-#define HTD_NORFLASH_PIN_CS -1
-#define HTD_NORFLASH_PIN_SCK -1
-#define HTD_NORFLASH_PIN_MOSI -1
-#define HTD_NORFLASH_PIN_MISO -1
-/* HTD_USING_EEPROM is not set */
+#define HTD_NORFLASH_PIN_SPI_CS -1
+#define HTD_NORFLASH_PIN_SPI_SCK -1
+#define HTD_NORFLASH_PIN_SPI_MOSI -1
+#define HTD_NORFLASH_PIN_SPI_MISO -1
+#define HTD_NORFLASH_PIN_QSPI_CS -1
+#define HTD_NORFLASH_PIN_QSPI_SCK -1
+#define HTD_NORFLASH_PIN_QSPI_IO0 -1
+#define HTD_NORFLASH_PIN_QSPI_IO1 -1
+#define HTD_NORFLASH_PIN_QSPI_IO2 -1
+#define HTD_NORFLASH_PIN_QSPI_IO3 -1
+#define HTD_NORFLASH_PIN_QSPI_RB -1
+#define HTD_USING_EEPROM 1
+#define HTD_EEPROM_USING_SIMULATE 1
+/* HTD_EEPROM_USING_AT24C01 is not set */
+/* HTD_EEPROM_USING_AT24C02 is not set */
+/* HTD_EEPROM_USING_AT24C04 is not set */
+/* HTD_EEPROM_USING_AT24C08 is not set */
+/* HTD_EEPROM_USING_AT24C16 is not set */
+/* HTD_EEPROM_USING_AT24C32 is not set */
+/* HTD_EEPROM_USING_AT24C64 is not set */
+/* HTD_EEPROM_USING_AT24C128 is not set */
+/* HTD_EEPROM_USING_AT24C256 is not set */
+/* HTD_EEPROM_USING_AT24C512 is not set */
+/* HTD_EEPROM_USING_AT24CM01 is not set */
+/* HTD_EEPROM_USING_AT24CM02 is not set */
+#define HTD_EEPROM_POWER_PIN -1
+#define HTD_USING_SDCARD 1
+#define HTD_SDCARD_USING_SIMULATE 1
+/* HTD_SDCARD_USING_SDIO is not set */
+/* HTD_SDCARD_USING_SPI is not set */
 /* end of Hardware Drivers Config */
 
 /* external config */
 /* HTD_LIB_USE_EASYTLV is not set */
-/* HTD_LIB_USE_MICRO_ECC is not set */
+#define HTD_LIB_USE_MICRO_ECC 1
 /* HTD_LIB_USE_QUICKLZ is not set */
 /* HTD_LIB_USE_FASTLZ is not set */
 #define HTD_LIB_USE_SDL2 1
 /* HTD_LIB_USE_SEGGER_RTT is not set */
 /* HTD_LIB_USE_FREERTOS is not set */
 /* end of external config */
+
+#include "htd_partition_table.h"
+
+#include "version.h"
 
 #include "htd_config_project.h"
 

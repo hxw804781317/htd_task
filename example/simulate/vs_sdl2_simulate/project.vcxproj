@@ -37,7 +37,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>.;..\..\..;..\..\..\components;..\..\..\components\htd_console;..\..\..\components\htd_elfdl;..\..\..\components\htd_flash;..\..\..\components\htd_vfs;..\..\..\components\htd_vfs\filesystem\elm_fatfs;..\..\..\components\htd_vfs\filesystem\fs_win32_simulator;..\..\..\components\htd_vfs\filesystem\ramfs;..\..\..\components\htd_vfs\filesystem\romfs;..\..\..\components\htd_vfs\lib;..\..\..\components\htd_vfs\lib\dhara;..\..\..\components\htd_vfs\lib\dhara\dhara;..\..\..\components\htd_vfs\lib\fatfs_elm;..\..\..\device;..\..\..\device\drv_win32;..\..\..\external;..\..\..\external\SDL2-2.0.7;..\..\..\peripherals;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;applications;board;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>.;..\..\..;..\..\..\components;..\..\..\components\htd_console;..\..\..\components\htd_elfdl;..\..\..\components\htd_flash;..\..\..\components\htd_vfs;..\..\..\components\htd_vfs\filesystem\elm_fatfs;..\..\..\components\htd_vfs\filesystem\fs_win32_simulator;..\..\..\components\htd_vfs\filesystem\ramfs;..\..\..\components\htd_vfs\filesystem\romfs;..\..\..\components\htd_vfs\lib;..\..\..\components\htd_vfs\lib\fatfs_elm;..\..\..\device;..\..\..\device\drv_win32;..\..\..\external;..\..\..\external\SDL2-2.0.7;..\..\..\external\micro-ecc;..\..\..\peripherals;..\..\..\peripherals\eeprom;..\..\..\peripherals\eeprom\dev;..\..\..\peripherals\nandflash;..\..\..\peripherals\nandflash\dev;..\..\..\peripherals\nandflash\dhara;..\..\..\peripherals\nandflash\dhara\dhara;..\..\..\peripherals\nandflash\ecc;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..\peripherals\sdcard;..\..\..\peripherals\sdcard\dev;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;applications;board;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;MSVC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
@@ -76,9 +76,6 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\components\htd_console\htd_console_history.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_console\</ObjectFileName>
-    </ClCompile>
     <ClCompile Include="..\..\..\components\htd_console\htd_console_printf_fmt.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_console\</ObjectFileName>
     </ClCompile>
@@ -86,6 +83,9 @@
       <ObjectFileName>$(IntDir)kernel\components\htd_console\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\components\htd_console\htd_console_process.c">
+      <ObjectFileName>$(IntDir)kernel\components\htd_console\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\components\htd_console\htd_console_history.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_console\</ObjectFileName>
     </ClCompile>
   </ItemGroup>
@@ -182,11 +182,14 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_dev_xip.c">
+      <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_process.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_dev.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\</ObjectFileName>
+    <ClCompile Include="..\..\..\components\htd_elfdl\arch\htd_elfdl_arch_arm.c">
+      <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\arch\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_dev_simulator.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\</ObjectFileName>
@@ -194,13 +197,10 @@
     <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_parse.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_elfdl\arch\htd_elfdl_arch_arm.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\arch\</ObjectFileName>
-    </ClCompile>
     <ClCompile Include="..\..\..\components\htd_elfdl\arch\htd_elfdl_arch_riscv.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\arch\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_dev_xip.c">
+    <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_dev.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_elfdl\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\components\htd_elfdl\htd_elfdl_dev_ram.c">
@@ -208,20 +208,90 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\components\htd_flash\htd_flash_log.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_flash\</ObjectFileName>
+    <ClCompile Include="..\..\..\external\micro-ecc\uECC.c">
+      <ObjectFileName>$(IntDir)kernel\external\micro-ecc\</ObjectFileName>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
     <ClCompile Include="..\..\..\components\htd_flash\htd_flash_kv.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_flash\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\components\htd_flash\htd_flash_var.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_flash\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_flash\htd_flash_common.c">
+    <ClCompile Include="..\..\..\components\htd_flash\htd_flash_log.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_flash\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\components\htd_flash\htd_flash_box.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_flash\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\components\htd_flash\htd_flash_common.c">
+      <ObjectFileName>$(IntDir)kernel\components\htd_flash\</ObjectFileName>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\..\..\peripherals\eeprom\dev\drv_eeprom_simulator.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\eeprom\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\eeprom\htd_dev_eeprom.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\eeprom\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_alliance.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_fm.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_gigadevice.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_macronix.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_micron.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_winbond.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_xtx.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_zbit.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip_zetta.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_simulator.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_spi.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\norflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\norflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\norflash\dev\drv_norflash_spi.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\norflash\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\norflash\htd_dev_norflash.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\norflash\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\sdcard\dev\drv_sdcard_sdio.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\sdcard\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\sdcard\dev\drv_sdcard_simulate.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\sdcard\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\sdcard\dev\drv_sdcard_spi.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\sdcard\dev\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\sdcard\htd_dev_sdcard.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\sdcard\</ObjectFileName>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -285,6 +355,9 @@
     <ClCompile Include="..\..\..\task\memheap\htd_memheap_sram_dev.c">
       <ObjectFileName>$(IntDir)kernel\task\memheap\</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="..\..\..\task\partition\htd_partition.c">
+      <ObjectFileName>$(IntDir)kernel\task\partition\</ObjectFileName>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\components\htd_vfs\filesystem\fs_win32_simulator\htd_vfs_win32fs_simulator.c">
@@ -319,30 +392,13 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\components\htd_vfs\lib\dhara\dhara\error.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_vfs\lib\dhara\dhara\</ObjectFileName>
-    </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_vfs\lib\dhara\dhara_port.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_vfs\lib\dhara\</ObjectFileName>
-    </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_vfs\lib\dhara\dhara\map.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_vfs\lib\dhara\dhara\</ObjectFileName>
-    </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_vfs\lib\dhara\dhara\journal.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_vfs\lib\dhara\dhara\</ObjectFileName>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
     <ClCompile Include="..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_vfs\filesystem\elm_fatfs\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_nandflash_dhara.c">
+    <ClCompile Include="..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_nandflash.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_vfs\filesystem\elm_fatfs\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_norflash.c">
-      <ObjectFileName>$(IntDir)kernel\components\htd_vfs\filesystem\elm_fatfs\</ObjectFileName>
-    </ClCompile>
-    <ClCompile Include="..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_norflash_dhara.c">
       <ObjectFileName>$(IntDir)kernel\components\htd_vfs\filesystem\elm_fatfs\</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_sdcard.c">
@@ -362,11 +418,35 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c">
-      <ObjectFileName>$(IntDir)kernel\peripherals\norflash\dev\</ObjectFileName>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dhara\dhara\error.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dhara\dhara\</ObjectFileName>
     </ClCompile>
-    <ClCompile Include="..\..\..\peripherals\norflash\htd_dev_norflash.c">
-      <ObjectFileName>$(IntDir)kernel\peripherals\norflash\</ObjectFileName>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dhara\dhara\journal.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dhara\dhara\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\dhara\dhara\map.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\dhara\dhara\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\ecc\ecc_bch.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\ecc\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\ecc\ecc_gf13.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\ecc\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\ecc\ecc_hamming.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\ecc\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\htd_dev_nand_spi.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\htd_dev_nand_spi_dhara.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\nand_spi_dhara_port.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\..\..\peripherals\nandflash\nand_spi_ecc_decode.c">
+      <ObjectFileName>$(IntDir)kernel\peripherals\nandflash\</ObjectFileName>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -403,12 +483,6 @@
     <ClInclude Include="..\..\..\components\htd_vfs\htd_vfs_process.h" />
     <ClInclude Include="..\..\..\components\htd_vfs\htd_vfs_section.h" />
     <ClInclude Include="..\..\..\components\htd_vfs\htd_vfs_slist.h" />
-    <ClInclude Include="..\..\..\components\htd_vfs\lib\dhara\dhara\bytes.h" />
-    <ClInclude Include="..\..\..\components\htd_vfs\lib\dhara\dhara\error.h" />
-    <ClInclude Include="..\..\..\components\htd_vfs\lib\dhara\dhara\journal.h" />
-    <ClInclude Include="..\..\..\components\htd_vfs\lib\dhara\dhara\map.h" />
-    <ClInclude Include="..\..\..\components\htd_vfs\lib\dhara\dhara\nand.h" />
-    <ClInclude Include="..\..\..\components\htd_vfs\lib\dhara\dhara_port.h" />
     <ClInclude Include="..\..\..\components\htd_vfs\lib\fatfs_elm\diskio.h" />
     <ClInclude Include="..\..\..\components\htd_vfs\lib\fatfs_elm\ff.h" />
     <ClInclude Include="..\..\..\components\htd_vfs\lib\fatfs_elm\ffconf.h" />
@@ -489,7 +563,29 @@
     <ClInclude Include="..\..\..\external\SDL2-2.0.7\SDL_video.h" />
     <ClInclude Include="..\..\..\external\SDL2-2.0.7\begin_code.h" />
     <ClInclude Include="..\..\..\external\SDL2-2.0.7\close_code.h" />
+    <ClInclude Include="..\..\..\external\micro-ecc\uECC.h" />
+    <ClInclude Include="..\..\..\external\micro-ecc\uECC_types.h" />
+    <ClInclude Include="..\..\..\external\micro-ecc\uECC_vli.h" />
+    <ClInclude Include="..\..\..\peripherals\eeprom\htd_dev_eeprom.h" />
+    <ClInclude Include="..\..\..\peripherals\htd_peripherals.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_chip.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dev\drv_nandflash_spi.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dhara\dhara\bytes.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dhara\dhara\error.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dhara\dhara\journal.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dhara\dhara\map.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dhara\dhara\nand.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\dhara\dhara_port.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\ecc\ecc_bch.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\ecc\ecc_gf13.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\ecc\ecc_hamming.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\htd_dev_nand_spi.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\htd_dev_nand_spi_dhara.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\nand_spi_defined.h" />
+    <ClInclude Include="..\..\..\peripherals\nandflash\nand_spi_ecc_decode.h" />
+    <ClInclude Include="..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.h" />
     <ClInclude Include="..\..\..\peripherals\norflash\htd_dev_norflash.h" />
+    <ClInclude Include="..\..\..\peripherals\sdcard\htd_dev_sdcard.h" />
     <ClInclude Include="..\..\..\task\common\htd_base16.h" />
     <ClInclude Include="..\..\..\task\common\htd_base32.h" />
     <ClInclude Include="..\..\..\task\common\htd_base64.h" />
@@ -512,5 +608,6 @@
     <ClInclude Include="..\..\..\task\htd_task_win32_sdl2.h" />
     <ClInclude Include="..\..\..\task\memheap\htd_memheap_ff.h" />
     <ClInclude Include="..\..\..\task\memheap\htd_memheap_sram_dev.h" />
+    <ClInclude Include="..\..\..\task\partition\htd_partition.h" />
   </ItemGroup>
 </Project>

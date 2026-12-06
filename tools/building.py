@@ -111,7 +111,34 @@ def GenCconfigFile(env, BuildOptions):
                 # add HAVE_CCONFIG_H definition
                 env.AppendUnique(CPPDEFINES = ['HAVE_CCONFIG_H'])
 
-# 当前工程目录存在 flash_map.xlsx 时，调用 partition 工具生成 partition.bin
+# 找 htd_env 安装的 partition 命令（partition.exe），找不到返回 None
+def FindPartitionTool():
+    candidates = []
+
+    env_exe = os.getenv('PARTITION_EXE')
+    if env_exe:
+        candidates.append(env_exe)
+
+    for name in ('partition.exe', 'partition') if os.name == 'nt' else ('partition',):
+        path = shutil.which(name)
+        if path:
+            candidates.append(path)
+
+    # env 已经激活时，python 就在 .venv\Scripts，命令也在同一目录
+    py_dir = os.path.dirname(os.path.abspath(sys.executable))
+    candidates.append(os.path.join(py_dir, 'partition.exe'))
+
+    env_root = os.getenv('ENV_ROOT')
+    if env_root:
+        for sub in (os.path.join('.venv', 'Scripts'), 'Scripts', 'bin'):
+            candidates.append(os.path.join(env_root, sub, 'partition.exe'))
+
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
+
+# 当前工程目录存在 flash_map.xlsx 时，调用 env 的 partition 命令生成 partition.bin
 def GenPartitionBin():
     if GetOption('clean'):
         return False
@@ -121,26 +148,32 @@ def GenPartitionBin():
     if not os.path.isfile(xlsx):
         return False
 
-    script = os.path.join(os_root, 'tools', 'partition', 'partion_flash_map_to_bin.py')
     output = os.path.join(bsp_root, 'partition.bin')
-    if not os.path.isfile(script):
-        print('Warning: partition script not found: %s' % script)
-        return False
+    header = os.path.join(bsp_root, 'htd_partition_table.h')
 
-    # excel 没更新且 bin 已存在时跳过，避免每次 scons 都重新转换
-    if os.path.isfile(output) and os.path.getmtime(output) >= os.path.getmtime(xlsx):
+    # excel 没更新且 bin、地址头文件都已生成时跳过，避免每次 scons 都重新转换
+    if (os.path.isfile(output) and os.path.isfile(header)
+            and os.path.getmtime(output) >= os.path.getmtime(xlsx)
+            and os.path.getmtime(header) >= os.path.getmtime(xlsx)):
         return True
 
-    py_exe = sys.executable
-    if not os.path.basename(py_exe).lower().startswith('python'):
-        py_exe = 'python'
+    exe = FindPartitionTool()
+    if exe is None:
+        print('Error: 找不到 partition 命令（htd_env 的分区表转换工具）')
+        print('       在 htd_env 窗口里装一次: pip install -e <htd_env_windows>\\scripts --no-deps')
+        print('       或用环境变量 PARTITION_EXE 指向 partition.exe')
+        sys.exit(1)
 
     print('Generating partition table: %s -> %s' % (xlsx, output))
     import subprocess
-    ret = subprocess.call([py_exe, script, xlsx, '-o', output], cwd=bsp_root)
+    ret = subprocess.call([exe, xlsx, '-o', output], cwd=bsp_root)
     if ret != 0:
         print('Error: failed to generate partition.bin (exit %d)' % ret)
         sys.exit(ret)
+    if not os.path.isfile(header):
+        print('Warning: partition 命令没有生成 %s（表里可能没有 partition 分区，或 htd_env 版本过旧）'
+              % os.path.basename(header))
+        return True
     return True
 
 # 编译前环境准备
@@ -781,6 +814,7 @@ def EndBuilding(target, program = None):
     # scons -c 时一并清掉自动生成的分区表
     if os.path.isfile(os.path.join(Dir('#').abspath, 'flash_map.xlsx')):
         Clean(target, 'partition.bin')
+        Clean(target, 'htd_partition_table.h')
 
     if GetOption('target'):
         GenTargetProject(program);
