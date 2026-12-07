@@ -310,8 +310,8 @@ bool boot_config_init(void)
     }
 
     uint32_t erase_unit;
-    uint32_t start_addr = HTD_BOOT_CONFIG_ADDR;
-    uint32_t end_addr = HTD_BOOT_CONFIG_ADDR + HTD_BOOT_CONFIG_SIZE;
+    uint32_t start_addr = HTD_BOOTLOADER_CONFIG_ADDR;
+    uint32_t end_addr = HTD_BOOTLOADER_CONFIG_ADDR + HTD_BOOTLOADER_CONFIG_SIZE;
     const boot_flash_handle_t* p_flash;
     if (start_addr == 0xffffffff) {
         end_addr = HTD_BOOTLOADER_ADDR + HTD_BOOTLOADER_SIZE;

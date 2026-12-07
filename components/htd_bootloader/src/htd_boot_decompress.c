@@ -8,7 +8,7 @@
 
 
 //////////////////////////////////////////////////////////////////////
-#if defined(HTD_BOOT_IN_BOOTLOADER)
+#if defined(HTD_BOOTLOADER_IN_BOOTLOADER)
 // @brief 保存解压进度
 static int32_t boot_config_decompress_progress_set(htd_boot_object_t* p_object, uint32_t rd_offset, uint32_t wr_offset)
 {
@@ -21,10 +21,10 @@ static int32_t boot_config_decompress_progress_set(htd_boot_object_t* p_object, 
     boot_config.size = p_object->fwB_size;
     return boot_config_set(&boot_config);
 }
-#endif /*defined(HTD_BOOT_IN_BOOTLOADER)*/
+#endif /*defined(HTD_BOOTLOADER_IN_BOOTLOADER)*/
 
 
-#if defined(HTD_BOOT_SUPPORT_COMPRESS_QUICKLZ)
+#if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ)
 //////////////////////////////////////////////////////////////////////
 #include "quicklz.h"
 
@@ -101,7 +101,7 @@ bool boot_decompress_quicklz(htd_boot_object_t* p_object)
     return true;
 }
 #endif
-#if defined(HTD_BOOT_SUPPORT_COMPRESS_FASTLZ)
+#if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ)
 //////////////////////////////////////////////////////////////////////
 #include "fastlz.h"
 
@@ -176,16 +176,16 @@ bool boot_decompress_fastlz(htd_boot_object_t* p_object)
 // @brief 解压
 bool boot_decompress(htd_boot_object_t* p_object)
 {
-#if defined(HTD_BOOT_SUPPORT_COMPRESS_FASTLZ)
+#if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ)
     if (boot_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_FASTLZ) {
         return boot_decompress_fastlz(p_object);
     }
 #endif
-#if defined(HTD_BOOT_SUPPORT_COMPRESS_QUICKLZ)
+#if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ)
     if (boot_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ) {
         return boot_decompress_quicklz(p_object);
     }
-#endif /*defined(HTD_BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ)*/
+#endif /*defined(HTD_BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ)*/
     return false;
 }
 

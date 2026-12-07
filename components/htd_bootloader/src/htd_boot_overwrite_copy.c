@@ -11,7 +11,7 @@
 #include "htd_boot_overwrite_swap.h"
 
 
-#if defined(HTD_BOOT_OVERWRITE_COPY)
+#if defined(HTD_BOOTLOADER_OVERWRITE_COPY)
 //////////////////////////////////////////////////////////////////////
 // @brief 从 B->A 拷贝数据
 static uint32_t copy_onepage_b2a(htd_boot_object_t* p_object)
@@ -77,5 +77,5 @@ void boot_overwrite(htd_boot_object_t* p_object)
     boot_config_offset_state_set(0, BOOT_STATE_SWAP_FINISH);
 }
 
-#endif /*defined(HTD_BOOT_OVERWRITE_COPY)*/
+#endif /*defined(HTD_BOOTLOADER_OVERWRITE_COPY)*/
 

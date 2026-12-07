@@ -53,8 +53,8 @@ def uecc_save_key_to_header(secp256r1_private_key: bytes,
     priv_body = _format_c_array(secp256r1_private_key)
     pub_body = _format_c_array(secp256r1_public_key)
 
-    content = f"""#ifndef _HTD_BOOT_KEY_H_
-#define _HTD_BOOT_KEY_H_
+    content = f"""#ifndef _HTD_BOOTLOADER_KEY_H_
+#define _HTD_BOOTLOADER_KEY_H_
 
 #include <stdint.h>
 
@@ -62,13 +62,13 @@ def uecc_save_key_to_header(secp256r1_private_key: bytes,
 extern "C" {{
 #endif /*__cplusplus*/
 
-#define HTD_BOOT_SECP256R1_PRIVATE_KEY {{{priv_body}}}
-#define HTD_BOOT_SECP256R1_PUBLIC_KEY {{{pub_body}}}
+#define HTD_BOOTLOADER_SECP256R1_PRIVATE_KEY {{{priv_body}}}
+#define HTD_BOOTLOADER_SECP256R1_PUBLIC_KEY {{{pub_body}}}
 
 #ifdef __cplusplus
 }}
 #endif /*__cplusplus*/
-#endif /*_HTD_BOOT_KEY_H_*/
+#endif /*_HTD_BOOTLOADER_KEY_H_*/
 
 """
     with open(filepath, "w", encoding="utf-8") as f:

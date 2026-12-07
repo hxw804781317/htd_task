@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Daven <804781317@qq.com>
 // SPDX-License-Identifier: MIT
-#ifndef _HTD_BOOT_YMODEM_H_
-#define _HTD_BOOT_YMODEM_H_
+#ifndef _HTD_BOOTLOADER_YMODEM_H_
+#define _HTD_BOOTLOADER_YMODEM_H_
 
 #include <stddef.h>
 #include <stdbool.h>

@@ -16,7 +16,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.exceptions import InvalidSignature
 
 import read_macro
-HTD_BOOT_MAGIC = 0xae667182
+HTD_BOOTLOADER_MAGIC = 0xae667182
 
 
 class MacroKeyLoader:
@@ -63,8 +63,8 @@ class MacroKeyLoader:
         return bytes(int(x, 16) for x in hex_values)
     def load_keys(self):
         """一次性加载私钥和公钥，返回 (priv, pub)"""
-        priv = self.load_macro_array('HTD_BOOT_SECP256R1_PRIVATE_KEY')
-        pub  = self.load_macro_array('HTD_BOOT_SECP256R1_PUBLIC_KEY')
+        priv = self.load_macro_array('HTD_BOOTLOADER_SECP256R1_PRIVATE_KEY')
+        pub  = self.load_macro_array('HTD_BOOTLOADER_SECP256R1_PUBLIC_KEY')
 
         if len(priv) != 32:
             raise ValueError(f"私钥长度应为 32，实际 {len(priv)}")
@@ -144,12 +144,12 @@ typedef struct {
     uint8_t ver_revision;           // 修订版本
     uint8_t ver_reserve;            // 保留版本号
 }boot_header_t;
-#define HTD_BOOT_MAGIC              0xae667182
+#define HTD_BOOTLOADER_MAGIC              0xae667182
 """
 def boot_head_change(file_data, out_file, private_key):
     # 校验魔数
     magic = struct.unpack_from('<I', file_data, 0)[0]
-    if magic != HTD_BOOT_MAGIC:
+    if magic != HTD_BOOTLOADER_MAGIC:
         raise ValueError(f"magic: 0x0xae667182->0x{magic:08X}");
     # 文件大小
     total_size = len(file_data);
@@ -188,7 +188,7 @@ def boot_head_make(ver_file, update_type):
     ver_revision = read_macro_int(ver_file, 'VERSION_REVISION');
     ver_reserve = read_macro_int(ver_file, 'VERSION_BUILDNUM');
     buf = bytearray(80);
-    struct.pack_into('<I', buf, 0, HTD_BOOT_MAGIC);
+    struct.pack_into('<I', buf, 0, HTD_BOOTLOADER_MAGIC);
     struct.pack_into('<I', buf, 68, 0);
     struct.pack_into('<H', buf, 72, 80);
     buf[74] = update_type & 0xFF;

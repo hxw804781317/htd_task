@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Daven <804781317@qq.com>
 // SPDX-License-Identifier: MIT
-#ifndef _HTD_BOOT_PORT_H_
-#define _HTD_BOOT_PORT_H_
+#ifndef _HTD_BOOTLOADER_PORT_H_
+#define _HTD_BOOTLOADER_PORT_H_
 
 #include <stdint.h>
 #include <stdio.h>
@@ -18,35 +18,35 @@ extern "C" {
 
 //////////////////////////////////////////////////////////////////////
 // 是否支持 fastlz 压缩方式
-//#define HTD_BOOT_SUPPORT_COMPRESS_FASTLZ    1
+//#define HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ    1
 // 是否支持 quicklz 压缩方式
-//#define HTD_BOOT_SUPPORT_COMPRESS_QUICKLZ   1
+//#define HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ   1
 // 是否支持增量升级
-//#define HTD_BOOT_SUPPORT_UPDATE_DIFF        1
+//#define HTD_BOOTLOADER_SUPPORT_UPDATE_DIFF        1
 
 
 // 是否支持串口通信
-//#define HTD_BOOT_SUPPORT_SERIAL             1
+//#define HTD_BOOTLOADER_SUPPORT_SERIAL             1
 // 是否支持 YModem 通信协议
-//#define HTD_BOOT_SUPPORT_SERIAL_YMODEM      1
+//#define HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM      1
 
 
-#ifdef HTD_BOOT_SUPPORT_SERIAL
+#ifdef HTD_BOOTLOADER_SUPPORT_SERIAL
     // 串口设备名字
-    #ifndef HTD_BOOT_SERIAL_NAME
-        #define HTD_BOOT_SERIAL_NAME        "uart1"
+    #ifndef HTD_BOOTLOADER_SERIAL_NAME
+        #define HTD_BOOTLOADER_SERIAL_NAME        "uart1"
     #endif
     // 串口引脚 TX
-    #ifndef HTD_BOOT_SERIAL_TX_PINNUM
-        #define HTD_BOOT_SERIAL_TX_PINNUM   0x09
+    #ifndef HTD_BOOTLOADER_SERIAL_TX_PINNUM
+        #define HTD_BOOTLOADER_SERIAL_TX_PINNUM   0x09
     #endif
     // 串口引脚 RX
-    #ifndef HTD_BOOT_SERIAL_RX_PINNUM
-        #define HTD_BOOT_SERIAL_RX_PINNUM   0x0a
+    #ifndef HTD_BOOTLOADER_SERIAL_RX_PINNUM
+        #define HTD_BOOTLOADER_SERIAL_RX_PINNUM   0x0a
     #endif
     // 串口波特率
-    #ifndef HTD_BOOT_SERIAL_BAUDRATE
-        #define HTD_BOOT_SERIAL_BAUDRATE    115200
+    #ifndef HTD_BOOTLOADER_SERIAL_BAUDRATE
+        #define HTD_BOOTLOADER_SERIAL_BAUDRATE    115200
     #endif
 #endif
 
@@ -59,30 +59,30 @@ extern "C" {
 #endif
 // 配置信息地址和大小(至少两个擦除单位), 
 // 如果该地址配置为0xffffffff, 则为 HTD_BOOTLOADER_ADDR 地址最后两个擦除单位
-#ifndef HTD_BOOT_CONFIG_ADDR
-    #define HTD_BOOT_CONFIG_ADDR            0x8008000
+#ifndef HTD_BOOTLOADER_CONFIG_ADDR
+    #define HTD_BOOTLOADER_CONFIG_ADDR            0x8008000
 #endif
-#ifndef HTD_BOOT_CONFIG_SIZE
-    #define HTD_BOOT_CONFIG_SIZE            0x8000
+#ifndef HTD_BOOTLOADER_CONFIG_SIZE
+    #define HTD_BOOTLOADER_CONFIG_SIZE            0x8000
 #endif
 // 主程序区地址和大小
-#ifndef HTD_BOOT_BANKA_ADDR
-    #define HTD_BOOT_BANKA_ADDR             0x8010000
+#ifndef HTD_BOOTLOADER_BANKA_ADDR
+    #define HTD_BOOTLOADER_BANKA_ADDR             0x8010000
 #endif
-#ifndef HTD_BOOT_BANKA_SIZE
-    #define HTD_BOOT_BANKA_SIZE             0x20000
+#ifndef HTD_BOOTLOADER_BANKA_SIZE
+    #define HTD_BOOTLOADER_BANKA_SIZE             0x20000
 #endif
 // 备份区地址和大小
-#ifndef HTD_BOOT_BANKB_ADDR
-    #define HTD_BOOT_BANKB_ADDR             0x8030000
+#ifndef HTD_BOOTLOADER_BANKB_ADDR
+    #define HTD_BOOTLOADER_BANKB_ADDR             0x8030000
 #endif
-#ifndef HTD_BOOT_BANKB_SIZE
-    #define HTD_BOOT_BANKB_SIZE             0x20000
+#ifndef HTD_BOOTLOADER_BANKB_SIZE
+    #define HTD_BOOTLOADER_BANKB_SIZE             0x20000
 #endif
 
 // 每次拷贝数据的单位，必须为bankA和bankB擦除大小的公约数
-#ifndef HTD_BOOT_OVERWRITE_UNIT
-    #define HTD_BOOT_OVERWRITE_UNIT         256
+#ifndef HTD_BOOTLOADER_OVERWRITE_UNIT
+    #define HTD_BOOTLOADER_OVERWRITE_UNIT         256
 #endif
 // 配置信息大小, 单位为两个擦除页
 #ifndef HTD_BOOTLOADER_CONFIG_UNIT
@@ -143,14 +143,14 @@ extern "C" {
     #define ERASE_ADDR(addr, erase_unit)    ((addr) & (~((erase_unit) - 1)))
 #endif 
 
-#ifndef HTD_BOOT_SECP256R1_PRIVATE_KEY
-    #define HTD_BOOT_SECP256R1_PRIVATE_KEY  {0x1E, 0xEB, 0x22, 0xF8, 0x94, 0x37, 0x36, 0x91, 0xB0, 0x52, 0xFB, 0x09, 0xDB, 0x28, 0x5C, 0x08, \
+#ifndef HTD_BOOTLOADER_SECP256R1_PRIVATE_KEY
+    #define HTD_BOOTLOADER_SECP256R1_PRIVATE_KEY  {0x1E, 0xEB, 0x22, 0xF8, 0x94, 0x37, 0x36, 0x91, 0xB0, 0x52, 0xFB, 0x09, 0xDB, 0x28, 0x5C, 0x08, \
                                              0x1D, 0x8F, 0x1B, 0x02, 0x9F, 0x23, 0x75, 0x61, 0xE7, 0xB3, 0x6B, 0x58, 0x2B, 0xED, 0xCE, 0x01,}
-    #define HTD_BOOT_SECP256R1_PUBLIC_KEY   {0x1B, 0x00, 0x9F, 0xD8, 0xD6, 0x36, 0x63, 0x83, 0x19, 0xC5, 0xE5, 0x03, 0xA3, 0xE8, 0xFD, 0x68, \
+    #define HTD_BOOTLOADER_SECP256R1_PUBLIC_KEY   {0x1B, 0x00, 0x9F, 0xD8, 0xD6, 0x36, 0x63, 0x83, 0x19, 0xC5, 0xE5, 0x03, 0xA3, 0xE8, 0xFD, 0x68, \
                                              0xBE, 0xE9, 0x18, 0x59, 0x43, 0xDB, 0xBC, 0x07, 0x3F, 0x36, 0xF9, 0x80, 0xC8, 0xCA, 0x20, 0x28, \
                                              0xE7, 0xE1, 0x6B, 0x8D, 0x6D, 0x15, 0x0B, 0xA4, 0xBA, 0x85, 0x63, 0x31, 0x0E, 0xCF, 0xE2, 0x49, \
                                              0x7B, 0x91, 0xB9, 0xC7, 0xA5, 0x4F, 0xBA, 0x68, 0x94, 0xD5, 0xAD, 0x83, 0x2F, 0x9B, 0xA6, 0xDB,}
-#endif /*HTD_BOOT_SECP256R1_PRIVATE_KEY*/
+#endif /*HTD_BOOTLOADER_SECP256R1_PRIVATE_KEY*/
 
 
 
@@ -224,5 +224,5 @@ void boot_serial_close(boot_serial_t p_handle);
 #ifdef __cplusplus
 }
 #endif /*__cplusplus*/
-#endif /*_HTD_BOOT_PORT_H_*/
+#endif /*_HTD_BOOTLOADER_PORT_H_*/
 

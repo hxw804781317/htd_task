@@ -11,7 +11,7 @@ objs = []
 src = []
 inc = [cwd]
 
-if GetDepend('HTD_BOOT_ENABLE'):
+if GetDepend('HTD_BOOTLOADER_ENABLE'):
     src = src + Glob('./src/*.c')
     src = src + Glob('./port/*.c')
     inc += [cwd + '/src']

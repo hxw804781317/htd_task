@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Daven <804781317@qq.com>
 // SPDX-License-Identifier: MIT
-#ifndef _HTD_BOOT_CONFIG_H_
-#define _HTD_BOOT_CONFIG_H_
+#ifndef _HTD_BOOTLOADER_CONFIG_H_
+#define _HTD_BOOTLOADER_CONFIG_H_
 
 #include "htd_boot_port.h"
 
@@ -94,5 +94,5 @@ void boot_state_update_in_application(boot_update_type_t update_type, boot_state
 #ifdef __cplusplus
 }
 #endif /*__cplusplus*/
-#endif /*_HTD_BOOT_CONFIG_H_*/
+#endif /*_HTD_BOOTLOADER_CONFIG_H_*/
 

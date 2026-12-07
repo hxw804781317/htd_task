@@ -15,7 +15,7 @@
 //     1: 备份区的擦除单位必须大小一致
 //     2: 主分区的擦除单位必须大于等于备份区的擦除单位
 //     3: 主分区的擦除单位除以备份区的擦除单位，都能整除
-#if defined(HTD_BOOT_OVERWRITE_SWAP)
+#if defined(HTD_BOOTLOADER_OVERWRITE_SWAP)
 //////////////////////////////////////////////////////////////////////
 // @brief 从 B->A 拷贝数据
 static uint32_t swap_onepage_b2a(htd_boot_object_t* p_object, uint32_t page_len)
@@ -181,6 +181,6 @@ void boot_rollback(htd_boot_object_t* p_object)
     boot_config_offset_state_set(0, BOOT_STATE_ROLLBACK_FINISH);
 }
 
-#endif /*defined(HTD_BOOT_OVERWRITE_SWAP)*/
+#endif /*defined(HTD_BOOTLOADER_OVERWRITE_SWAP)*/
 
 

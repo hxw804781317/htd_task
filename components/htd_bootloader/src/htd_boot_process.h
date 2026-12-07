@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Daven <804781317@qq.com>
 // SPDX-License-Identifier: MIT
-#ifndef _HTD_BOOT_PROCESS_H_
-#define _HTD_BOOT_PROCESS_H_
+#ifndef _HTD_BOOTLOADER_PROCESS_H_
+#define _HTD_BOOTLOADER_PROCESS_H_
 
 #include <stdint.h>
 #include <stdio.h>
@@ -30,8 +30,8 @@ typedef struct {
     uint8_t ver_revision;           // 修订版本
     uint8_t ver_reserve;            // 保留版本号
 }boot_header_t;
-#define HTD_BOOT_MAGIC              0xae667182
-#define HTD_BOOT_VERIFY_CODE_OFFSET (uint32_t)(&((boot_header_t*)0)->verify_code)
+#define HTD_BOOTLOADER_MAGIC              0xae667182
+#define HTD_BOOTLOADER_VERIFY_CODE_OFFSET (uint32_t)(&((boot_header_t*)0)->verify_code)
 
 
 // 固件头部信息, 该结构体大小必须为512字节
@@ -68,7 +68,7 @@ typedef struct {
     const boot_flash_handle_t* p_flash_fwB;      // 固件B区操作句柄
     uint32_t addrA_src, addrB_src;
     uint32_t addrA_dst, addrB_dst;
-    uint8_t swap_data[HTD_BOOT_OVERWRITE_UNIT];
+    uint8_t swap_data[HTD_BOOTLOADER_OVERWRITE_UNIT];
 }htd_boot_object_t;
 
 // @brief 获取环境信息
@@ -86,5 +86,5 @@ uint32_t htd_boot_download_process(void);
 #ifdef __cplusplus
 }
 #endif /*__cplusplus*/
-#endif /*_HTD_BOOT_PROCESS_H_*/
+#endif /*_HTD_BOOTLOADER_PROCESS_H_*/
 

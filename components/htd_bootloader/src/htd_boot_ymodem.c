@@ -10,7 +10,7 @@
 #include "htd_boot_ymodem.h"
 #include "htd_device.h"
 
-#if defined(HTD_BOOT_SUPPORT_SERIAL_YMODEM)
+#if defined(HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM)
 /* SOH/STX + seq + payload + crc */
 #define YMODEM_SOH_PKG_LEN      (128+(1+2+2))
 #define YMODEM_STX_PKG_LEN      (1024+(1+2+2))
@@ -319,5 +319,5 @@ int32_t htd_ymodem_destroy(ymodem_ctx_t* p_ctx)
     return 0;
 }
 
-#endif /*defined(HTD_BOOT_SUPPORT_SERIAL_YMODEM)*/
+#endif /*defined(HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM)*/
 

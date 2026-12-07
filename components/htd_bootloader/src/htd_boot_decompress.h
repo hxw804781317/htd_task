@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Daven <804781317@qq.com>
 // SPDX-License-Identifier: MIT
-#ifndef _HTD_BOOT_DECOMPRESS_H_
-#define _HTD_BOOT_DECOMPRESS_H_
+#ifndef _HTD_BOOTLOADER_DECOMPRESS_H_
+#define _HTD_BOOTLOADER_DECOMPRESS_H_
 
 #include <stdint.h>
 #include <stdio.h>
@@ -28,5 +28,5 @@ bool boot_decompress(htd_boot_object_t* p_object);
 #ifdef __cplusplus
 }
 #endif /*__cplusplus*/
-#endif /*_HTD_BOOT_DECOMPRESS_H_*/
+#endif /*_HTD_BOOTLOADER_DECOMPRESS_H_*/
 

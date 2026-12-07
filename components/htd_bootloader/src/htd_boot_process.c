@@ -8,12 +8,12 @@
 
 
 //////////////////////////////////////////////////////////////////////
-static const uint8_t m_boot_public_key[] = HTD_BOOT_SECP256R1_PUBLIC_KEY;
+static const uint8_t m_boot_public_key[] = HTD_BOOTLOADER_SECP256R1_PUBLIC_KEY;
 static htd_boot_env_t m_boot_env_info = {
-    .bankA_addr = HTD_BOOT_BANKA_ADDR,
-    .bankA_size = HTD_BOOT_BANKA_SIZE,
-    .bankB_addr = HTD_BOOT_BANKB_ADDR,
-    .bankB_size = HTD_BOOT_BANKB_SIZE,
+    .bankA_addr = HTD_BOOTLOADER_BANKA_ADDR,
+    .bankA_size = HTD_BOOTLOADER_BANKA_SIZE,
+    .bankB_addr = HTD_BOOTLOADER_BANKB_ADDR,
+    .bankB_size = HTD_BOOTLOADER_BANKB_SIZE,
 };
 
 // @brief 获取环境信息
@@ -100,7 +100,7 @@ static htd_boot_object_t* boot_object_create(void)
     p_object->p_flash_fwB = boot_flash_handle_get(p_env->bankB_addr);
     p_object->p_env = p_env;
 
-#if defined(HTD_BOOT_OVERWRITE_SWAP)
+#if defined(HTD_BOOTLOADER_OVERWRITE_SWAP)
     // 备份区的擦除地址必须一致
     ASSERT(boot_assert_erase_unit_is_consistent(p_object->p_flash_fwB, p_env->bankB_addr, p_env->bankB_size));
     p_object->fwB_offset = boot_swap_unit_get();
@@ -109,7 +109,7 @@ static htd_boot_object_t* boot_object_create(void)
     // 提取信息
     boot_header_t image_hdr;
     boot_flash_read(p_object->p_flash_fwA, p_env->bankA_addr, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-    if (image_hdr.magic == HTD_BOOT_MAGIC) {
+    if (image_hdr.magic == HTD_BOOTLOADER_MAGIC) {
         p_object->version = (image_hdr.ver_major<<24)|(image_hdr.ver_minor<<16)|(image_hdr.ver_revision<<8)|image_hdr.ver_reserve;
         p_object->fwA_size = image_hdr.fw_size;
         p_object->image_hdr_len = image_hdr.fw_hdr_size;
@@ -123,8 +123,8 @@ static htd_boot_object_t* boot_object_create(void)
 static bool boot_image_fw_verify(htd_boot_object_t* p_object, boot_header_t* p_hdr, const boot_flash_handle_t* p_flash, uint32_t image_addr)
 {
     // 计算哈希值
-    uint32_t payload_addr = image_addr + (HTD_BOOT_VERIFY_CODE_OFFSET + sizeof(p_hdr->verify_code));
-    uint32_t payload_len = p_hdr->fw_size - (HTD_BOOT_VERIFY_CODE_OFFSET + sizeof(p_hdr->verify_code));
+    uint32_t payload_addr = image_addr + (HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(p_hdr->verify_code));
+    uint32_t payload_len = p_hdr->fw_size - (HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(p_hdr->verify_code));
     print_debug("image_addr=0x%08x, payload=0x%08x, payload_len=0x%08x, fw_size=%u", image_addr, payload_addr, payload_len, p_hdr->fw_size);
 
     uint32_t read_len;
@@ -154,7 +154,7 @@ static uint32_t boot_slotB_find_download_addr(htd_boot_object_t *p_object)
     htd_boot_env_t* p_env = p_object->p_env;
     if (boot_config_update_type_get() == BOOT_UPDATE_TYPE_FULL) {
         boot_flash_read(p_object->p_flash_fwB, p_env->bankB_addr + p_object->fwB_offset, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-        if (image_hdr.magic == HTD_BOOT_MAGIC) {
+        if (image_hdr.magic == HTD_BOOTLOADER_MAGIC) {
             return p_env->bankB_addr + p_object->fwB_offset;
         }
         return 0xffffffff;
@@ -167,7 +167,7 @@ static uint32_t boot_slotB_find_download_addr(htd_boot_object_t *p_object)
         erase_unit = boot_flash_erase_unit_get(p_object->p_flash_fwB, p_env->bankB_addr+offset-1);
         offset -= erase_unit;
         boot_flash_read(p_object->p_flash_fwB, p_env->bankB_addr + offset, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-        if (image_hdr.magic == HTD_BOOT_MAGIC) {
+        if (image_hdr.magic == HTD_BOOTLOADER_MAGIC) {
             return p_env->bankB_addr + offset;
         }
     }
@@ -180,7 +180,7 @@ static bool boot_slotA_image_check(htd_boot_object_t *p_object)
     boot_header_t image_hdr;
     htd_boot_env_t* p_env = p_object->p_env;
     boot_flash_read(p_object->p_flash_fwA, p_env->bankA_addr, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-    if (image_hdr.magic != HTD_BOOT_MAGIC || image_hdr.fw_size > p_env->bankA_size) {
+    if (image_hdr.magic != HTD_BOOTLOADER_MAGIC || image_hdr.fw_size > p_env->bankA_size) {
         return false;
     }
     
@@ -207,7 +207,7 @@ static bool boot_slotB_image_check(htd_boot_object_t *p_object)
     
     boot_header_t image_hdr;
     boot_flash_read(p_object->p_flash_fwB, p_object->fwB_download_addr, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-    if (image_hdr.magic != HTD_BOOT_MAGIC || image_hdr.fw_size > p_env->bankB_size) {
+    if (image_hdr.magic != HTD_BOOTLOADER_MAGIC || image_hdr.fw_size > p_env->bankB_size) {
         return false;
     }
     print_debug("fw download addr: 0x%08x", p_object->fwB_download_addr);
@@ -239,7 +239,7 @@ static bool boot_image_info_reset_in_swap(htd_boot_object_t *p_object)
     boot_header_t image_hdr;
     htd_boot_env_t* p_env = p_object->p_env;
     boot_flash_read(p_object->p_flash_fwB, p_env->bankB_addr, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-    if (image_hdr.magic != HTD_BOOT_MAGIC) {
+    if (image_hdr.magic != HTD_BOOTLOADER_MAGIC) {
         return false;
     }
     p_object->version = (image_hdr.ver_major<<24)|(image_hdr.ver_minor<<16)|(image_hdr.ver_revision<<8)|image_hdr.ver_reserve;
@@ -247,9 +247,9 @@ static bool boot_image_info_reset_in_swap(htd_boot_object_t *p_object)
     p_object->image_hdr_len = image_hdr.fw_hdr_size;
     // B 区头部信息已经存储在 A 区，或者在原有位置
     boot_flash_read(p_object->p_flash_fwA, p_env->bankA_addr, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-    if (image_hdr.magic != HTD_BOOT_MAGIC) {
+    if (image_hdr.magic != HTD_BOOTLOADER_MAGIC) {
         boot_flash_read(p_object->p_flash_fwB, p_env->bankB_addr+p_object->fwB_offset, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-        if (image_hdr.magic != HTD_BOOT_MAGIC) {
+        if (image_hdr.magic != HTD_BOOTLOADER_MAGIC) {
             return false;
         }
     }
@@ -264,7 +264,7 @@ bool boot_image_info_reset_in_rollback(htd_boot_object_t *p_object)
     boot_header_t image_hdr;
     htd_boot_env_t* p_env = p_object->p_env;
     boot_flash_read(p_object->p_flash_fwB, p_env->bankB_addr, (uint8_t*)&image_hdr, sizeof(boot_header_t));
-    if (image_hdr.magic != HTD_BOOT_MAGIC) {
+    if (image_hdr.magic != HTD_BOOTLOADER_MAGIC) {
         return false;
     }
     // 固件验证
@@ -298,7 +298,7 @@ static void boot_image_download_finish_opt(htd_boot_object_t *p_object)
     } 
 
     // 压缩升级
-#if defined(HTD_BOOT_SUPPORT_COMPRESS_QUICKLZ) || defined(HTD_BOOT_SUPPORT_COMPRESS_FASTLZ)
+#if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ) || defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ)
     if (update_type == BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ ||
         update_type == BOOT_UPDATE_TYPE_COMPRESS_FASTLZ) {
         // 解压
@@ -358,7 +358,7 @@ bool htd_boot_process(uint32_t* program_addr)
             }
             break;
         }
-    #if defined(HTD_BOOT_OVERWRITE_SWAP)
+    #if defined(HTD_BOOTLOADER_OVERWRITE_SWAP)
         case BOOT_STATE_ROLLBACK: {
             // 提取 A/B 两区固件信息
             if (boot_image_info_reset_in_rollback(p_object)) {
@@ -399,7 +399,7 @@ bool htd_boot_process(uint32_t* program_addr)
             }
             // 写入固件错误标记，程序运行起来后，写入 OK 标记
             if (is_verify) {
-            #if defined(HTD_BOOT_OVERWRITE_SWAP)
+            #if defined(HTD_BOOTLOADER_OVERWRITE_SWAP)
                 boot_state = (boot_config_state_get() == BOOT_STATE_ROLLBACK_FINISH) ? BOOT_STATE_IMAGE_OK : BOOT_STATE_IMAGE_ERROR;
             #else
                 boot_state = BOOT_STATE_IMAGE_OK;
@@ -422,7 +422,7 @@ bool htd_boot_process(uint32_t* program_addr)
 uint32_t htd_boot_full_download_addr_get(void)
 {
     htd_boot_env_t* p_env = htd_boot_env_info_get();
-#if defined(HTD_BOOT_OVERWRITE_SWAP)
+#if defined(HTD_BOOTLOADER_OVERWRITE_SWAP)
     uint32_t offset = boot_swap_unit_get();
     return p_env->bankB_addr + offset;
 #else
@@ -450,7 +450,7 @@ uint32_t htd_boot_lz_download_addr_get(uint32_t filesize)
 }
 
 //////////////////////////////////////////////////////////////////////
-#if defined(HTD_BOOT_SUPPORT_SERIAL) && defined(HTD_BOOT_SUPPORT_SERIAL_YMODEM)
+#if defined(HTD_BOOTLOADER_SUPPORT_SERIAL) && defined(HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM)
 #include "htd_device.h"
 static ymodem_ctx_t* m_ymodem_ctx = NULL;
 static boot_serial_t m_ymodem_serial_handle = NULL;
@@ -482,7 +482,7 @@ static int32_t ymodem_evt_notify(ymodem_evt_t evt, const uint8_t* p_param, uint3
         print_debug("filename=%s, filesize=%u", p_filename, filesize);
         const char* p_postfix = strchr(p_filename, '.');
         htd_boot_env_t* p_env = htd_boot_env_info_get();
-    #if defined(HTD_BOOT_IN_BOOTLOADER)
+    #if defined(HTD_BOOTLOADER_IN_BOOTLOADER)
         if (strcmp(p_postfix, ".bin") == 0) {
             if (filesize > p_env->bankA_size) {
                 return -1;
@@ -577,7 +577,7 @@ uint32_t htd_boot_download_process(void)
     m_ymodem_serial_handle = NULL;
     return ret;
 }
-#endif /*defined(HTD_BOOT_SUPPORT_SERIAL) && defined(HTD_BOOT_SUPPORT_SERIAL_YMODEM)*/
+#endif /*defined(HTD_BOOTLOADER_SUPPORT_SERIAL) && defined(HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM)*/
 
 
 
@@ -591,7 +591,7 @@ uint32_t htd_boot_download_process(void)
 // @brief 验证签名
 static bool boot_image_ecdsa_sign(const uint8_t* p_data, uint32_t data_len, uint8_t* sign_code)
 {
-    const static uint8_t m_boot_private_key[] = HTD_BOOT_SECP256R1_PRIVATE_KEY;
+    const static uint8_t m_boot_private_key[] = HTD_BOOTLOADER_SECP256R1_PRIVATE_KEY;
     return boot_secp256r1_sign(m_boot_private_key, p_data, data_len, sign_code);
 }
 
@@ -671,7 +671,7 @@ void htd_boot_fw_compress_make(boot_update_type_t update_type)
 {
     uint32_t temp;
     boot_firmware_header_t *fw_head;
-    // HTD_BOOT_SLOT_A_ADDR 这里写版本A，数据内容全为A
+    // HTD_BOOTLOADER_SLOT_A_ADDR 这里写版本A，数据内容全为A
     uint32_t fw_size = 32*1024 + 3;
     htd_boot_env_t* p_env = htd_boot_env_info_get();
     const boot_flash_handle_t* p_flash = boot_flash_handle_get(p_env->bankA_addr);
@@ -682,7 +682,7 @@ void htd_boot_fw_compress_make(boot_update_type_t update_type)
     htd_memset(p_fw_data, 'A', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(boot_firmware_header_t));
-    fw_head->boot_hdr.magic = HTD_BOOT_MAGIC;
+    fw_head->boot_hdr.magic = HTD_BOOTLOADER_MAGIC;
     fw_head->boot_hdr.fw_hdr_size = sizeof(boot_firmware_header_t);
     fw_head->boot_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
     fw_head->boot_hdr.fw_size = fw_size + sizeof(boot_firmware_header_t);
@@ -690,7 +690,7 @@ void htd_boot_fw_compress_make(boot_update_type_t update_type)
     // 计算固件 sha256
     uint8_t sha256_data[32];
     void* p_ctx = boot_sha256_create();
-    temp = HTD_BOOT_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
     boot_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(boot_firmware_header_t) - temp);
     boot_sha256_update(p_ctx, p_fw_data, fw_size);
     boot_sha256_final(p_ctx, sha256_data);
@@ -712,14 +712,14 @@ void htd_boot_fw_compress_make(boot_update_type_t update_type)
     htd_memset(p_fw_data, 'B', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(boot_firmware_header_t));
-    fw_head->boot_hdr.magic = HTD_BOOT_MAGIC;
+    fw_head->boot_hdr.magic = HTD_BOOTLOADER_MAGIC;
     fw_head->boot_hdr.fw_hdr_size = sizeof(boot_firmware_header_t);
     fw_head->boot_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
     fw_head->boot_hdr.fw_size = fw_size + sizeof(boot_firmware_header_t);
     fw_head->boot_hdr.ver_major = 2;
     // 计算固件 sha256
     p_ctx = boot_sha256_create();
-    temp = HTD_BOOT_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
     boot_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(boot_firmware_header_t) - temp);
     boot_sha256_update(p_ctx, p_fw_data, fw_size);
     boot_sha256_final(p_ctx, sha256_data);
@@ -742,7 +742,7 @@ void htd_boot_fw_compress_make(boot_update_type_t update_type)
     p_hdr->fw_size = compress_data_len + sizeof(boot_header_t);
     // 计算固件 sha256
     p_ctx = boot_sha256_create();
-    temp = HTD_BOOT_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
     boot_sha256_update(p_ctx, ((uint8_t*)p_hdr) + temp, sizeof(boot_header_t) - temp);
     boot_sha256_update(p_ctx, p_compress_data, compress_data_len);
     boot_sha256_final(p_ctx, sha256_data);
@@ -767,7 +767,7 @@ void htd_boot_fw_full_make(void)
 {
     uint32_t temp;
     boot_firmware_header_t *fw_head;
-    // HTD_BOOT_SLOT_A_ADDR 这里写版本A，数据内容全为A
+    // HTD_BOOTLOADER_SLOT_A_ADDR 这里写版本A，数据内容全为A
     uint32_t fw_size = 32*1024 + 3;
     htd_boot_env_t* p_env = htd_boot_env_info_get();
     const boot_flash_handle_t* p_flash = boot_flash_handle_get(p_env->bankA_addr);
@@ -778,7 +778,7 @@ void htd_boot_fw_full_make(void)
     htd_memset(p_fw_data, 'A', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(boot_firmware_header_t));
-    fw_head->boot_hdr.magic = HTD_BOOT_MAGIC;
+    fw_head->boot_hdr.magic = HTD_BOOTLOADER_MAGIC;
     fw_head->boot_hdr.fw_hdr_size = sizeof(boot_firmware_header_t);
     fw_head->boot_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
     fw_head->boot_hdr.fw_size = fw_size + sizeof(boot_firmware_header_t);
@@ -786,7 +786,7 @@ void htd_boot_fw_full_make(void)
     // 计算固件 sha256
     uint8_t sha256_data[32];
     void* p_ctx = boot_sha256_create();
-    temp = HTD_BOOT_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
     boot_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(boot_firmware_header_t) - temp);
     boot_sha256_update(p_ctx, p_fw_data, fw_size);
     boot_sha256_final(p_ctx, sha256_data);
@@ -808,14 +808,14 @@ void htd_boot_fw_full_make(void)
     htd_memset(p_fw_data, 'B', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(boot_firmware_header_t));
-    fw_head->boot_hdr.magic = HTD_BOOT_MAGIC;
+    fw_head->boot_hdr.magic = HTD_BOOTLOADER_MAGIC;
     fw_head->boot_hdr.fw_hdr_size = sizeof(boot_firmware_header_t);
     fw_head->boot_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
     fw_head->boot_hdr.fw_size = fw_size + sizeof(boot_firmware_header_t);
     fw_head->boot_hdr.ver_major = 2;
     // 计算固件 sha256
     p_ctx = boot_sha256_create();
-    temp = HTD_BOOT_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->boot_hdr.verify_code);
     boot_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(boot_firmware_header_t) - temp);
     boot_sha256_update(p_ctx, p_fw_data, fw_size);
     boot_sha256_final(p_ctx, sha256_data);

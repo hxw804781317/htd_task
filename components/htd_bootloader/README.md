@@ -6,20 +6,20 @@
 
 | 宏 | 默认 | 说明 |
 | ---- | ---- | ---- |
-| `HTD_BOOT_ENABLE` | n | 总开关，自动 `select HTD_LIB_USE_MICRO_ECC` |
-| `HTD_BOOT_IN_BOOTLOADER` | y | 当前工程是否为 bootloader |
+| `HTD_BOOTLOADER_ENABLE` | n | 总开关，自动 `select HTD_LIB_USE_MICRO_ECC` |
+| `HTD_BOOTLOADER_IN_BOOTLOADER` | y | 当前工程是否为 bootloader |
 | `HTD_BOOTLOADER_ADDR` / `HTD_BOOTLOADER_SIZE` | 0x8000000 / 0x10000 | bootloader 分区 |
-| `HTD_BOOT_BANKA_ADDR` / `HTD_BOOT_BANKA_SIZE` | 0 / 0x10000 | A 区 |
-| `HTD_BOOT_BANKB_ADDR` / `HTD_BOOT_BANKB_SIZE` | 0 / 0x10000 | B 区 |
-| `HTD_BOOT_CONFIG_ADDR` / `HTD_BOOT_CONFIG_SIZE` | 0 / 0x8000 | 升级状态/配置区 |
-| `HTD_BOOT_OVERWRITE_COPY` / `_SWAP` | copy | 覆盖方式：拷贝到运行区 / A/B 交换 |
-| `HTD_BOOT_SUPPORT_SERIAL` | n | 串口升级 |
-| `HTD_BOOT_SUPPORT_SERIAL_YMODEM` | y（依赖串口） | YModem 协议 |
-| `HTD_BOOT_SUPPORT_COMPRESS_QUICKLZ` / `_FASTLZ` | n | 压缩升级，自动 select 对应库 |
+| `HTD_BOOTLOADER_BANKA_ADDR` / `HTD_BOOTLOADER_BANKA_SIZE` | 0 / 0x10000 | A 区 |
+| `HTD_BOOTLOADER_BANKB_ADDR` / `HTD_BOOTLOADER_BANKB_SIZE` | 0 / 0x10000 | B 区 |
+| `HTD_BOOTLOADER_CONFIG_ADDR` / `HTD_BOOTLOADER_CONFIG_SIZE` | 0 / 0x8000 | 升级状态/配置区 |
+| `HTD_BOOTLOADER_OVERWRITE_COPY` / `_SWAP` | copy | 覆盖方式：拷贝到运行区 / A/B 交换 |
+| `HTD_BOOTLOADER_SUPPORT_SERIAL` | n | 串口升级 |
+| `HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM` | y（依赖串口） | YModem 协议 |
+| `HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ` / `_FASTLZ` | n | 压缩升级，自动 select 对应库 |
 
-串口参数：`HTD_BOOT_SERIAL_NAME`（默认 `uart1`）、TX `0x09`、RX `0x0A`、115200。
+串口参数：`HTD_BOOTLOADER_SERIAL_NAME`（默认 `uart1`）、TX `0x09`、RX `0x0A`、115200。
 
-`HTD_BOOT_IN_BOOTLOADER` 未定义时编译成“应用侧”代码：只保留 `boot_state_update_in_application()` 和配置读写，不包含跳转/搬运逻辑。
+`HTD_BOOTLOADER_IN_BOOTLOADER` 未定义时编译成“应用侧”代码：只保留 `boot_state_update_in_application()` 和配置读写，不包含跳转/搬运逻辑。
 
 ## 2. 固件头
 
@@ -27,7 +27,7 @@
 
 | 字段 | 类型 | 说明 |
 | ---- | ---- | ---- |
-| `magic` | `uint32_t` | `HTD_BOOT_MAGIC`（0xae667182），固件与 boot 必须一致 |
+| `magic` | `uint32_t` | `HTD_BOOTLOADER_MAGIC`（0xae667182），固件与 boot 必须一致 |
 | `verify_code[64]` | `uint8_t` | 私钥对固件 SHA256 的签名，boot 用内置公钥（secp256r1）校验 |
 | `fw_size` | `uint32_t` | 固件大小（含头部），单位字节 |
 | `fw_hdr_size` | `uint16_t` | 头部大小，`sizeof(boot_firmware_header_t)` |
@@ -94,7 +94,7 @@ typedef struct {
     const boot_flash_handle_t* p_flash_fwB;
     uint32_t addrA_src, addrB_src;
     uint32_t addrA_dst, addrB_dst;
-    uint8_t swap_data[HTD_BOOT_OVERWRITE_UNIT];
+    uint8_t swap_data[HTD_BOOTLOADER_OVERWRITE_UNIT];
 } htd_boot_object_t;
 ```
 
@@ -108,7 +108,7 @@ typedef struct {
 
 ## 5. YModem 协议层
 
-只在 `HTD_BOOT_SUPPORT_SERIAL` + `HTD_BOOT_SUPPORT_SERIAL_YMODEM` 打开时编译。
+只在 `HTD_BOOTLOADER_SUPPORT_SERIAL` + `HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM` 打开时编译。
 
 ```c
 typedef struct {
@@ -157,11 +157,11 @@ typedef struct {
 - `example/stm32xxx/stm32f411xx-bootloader` + `stm32f411xx-bootapp`
 - `example/py32xxx/py32F403xx-bootloader` + `py32F403xx-bootapp`
 
-bootapp 工程把 `HTD_BOOT_IN_BOOTLOADER` 关掉，按普通应用编译，但链接地址要落在 A 区。
+bootapp 工程把 `HTD_BOOTLOADER_IN_BOOTLOADER` 关掉，按普通应用编译，但链接地址要落在 A 区。
 
 ## 9. 注意
 
-- 串口 YModem 必须先打开 `HTD_BOOT_SUPPORT_SERIAL`，只开 `HTD_BOOT_SUPPORT_SERIAL_YMODEM` 不生效；
+- 串口 YModem 必须先打开 `HTD_BOOTLOADER_SUPPORT_SERIAL`，只开 `HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM` 不生效；
 - 差分升级（`DIFF`）没有回滚能力，掉电中断后需要重新全量升级；
-- `HTD_BOOT_CONFIG_SIZE` 建议至少 2 个擦除单位（配置区基于 `boot_flashvar` 实现，需要回绕空间）；
+- `HTD_BOOTLOADER_CONFIG_SIZE` 建议至少 2 个擦除单位（配置区基于 `boot_flashvar` 实现，需要回绕空间）；
 - 签名校验依赖 micro-ecc，公钥在 `htd_boot_key.h` 中，换密钥必须同时重刷 boot。
