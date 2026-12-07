@@ -22,12 +22,12 @@ uint32_t htd_time_ms_get(void)
 
 
 #if defined(HTD_BOOT_ENABLE) && 1
-HTD_SECTION(".firmware_header") const boot_firmware_header_t m_header = {
-    .boot_hdr = {
+HTD_SECTION(".firmware_header") const bootloader_firmware_header_t m_header = {
+    .bootloader_hdr = {
         .magic = HTD_BOOT_MAGIC,
         .verify_code = {0},                                         // 需要脚本修改
-        .fw_size = sizeof(boot_firmware_header_t) + 1024*1024,      // 需要脚本修改
-        .fw_hdr_size = sizeof(boot_firmware_header_t),
+        .fw_size = sizeof(bootloader_firmware_header_t) + 1024*1024,      // 需要脚本修改
+        .fw_hdr_size = sizeof(bootloader_firmware_header_t),
         .update_type = BOOT_UPDATE_TYPE_FULL,
         .ver_major = VERSION_MAJOR,
         .ver_minor = VERSION_MINOR,

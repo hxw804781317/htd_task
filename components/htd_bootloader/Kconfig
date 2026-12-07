@@ -7,38 +7,40 @@ if HTD_BOOTLOADER_ENABLE
     config HTD_BOOTLOADER_IN_BOOTLOADER
         bool "This is a bootloader program?"
         default y
-    
+    config HTD_BOOTLOADER_USE_PARTITION
+        bool "bootloader address use partition-table"
+        default y
     config HTD_BOOTLOADER_ADDR
-        depends on (!HTD_PARTITION_ENABLE)
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "bootloader partition address."
         default 0x8000000
     config HTD_BOOTLOADER_SIZE
-        depends on HTD_BOOTLOADER_ADDR
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "bootloader partition size."
         default 0x10000
 
     config HTD_BOOTLOADER_BANKA_ADDR
-        depends on (!HTD_PARTITION_ENABLE)
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "Bank A partition address"
         default 0x00
     config HTD_BOOTLOADER_BANKA_SIZE
-        depends on HTD_BOOTLOADER_BANKA_ADDR
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "Bank A partition size"
         default 0x10000
     config HTD_BOOTLOADER_BANKB_ADDR
-        depends on (!HTD_PARTITION_ENABLE)
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "BANK B partition address"
         default 0x00
     config HTD_BOOTLOADER_BANKB_SIZE
-        depends on HTD_BOOTLOADER_BANKB_ADDR
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "BANK B partition size"
         default 0x10000
     config HTD_BOOTLOADER_CONFIG_ADDR
-        depends on (!HTD_PARTITION_ENABLE)
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "bootloader config address"
         default 0x00
     config HTD_BOOTLOADER_CONFIG_SIZE
-        depends on HTD_BOOTLOADER_CONFIG_ADDR
+        depends on (!HTD_BOOTLOADER_USE_PARTITION)
         hex "bootloader config partition size"
         default 0x8000
                 

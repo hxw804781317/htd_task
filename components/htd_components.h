@@ -34,8 +34,8 @@ extern "C" {
     #include "htd_flash_var.h"
 #endif
 
-#ifdef HTD_BOOT_ENABLE
-    #include "htd_boot_process.h"
+#ifdef HTD_BOOTLOADER_ENABLE
+    #include "htd_bootloader_process.h"
 #endif
 
 #ifdef HTD_AUTHOR_ENABLE

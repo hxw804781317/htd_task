@@ -8,6 +8,8 @@
 
 /* HTD-TASK */
 #define HTD_TASK_ENABLE 1
+#define HTD_TLV_ENABLE 1
+#define HTD_PARTITION_ENABLE 1
 #define HTD_TASK_NONOS 1
 /* HTD_TASK_FREERTOS is not set */
 #define HTD_MEMHEAP_FF_ENABLE 1
@@ -24,19 +26,20 @@
 #define ARCH_ARM_CORTEX_M4 1
 
 /* components config */
-#define HTD_BOOT_ENABLE 1
-/* HTD_BOOT_IN_BOOTLOADER is not set */
-#define HTD_BOOTLOADER_SIZE 0x8000
-#define HTD_BOOTLOADER_ADDR 0x80000000
-#define HTD_BOOT_BANKA_ADDR 0x8010000
-#define HTD_BOOT_BANKA_SIZE 0x30000
-#define HTD_BOOT_BANKB_ADDR 0x8040000
-#define HTD_BOOT_BANKB_SIZE 0x40000
-#define HTD_BOOT_CONFIG_ADDR 0x8008000
-#define HTD_BOOT_CONFIG_SIZE 0x8000
-#define HTD_BOOT_OVERWRITE_COPY 1
-/* HTD_BOOT_OVERWRITE_SWAP is not set */
-/* HTD_BOOT_SUPPORT_SERIAL is not set */
+#define HTD_BOOTLOADER_ENABLE 1
+/* HTD_BOOTLOADER_IN_BOOTLOADER is not set */
+/* HTD_BOOTLOADER_USE_PARTITION is not set */
+#define HTD_BOOTLOADER_ADDR 0x8000000
+#define HTD_BOOTLOADER_SIZE 0x10000
+#define HTD_BOOTLOADER_BANKA_ADDR 0x8010000
+#define HTD_BOOTLOADER_BANKA_SIZE 0x30000
+#define HTD_BOOTLOADER_BANKB_ADDR 0x8040000
+#define HTD_BOOTLOADER_BANKB_SIZE 0x40000
+#define HTD_BOOTLOADER_CONFIG_ADDR 0x8008000
+#define HTD_BOOTLOADER_CONFIG_SIZE 0x8000
+#define HTD_BOOTLOADER_OVERWRITE_COPY 1
+/* HTD_BOOTLOADER_OVERWRITE_SWAP is not set */
+/* HTD_BOOTLOADER_SUPPORT_SERIAL is not set */
 #define HTD_CONSOLE_ENABLE 1
 #define HTD_CONSOLE_NAME "htd"
 #define HTD_CONSOLE_SUPPORT_CMD 1
@@ -49,7 +52,29 @@
 #define HTD_CONSOLE_SERIAL_BAUDRATE 115200
 /* HTD_BUTTON_ENABLE is not set */
 /* HTD_LED_ENABLE is not set */
+/* HTD_FLASH_UTILITY_BOX_ENABLE is not set */
+#define HTD_VFS_ENABLE 1
+#define HTD_VFS_USING_POSIX 1
+#define HTD_VFS_FD_MAX 16
+/* HTD_VFS_USING_ROMFS is not set */
+/* HTD_VFS_USING_RAMFS is not set */
+/* HTD_VFS_USING_SPIFFS is not set */
+/* HTD_VFS_USING_ELM_FATFS is not set */
+/* HTD_VFS_USING_LITTLE_FS is not set */
+/* HTD_ELFDL_ENABLE is not set */
 /* end of components config */
+
+/* Hardware Drivers Config */
+/* HTD_USING_NANDFLASH is not set */
+/* HTD_USING_NORFLASH is not set */
+/* HTD_USING_EEPROM is not set */
+/* HTD_USING_SDCARD is not set */
+/* HTD_SENSOR_USING_BAROMETER is not set */
+/* HTD_SENSOR_USING_GSENSOR is not set */
+/* HTD_SENSOR_USING_6AXIS is not set */
+/* HTD_USING_PIXEL_LED is not set */
+/* HTD_USING_NETWORK_SENSOR is not set */
+/* end of Hardware Drivers Config */
 
 /* external config */
 /* HTD_LIB_USE_EASYTLV is not set */
@@ -83,6 +108,8 @@
 /* BSP_USING_USB_HOST is not set */
 /* BSP_USING_TIM_PWM_OCC is not set */
 /* end of On-chip Peripheral Drivers */
+
+#include "version.h"
 
 #include "htd_config_project.h"
 

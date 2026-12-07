@@ -2,6 +2,12 @@ menu "HTD-TASK"
     config HTD_TASK_ENABLE
         bool
         default y
+    config HTD_TLV_ENABLE
+        bool 
+        default y
+    config HTD_PARTITION_ENABLE
+        bool 
+        default y
     config HTD_TASK_WIN32_SDL2
         depends on SOC_SIMULATOR
         bool 
@@ -17,7 +23,7 @@ menu "HTD-TASK"
         config HTD_TASK_FREERTOS
             select HTD_LIB_USE_FREERTOS
             bool "FreeRTOS" 
-            select HTD_LIB_USE_SEGGER_RTT			
+            select HTD_LIB_USE_SEGGER_RTT           
     endchoice
     config HTD_TASK_THREAD_PRIORITY
         depends on !HTD_TASK_NONOS

@@ -51,33 +51,35 @@ extern "C" {
 #endif
 
 // bootloader 程序地址和大小
-#ifndef HTD_BOOTLOADER_ADDR
-    #define HTD_BOOTLOADER_ADDR             0x8000000
-#endif
-#ifndef HTD_BOOTLOADER_SIZE
-    #define HTD_BOOTLOADER_SIZE             0x8000
-#endif
-// 配置信息地址和大小(至少两个擦除单位), 
-// 如果该地址配置为0xffffffff, 则为 HTD_BOOTLOADER_ADDR 地址最后两个擦除单位
-#ifndef HTD_BOOTLOADER_CONFIG_ADDR
-    #define HTD_BOOTLOADER_CONFIG_ADDR            0x8008000
-#endif
-#ifndef HTD_BOOTLOADER_CONFIG_SIZE
-    #define HTD_BOOTLOADER_CONFIG_SIZE            0x8000
-#endif
-// 主程序区地址和大小
-#ifndef HTD_BOOTLOADER_BANKA_ADDR
-    #define HTD_BOOTLOADER_BANKA_ADDR             0x8010000
-#endif
-#ifndef HTD_BOOTLOADER_BANKA_SIZE
-    #define HTD_BOOTLOADER_BANKA_SIZE             0x20000
-#endif
-// 备份区地址和大小
-#ifndef HTD_BOOTLOADER_BANKB_ADDR
-    #define HTD_BOOTLOADER_BANKB_ADDR             0x8030000
-#endif
-#ifndef HTD_BOOTLOADER_BANKB_SIZE
-    #define HTD_BOOTLOADER_BANKB_SIZE             0x20000
+#ifndef HTD_PARTITION_ENABLE
+    #ifndef HTD_BOOTLOADER_ADDR
+        #define HTD_BOOTLOADER_ADDR             0x8000000
+    #endif
+    #ifndef HTD_BOOTLOADER_SIZE
+        #define HTD_BOOTLOADER_SIZE             0x8000
+    #endif
+    // 配置信息地址和大小(至少两个擦除单位), 
+    // 如果该地址配置为0xffffffff, 则为 HTD_BOOTLOADER_ADDR 地址最后两个擦除单位
+    #ifndef HTD_BOOTLOADER_CONFIG_ADDR
+        #define HTD_BOOTLOADER_CONFIG_ADDR      0x8008000
+    #endif
+    #ifndef HTD_BOOTLOADER_CONFIG_SIZE
+        #define HTD_BOOTLOADER_CONFIG_SIZE      0x8000
+    #endif
+    // 主程序区地址和大小
+    #ifndef HTD_BOOTLOADER_BANKA_ADDR
+        #define HTD_BOOTLOADER_BANKA_ADDR       0x8010000
+    #endif
+    #ifndef HTD_BOOTLOADER_BANKA_SIZE
+        #define HTD_BOOTLOADER_BANKA_SIZE       0x20000
+    #endif
+    // 备份区地址和大小
+    #ifndef HTD_BOOTLOADER_BANKB_ADDR
+        #define HTD_BOOTLOADER_BANKB_ADDR       0x8030000
+    #endif
+    #ifndef HTD_BOOTLOADER_BANKB_SIZE
+        #define HTD_BOOTLOADER_BANKB_SIZE       0x20000
+    #endif
 #endif
 
 // 每次拷贝数据的单位，必须为bankA和bankB擦除大小的公约数
@@ -105,6 +107,9 @@ extern "C" {
 #ifndef htd_memcmp
     #define htd_memcmp(v1, v2, n)           memcmp(v1, v2, n)
 #endif
+#ifndef htd_strlen
+    #define htd_strlen(str)                 strlen(str)
+#endif
 #ifndef htd_malloc
     #define htd_malloc(s)                   malloc(s)
 #endif
@@ -124,11 +129,11 @@ extern "C" {
 
 
 //////////////////////////////////////////////////////////////////////
-#ifndef BOOT_MIN
-    #define BOOT_MIN(x,y)                   (((x)<(y))?(x):(y))
+#ifndef MIN
+    #define MIN(x,y)                        (((x)<(y))?(x):(y))
 #endif
-#ifndef BOOT_MAX
-    #define BOOT_MAX(x,y)                   (((x)>(y))?(x):(y))
+#ifndef MAX
+    #define MAX(x,y)                        (((x)>(y))?(x):(y))
 #endif
 #ifndef IS_POWER_OF_TWO
     #define IS_POWER_OF_TWO(A)              (((A) != 0) && ((((A) - 1) & (A)) == 0))
@@ -157,27 +162,27 @@ extern "C" {
 
 //////////////////////////////////////////////////////////////////////
 // @brief 校验值
-uint8_t boot_checksum_get(const uint8_t* p_buff, uint16_t buff_len);
+uint8_t bootloader_checksum_get(const uint8_t* p_buff, uint16_t buff_len);
 // @brief 计算 CRC 校验和
 uint16_t htd_ymodem_crc16(const uint8_t* p_data, uint32_t data_len);
 
 
 // @brief 初始化 sha256;
-void* boot_sha256_create(void);
+void* bootloader_sha256_create(void);
 // @brief 更新 sha256
-void boot_sha256_update(void *p_ctx, const uint8_t* p_data, uint32_t data_len);
+void bootloader_sha256_update(void *p_ctx, const uint8_t* p_data, uint32_t data_len);
 // @brief 获取 sha256 结果，同时销毁 p_ctx
-void boot_sha256_final(void *p_ctx, uint8_t output[32]);
+void bootloader_sha256_final(void *p_ctx, uint8_t output[32]);
 
 
 // @brief 通过私钥 p_skey 对 p_data 数值进行 ECDSA 签名
-bool boot_secp256r1_sign(const uint8_t* p_skey, uint8_t const * p_data, uint32_t data_len, uint8_t* p_out_signa);
+bool bootloader_secp256r1_sign(const uint8_t* p_skey, uint8_t const * p_data, uint32_t data_len, uint8_t* p_out_signa);
 // @brief 通过公钥 p_pkey 校验 ECDSA 签名
-bool boot_secp256r1_verify(uint8_t const *p_pkey, uint8_t const * p_data, uint32_t data_len, uint8_t const *p_signa);
+bool bootloader_secp256r1_verify(uint8_t const *p_pkey, uint8_t const * p_data, uint32_t data_len, uint8_t const *p_signa);
 
 
 // @brief 获取系统时间
-uint32_t boot_start_ms_get(void);
+uint32_t bootloader_start_ms_get(void);
 
 
 
@@ -187,19 +192,19 @@ typedef struct {
     int32_t (*write_handle)(uint32_t addr, const uint8_t* p_data, uint32_t data_len);
     int32_t (*erase_handle)(uint32_t addr, size_t size);
     uint32_t (*erase_unit_get_handle)(uint32_t addr);
-}boot_flash_handle_t;
+}bootloader_flash_handle_t;
 // @brief 获取flash操作句柄
-const boot_flash_handle_t* boot_flash_handle_get(uint32_t addr);
+const bootloader_flash_handle_t* bootloader_flash_handle_get(uint32_t addr);
 
 
 // @brief 从 flash 中读取数据, 返回读取到的数据长度
-int32_t boot_flash_read(const boot_flash_handle_t* p_flash, uint32_t addr, uint8_t* p_data, uint32_t data_len);
+int32_t bootloader_flash_read(const bootloader_flash_handle_t* p_flash, uint32_t addr, uint8_t* p_data, uint32_t data_len);
 // @brief 写数据到flash中，返回写入的数据长度
-int32_t boot_flash_write(const boot_flash_handle_t* p_flash, uint32_t addr, const uint8_t* p_data, uint32_t data_len);
+int32_t bootloader_flash_write(const bootloader_flash_handle_t* p_flash, uint32_t addr, const uint8_t* p_data, uint32_t data_len);
 // @brief 擦除一页数据, 成功返回0，失败返回对应的错误码
-int32_t boot_flash_erase(const boot_flash_handle_t* p_flash, uint32_t addr, uint32_t size);
+int32_t bootloader_flash_erase(const bootloader_flash_handle_t* p_flash, uint32_t addr, uint32_t size);
 // @brief 获取擦除单位
-uint32_t boot_flash_erase_unit_get(const boot_flash_handle_t* p_flash, uint32_t addr);
+uint32_t bootloader_flash_erase_unit_get(const bootloader_flash_handle_t* p_flash, uint32_t addr);
 
 
 
@@ -207,16 +212,16 @@ uint32_t boot_flash_erase_unit_get(const boot_flash_handle_t* p_flash, uint32_t 
 
 
 //////////////////////////////////////////////////////////////////////
-typedef void* boot_serial_t;
+typedef void* bootloader_serial_t;
 
 // @brief 打开串口
-boot_serial_t boot_serial_open(void);
+bootloader_serial_t bootloader_serial_open(void);
 // @brief 读取串口数据
-int32_t boot_serial_read(boot_serial_t p_handle, uint8_t* p_data, uint32_t data_len, uint32_t timeout_ms);
+int32_t bootloader_serial_read(bootloader_serial_t p_handle, uint8_t* p_data, uint32_t data_len, uint32_t timeout_ms);
 // @brief 发送串口数据
-int32_t boot_serial_write(boot_serial_t p_handle, const uint8_t* p_data, uint32_t data_len);
+int32_t bootloader_serial_write(bootloader_serial_t p_handle, const uint8_t* p_data, uint32_t data_len);
 // @brief 关闭串口
-void boot_serial_close(boot_serial_t p_handle);
+void bootloader_serial_close(bootloader_serial_t p_handle);
 
 
 

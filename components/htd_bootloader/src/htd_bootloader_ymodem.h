@@ -64,7 +64,7 @@ typedef struct {
     ymodem_evt_notify_t evt_notify_handle;
     uint8_t recv_data[1024+5];
     ymodem_state_t state;
-    boot_update_type_t update_type;
+    bootloader_update_type_t update_type;
     void* p_dev;
 } ymodem_ctx_t;
 

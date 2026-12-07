@@ -10,16 +10,16 @@
 //////////////////////////////////////////////////////////////////////
 #if defined(HTD_BOOTLOADER_IN_BOOTLOADER)
 // @brief 保存解压进度
-static int32_t boot_config_decompress_progress_set(htd_boot_object_t* p_object, uint32_t rd_offset, uint32_t wr_offset)
+static int32_t bootloader_config_decompress_progress_set(bootloader_object_t* p_object, uint32_t rd_offset, uint32_t wr_offset)
 {
-    boot_info_t boot_config;
-    boot_config_get(&boot_config);
-    boot_config.offset = rd_offset;
-    boot_config.offset1 = wr_offset;
-    boot_config.state = BOOT_STATE_DECOMPRESS;
-    boot_config.start_addr = p_object->fwB_download_addr;
-    boot_config.size = p_object->fwB_size;
-    return boot_config_set(&boot_config);
+    bootloader_info_t bootloader_config;
+    bootloader_config_get(&bootloader_config);
+    bootloader_config.offset = rd_offset;
+    bootloader_config.offset1 = wr_offset;
+    bootloader_config.state = BOOT_STATE_DECOMPRESS;
+    bootloader_config.start_addr = p_object->fwB_download_addr;
+    bootloader_config.size = p_object->fwB_size;
+    return bootloader_config_set(&bootloader_config);
 }
 #endif /*defined(HTD_BOOTLOADER_IN_BOOTLOADER)*/
 
@@ -29,29 +29,29 @@ static int32_t boot_config_decompress_progress_set(htd_boot_object_t* p_object, 
 #include "quicklz.h"
 
 // @brief quicklz 解压
-bool boot_decompress_quicklz(htd_boot_object_t* p_object)
+bool bootloader_decompress_quicklz(bootloader_object_t* p_object)
 {
-    boot_state_t state = boot_config_state_get();
+    bootloader_state_t state = bootloader_config_state_get();
     if (state != BOOT_STATE_DECOMPRESS && state != BOOT_STATE_DOWNLOAD_FINISH) {
         return false;
     }
 
     // 恢复进度
-    boot_info_t boot_config;
-    uint32_t rd_offset = sizeof(boot_header_t);
+    bootloader_info_t bootloader_config;
+    uint32_t rd_offset = sizeof(bootloader_header_t);
     uint32_t wr_offset = p_object->fwB_offset;
-    boot_config_get(&boot_config);
-    if (boot_config.offset > rd_offset) {
-        rd_offset = boot_config.offset;
-        wr_offset = boot_config.offset1;
-        p_object->fwB_size = boot_config.size;
-        p_object->fwB_download_addr = boot_config.start_addr;
+    bootloader_config_get(&bootloader_config);
+    if (bootloader_config.offset > rd_offset) {
+        rd_offset = bootloader_config.offset;
+        wr_offset = bootloader_config.offset1;
+        p_object->fwB_size = bootloader_config.size;
+        p_object->fwB_download_addr = bootloader_config.start_addr;
     } 
     p_object->addrB_src = rd_offset + p_object->fwB_download_addr;
     p_object->addrB_dst = wr_offset + p_object->p_env->bankB_addr;
     
     // 打开覆盖的位置
-    const boot_flash_handle_t * p_flash = boot_flash_handle_get(p_object->fwB_download_addr);
+    const bootloader_flash_handle_t * p_flash = bootloader_flash_handle_get(p_object->fwB_download_addr);
     ASSERT(p_flash);
     // 申请内存
     uint8_t *de_buff = (uint8_t*)htd_malloc(BOOT_DECOMPRESS_BUFFER_SIZE);
@@ -66,7 +66,7 @@ bool boot_decompress_quicklz(htd_boot_object_t* p_object)
     uint32_t opt_size;
     while (rd_offset < p_object->fwB_size) {
         // 读取块头部大小
-        boot_flash_read(p_object->p_flash_fwB, p_object->addrB_src, (uint8_t*)&opt_size, sizeof(uint32_t));
+        bootloader_flash_read(p_object->p_flash_fwB, p_object->addrB_src, (uint8_t*)&opt_size, sizeof(uint32_t));
         rd_offset += sizeof(uint32_t);
         p_object->addrB_src += sizeof(uint32_t);
         if (opt_size > BOOT_COMPRESS_BUFFER_SIZE + BOOT_COMPRESS_BUFFER_PADDING) {
@@ -78,20 +78,20 @@ bool boot_decompress_quicklz(htd_boot_object_t* p_object)
         // 读取数据块
         print_debug("rd_offset=%d, opt_size=0x%08x", rd_offset, opt_size);
         htd_memset(rd_buff, 0, BOOT_COMPRESS_BUFFER_SIZE + BOOT_COMPRESS_BUFFER_PADDING);
-        boot_flash_read(p_object->p_flash_fwB, p_object->addrB_src, rd_buff, opt_size);
+        bootloader_flash_read(p_object->p_flash_fwB, p_object->addrB_src, rd_buff, opt_size);
         rd_offset += opt_size;
         p_object->addrB_src += opt_size;
         
         // 解压数据块，并将解压后的数据块存储到 flash 中
         htd_memset(de_buff, 0, BOOT_DECOMPRESS_BUFFER_SIZE);
         opt_size = qlz_decompress((const char *)rd_buff, de_buff, p_decompress);
-        boot_flash_erase(p_flash, p_object->addrB_dst, opt_size);
+        bootloader_flash_erase(p_flash, p_object->addrB_dst, opt_size);
         print_debug("wr_offset=0x%08x", wr_offset);
-        boot_flash_write(p_flash, p_object->addrB_dst, de_buff, opt_size);
+        bootloader_flash_write(p_flash, p_object->addrB_dst, de_buff, opt_size);
         wr_offset += opt_size;
         p_object->addrB_dst += opt_size;
         // 保存解压进度
-        boot_config_decompress_progress_set(p_object, rd_offset, wr_offset);
+        bootloader_config_decompress_progress_set(p_object, rd_offset, wr_offset);
     }
 
     htd_free(de_buff);
@@ -106,29 +106,29 @@ bool boot_decompress_quicklz(htd_boot_object_t* p_object)
 #include "fastlz.h"
 
 // @brief quicklz 解压
-bool boot_decompress_fastlz(htd_boot_object_t* p_object)
+bool bootloader_decompress_fastlz(bootloader_object_t* p_object)
 {
-    boot_state_t state = boot_config_state_get();
+    bootloader_state_t state = bootloader_config_state_get();
     if (state != BOOT_STATE_DECOMPRESS && state != BOOT_STATE_DOWNLOAD_FINISH) {
         return false;
     }
 
     // 恢复进度
-    boot_info_t boot_config;
-    uint32_t rd_offset = sizeof(boot_header_t);
+    bootloader_info_t bootloader_config;
+    uint32_t rd_offset = sizeof(bootloader_header_t);
     uint32_t wr_offset = p_object->fwB_offset;
-    boot_config_get(&boot_config);
-    if (boot_config.offset > rd_offset) {
-        rd_offset = boot_config.offset;
-        wr_offset = boot_config.offset1;
-        p_object->fwB_size = boot_config.size;
-        p_object->fwB_download_addr = boot_config.start_addr;
+    bootloader_config_get(&bootloader_config);
+    if (bootloader_config.offset > rd_offset) {
+        rd_offset = bootloader_config.offset;
+        wr_offset = bootloader_config.offset1;
+        p_object->fwB_size = bootloader_config.size;
+        p_object->fwB_download_addr = bootloader_config.start_addr;
     }
     p_object->addrB_src = rd_offset + p_object->fwB_download_addr;
     p_object->addrB_dst = wr_offset + p_object->p_env->bankB_addr;
     
     // 打开覆盖的位置
-    const boot_flash_handle_t * p_flash = boot_flash_handle_get(p_object->fwB_download_addr);
+    const bootloader_flash_handle_t * p_flash = bootloader_flash_handle_get(p_object->fwB_download_addr);
     ASSERT(p_flash);
     // 申请内存
     uint8_t *de_buff = (uint8_t*)htd_malloc(BOOT_DECOMPRESS_BUFFER_SIZE);
@@ -140,7 +140,7 @@ bool boot_decompress_fastlz(htd_boot_object_t* p_object)
     uint32_t opt_size;
     while (rd_offset < p_object->fwB_size) {
         // 读取块头部大小
-        boot_flash_read(p_object->p_flash_fwB, p_object->addrB_src, (uint8_t*)&opt_size, sizeof(uint32_t));
+        bootloader_flash_read(p_object->p_flash_fwB, p_object->addrB_src, (uint8_t*)&opt_size, sizeof(uint32_t));
         print_debug("rd_offset=0x%08x, wr_offset=0x%08x, opt_size=0x%08x", rd_offset, wr_offset, opt_size);
         p_object->addrB_src += sizeof(uint32_t);
         rd_offset += sizeof(uint32_t);
@@ -151,19 +151,19 @@ bool boot_decompress_fastlz(htd_boot_object_t* p_object)
         }
         // 读取数据块
         htd_memset(rd_buff, 0, BOOT_COMPRESS_BUFFER_SIZE + BOOT_COMPRESS_BUFFER_PADDING);
-        boot_flash_read(p_object->p_flash_fwB, p_object->addrB_src, rd_buff, opt_size);
+        bootloader_flash_read(p_object->p_flash_fwB, p_object->addrB_src, rd_buff, opt_size);
         p_object->addrB_src += opt_size;
         rd_offset += opt_size;
         
         // 解压数据块，并将解压后的数据块存储到 flash 中
         htd_memset(de_buff, 0, BOOT_DECOMPRESS_BUFFER_SIZE);
         opt_size = fastlz_decompress(rd_buff, opt_size, de_buff, BOOT_DECOMPRESS_BUFFER_SIZE);
-        boot_flash_erase(p_flash, p_object->addrB_dst, opt_size);
-        boot_flash_write(p_flash, p_object->addrB_dst, de_buff, opt_size);
+        bootloader_flash_erase(p_flash, p_object->addrB_dst, opt_size);
+        bootloader_flash_write(p_flash, p_object->addrB_dst, de_buff, opt_size);
         wr_offset += opt_size;
         p_object->addrB_dst += opt_size;
         // 保存解压进度
-        boot_config_decompress_progress_set(p_object, rd_offset, wr_offset);
+        bootloader_config_decompress_progress_set(p_object, rd_offset, wr_offset);
     }
 
     htd_free(de_buff);
@@ -174,16 +174,16 @@ bool boot_decompress_fastlz(htd_boot_object_t* p_object)
 #endif
 
 // @brief 解压
-bool boot_decompress(htd_boot_object_t* p_object)
+bool bootloader_decompress(bootloader_object_t* p_object)
 {
 #if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ)
-    if (boot_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_FASTLZ) {
-        return boot_decompress_fastlz(p_object);
+    if (bootloader_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_FASTLZ) {
+        return bootloader_decompress_fastlz(p_object);
     }
 #endif
 #if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ)
-    if (boot_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ) {
-        return boot_decompress_quicklz(p_object);
+    if (bootloader_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ) {
+        return bootloader_decompress_quicklz(p_object);
     }
 #endif /*defined(HTD_BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ)*/
     return false;

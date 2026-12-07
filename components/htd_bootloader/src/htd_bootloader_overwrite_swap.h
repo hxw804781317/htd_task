@@ -16,9 +16,9 @@ extern "C" {
 
 
 // @brief 数据交换
-void boot_overwrite(htd_boot_object_t* p_object);
+void bootloader_overwrite(bootloader_object_t* p_object);
 // @brief 数据回滚，回滚都是从 B->A 搬数据
-void boot_rollback(htd_boot_object_t* p_object);
+void bootloader_rollback(bootloader_object_t* p_object);
 
 
 #ifdef __cplusplus

@@ -87,7 +87,7 @@ static int32_t ymodem_handshake(ymodem_ctx_t* p_ctx, uint32_t timeout_ms)
     // 首包：数据检查, 包头和包头反码
     if (p_ctx->recv_data[0] != 0 || p_ctx->recv_data[1] != 0xFF) {
         print_error("seq error. %02x,%02x", p_ctx->recv_data[0], p_ctx->recv_data[1]);
-        return -YMODEM_ERR_SEQ;
+        return YMODEM_ERR_SEQ;
     }
     uint16_t recv_crc = (uint16_t)(p_ctx->recv_data[data_sz-2] << 8) | p_ctx->recv_data[data_sz-1];
     if (recv_crc != htd_ymodem_crc16(&p_ctx->recv_data[2], data_sz-4)) {
@@ -131,7 +131,7 @@ static int32_t ymodem_request_data(ymodem_ctx_t *p_ctx, uint32_t data_sz, ymodem
     // 检查数据
     if ((p_ctx->recv_data[0] + p_ctx->recv_data[1]) != 0xFF) {
         print_error("seq error. %02x,%02x", p_ctx->recv_data[0], p_ctx->recv_data[1]);
-        return -YMODEM_ERR_SEQ;
+        return YMODEM_ERR_SEQ;
     }
     uint16_t recv_crc = (uint16_t)(p_ctx->recv_data[recv_size-2] << 8) | p_ctx->recv_data[recv_size-1];
     if (recv_crc != htd_ymodem_crc16(&p_ctx->recv_data[2], data_sz)) {
@@ -217,7 +217,7 @@ static int32_t ymodem_cmd_finishing(ymodem_ctx_t *p_ctx, uint32_t timeout_ms)
     // 检查数据
     if (p_ctx->recv_data[0] != 0 || p_ctx->recv_data[1] != 0xFF) {
         print_error("seq error. 0x%02x, 0x%02x", p_ctx->recv_data[0], p_ctx->recv_data[1]);
-        return -YMODEM_ERR_SEQ;
+        return YMODEM_ERR_SEQ;
     }
     uint16_t recv_crc = (uint16_t)(p_ctx->recv_data[data_sz-2] << 8) | p_ctx->recv_data[data_sz-1];
     if (recv_crc != htd_ymodem_crc16(&p_ctx->recv_data[2], data_sz-4)) {
@@ -274,7 +274,12 @@ bool htd_ymodem_process(ymodem_ctx_t* p_ctx, uint32_t timeout_ms)
         }
         
     } else if (p_ctx->state == YMODEM_STATE_FINISHING) {
-        ymodem_cmd_finishing(p_ctx, timeout_ms);
+        if (YMODEM_ERR_OK != ymodem_cmd_finishing(p_ctx, timeout_ms)) {
+            print_error("finishing failed.");
+            p_ctx->state = YMODEM_STATE_NONE;
+            ymodem_rx_flush(p_ctx);
+            return false;
+        }
         if (p_ctx->state == YMODEM_STATE_NONE) {
             return false;
         }
@@ -294,12 +299,22 @@ bool htd_ymodem_is_linked(ymodem_ctx_t* p_ctx)
 // @brief 获取文件名字和文件长度
 const char* htd_ymodem_fileinfo_get(const uint8_t* p_param, uint32_t param_len, uint32_t* filesize)
 {
+    ASSERT(p_param);
+    ASSERT(param_len > 0);
+
     const char* p_filename = (const char*)p_param;
-    uint32_t len = strlen(p_filename);
-    p_param += len + 1;
+    uint32_t name_len = htd_strlen(p_filename);
+    if (name_len >= param_len) {
+        print_error("file name not terminated. param_len=%u", param_len);
+        return NULL;
+    }
+    p_param += name_len + 1;
     
     uint32_t size = 0;
     while (p_param[0]) {
+        if (p_param[0] < '0' || p_param[0] > '9') {
+            break;
+        }
         size *= 10;
         size += p_param[0] - '0';
         p_param++;

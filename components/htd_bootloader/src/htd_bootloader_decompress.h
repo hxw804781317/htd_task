@@ -20,10 +20,10 @@ extern "C" {
 
 
 // @brief quicklz 解压
-bool boot_decompress_quicklz(htd_boot_object_t* p_object);
+bool bootloader_decompress_quicklz(bootloader_object_t* p_object);
 
 // @brief 解压
-bool boot_decompress(htd_boot_object_t* p_object);
+bool bootloader_decompress(bootloader_object_t* p_object);
 
 #ifdef __cplusplus
 }

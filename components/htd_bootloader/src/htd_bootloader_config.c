@@ -28,7 +28,7 @@ const static uint32_t m_flashvar_index_max = 0xfffffff8;
 
 
 // @brief 内存页剩余多少字节
-static uint32_t boot_flash_page_remain_len(uint32_t addr, uint32_t erase_unit)
+static uint32_t bootloader_flash_page_remain_len(uint32_t addr, uint32_t erase_unit)
 {
     return (erase_unit - (addr & (erase_unit - 1)));
 }
@@ -59,10 +59,10 @@ static bool flashvar_addr_assert(uint32_t start, uint32_t end, uint32_t erase_un
 }
 
 // @brief 从 addr 开始(按环形)找下一个空白槽位, 跳过残渣/已写记录
-static uint32_t flashvar_waddr_find(boot_flashvar_t* p_var, uint32_t addr)
+static uint32_t flashvar_waddr_find(bootloader_flashvar_t* p_var, uint32_t addr)
 {
     flashvar_head_t head;
-    const boot_flash_handle_t* p_flash = p_var->p_flash;
+    const bootloader_flash_handle_t* p_flash = p_var->p_flash;
     uint32_t guard = (p_var->end - p_var->start) / FLASHVAR_ALIGN(1) + 2;
     uint32_t begin;
 
@@ -72,7 +72,7 @@ static uint32_t flashvar_waddr_find(boot_flashvar_t* p_var, uint32_t addr)
     begin = addr;
     while (guard--) {
         htd_memset(&head, 0xff, sizeof(flashvar_head_t));
-        boot_flash_read(p_flash, addr, (uint8_t*)&head, sizeof(flashvar_head_t));
+        bootloader_flash_read(p_flash, addr, (uint8_t*)&head, sizeof(flashvar_head_t));
         if (head.magic == 0xff && head.len == 0xffff && head.crc == 0xff && head.index == 0xffffffff) {
             return addr;
         }
@@ -96,7 +96,7 @@ static uint32_t flashvar_waddr_find(boot_flashvar_t* p_var, uint32_t addr)
 }
 
 // @brief 检查数据, 同时算出下次可写地址(从最新记录末尾往后找第一个空白)
-static void flashvar_data_check(boot_flashvar_t* p_var)
+static void flashvar_data_check(bootloader_flashvar_t* p_var)
 {
     flashvar_head_t head;
     uint8_t data[BOOT_FLASHVAR_MAX_SIZE];
@@ -104,11 +104,11 @@ static void flashvar_data_check(boot_flashvar_t* p_var)
     // 获取最新的地址
     uint32_t addr = p_var->start;
     uint32_t wend = FLASHVAR_INVALID_ADDR;                  // 最新记录的末尾
-    const boot_flash_handle_t* p_flash = p_var->p_flash;
+    const bootloader_flash_handle_t* p_flash = p_var->p_flash;
     while (addr + sizeof(flashvar_head_t) < p_var->end) {
         // 先读取头部
         htd_memset(&head, 0xff, sizeof(flashvar_head_t));
-        boot_flash_read(p_flash, addr, (uint8_t*)&head, sizeof(flashvar_head_t));
+        bootloader_flash_read(p_flash, addr, (uint8_t*)&head, sizeof(flashvar_head_t));
         if (head.magic == 0xff && head.len == 0xffff && head.crc == 0xff && head.index == 0xffffffff) {
             if (IS_ERASE_ADDR(addr, p_var->erase_unit)) {
                 // 页首就是空白: 整页跳过
@@ -128,8 +128,8 @@ static void flashvar_data_check(boot_flashvar_t* p_var)
         
         // 读取数据(按 8 字节补齐读, 尾部多读几个 0xff 不影响 crc)
         htd_memset(data, 0xff, FLASHVAR_ALIGN(head.len));
-        boot_flash_read(p_flash, addr + sizeof(flashvar_head_t), data, FLASHVAR_ALIGN(head.len));
-        if (boot_checksum_get(data, head.len) != head.crc) {
+        bootloader_flash_read(p_flash, addr + sizeof(flashvar_head_t), data, FLASHVAR_ALIGN(head.len));
+        if (bootloader_checksum_get(data, head.len) != head.crc) {
             // 掉电写坏/写了一半的记录: 整条越过
             print_debug("var checksum failed. addr=%08x, len=%d", addr, head.len);
             addr += sizeof(flashvar_head_t) + FLASHVAR_ALIGN(head.len);
@@ -151,7 +151,7 @@ static void flashvar_data_check(boot_flashvar_t* p_var)
         p_var->index = 0;
         p_var->var_len = 0;
         p_var->var_waddr = p_var->start;
-        boot_flash_erase(p_flash, p_var->var_addr, p_var->erase_unit);
+        bootloader_flash_erase(p_flash, p_var->var_addr, p_var->erase_unit);
     } else {
         // 从最新记录末尾开始找空白, 掉电残渣/已写记录整条越过(环形)
         p_var->var_waddr = flashvar_waddr_find(p_var, wend);
@@ -159,16 +159,16 @@ static void flashvar_data_check(boot_flashvar_t* p_var)
 }
 
 // @brief 初始化参数
-static int32_t boot_flashvar_init(boot_flashvar_t* p_var, uint32_t start, uint32_t end)
+static int32_t bootloader_flashvar_init(bootloader_flashvar_t* p_var, uint32_t start, uint32_t end)
 {
     ASSERT(p_var);
-    const boot_flash_handle_t* p_flash = boot_flash_handle_get(start);
-    uint32_t erase_unit = boot_flash_erase_unit_get(p_flash, start);
+    const bootloader_flash_handle_t* p_flash = bootloader_flash_handle_get(start);
+    uint32_t erase_unit = bootloader_flash_erase_unit_get(p_flash, start);
     if (!flashvar_addr_assert(start, end, erase_unit)) {
         return (-ERROR_CODE_INVALID_PARAM);
     }
     
-    htd_memset(p_var, 0, sizeof(boot_flashvar_t));
+    htd_memset(p_var, 0, sizeof(bootloader_flashvar_t));
     p_var->p_flash = p_flash;
     p_var->var_addr = FLASHVAR_INVALID_ADDR;
     p_var->start = start;
@@ -181,38 +181,38 @@ static int32_t boot_flashvar_init(boot_flashvar_t* p_var, uint32_t start, uint32
 }
 
 // @brief 去初始化
-static int32_t boot_flashvar_deinit(boot_flashvar_t* p_var)
+static int32_t bootloader_flashvar_deinit(bootloader_flashvar_t* p_var)
 {
     if (p_var) {
-        htd_memset(p_var, 0, sizeof(boot_flashvar_t));
+        htd_memset(p_var, 0, sizeof(bootloader_flashvar_t));
     }
     return ERROR_CODE_SUCCESS;
 }
 
 // @brief 判断是否已经初始化
-static bool boot_flashvar_is_init(boot_flashvar_t* p_var)
+static bool bootloader_flashvar_is_init(bootloader_flashvar_t* p_var)
 {
     return (p_var->init_flag == m_flashvar_init_flag);
 }
 
 // @brief 更新变量值, 成功返回写入的数据长度，失败返回对应的错误码(负值)
-int32_t boot_flashvar_set(boot_flashvar_t* p_var, const void* p_buff, uint16_t buff_len)
+int32_t bootloader_flashvar_set(bootloader_flashvar_t* p_var, const void* p_buff, uint16_t buff_len)
 {
     ASSERT(p_var);
     ASSERT(p_var->init_flag == m_flashvar_init_flag);
     ASSERT(p_buff);
     if (p_buff == NULL || buff_len == 0 || buff_len + sizeof(flashvar_head_t) > BOOT_FLASHVAR_MAX_SIZE) {
-        return ERROR_CODE_INVALID_PARAM;
+        return -ERROR_CODE_INVALID_PARAM;
     }
     
-    const boot_flash_handle_t* p_flash = p_var->p_flash;
+    const bootloader_flash_handle_t* p_flash = p_var->p_flash;
     uint32_t addr = p_var->var_waddr;
     if (addr < p_var->start || addr >= p_var->end) {
         addr = p_var->start;                        // 越界(整片写满)时从头开始
     }
     uint16_t align_len = FLASHVAR_ALIGN(buff_len);
     // 当前页已经不够写，跳到下一页
-    uint16_t remained_len = boot_flash_page_remain_len(addr, p_var->erase_unit);
+    uint16_t remained_len = bootloader_flash_page_remain_len(addr, p_var->erase_unit);
     if (remained_len < align_len + sizeof(flashvar_head_t)) {
         addr += remained_len;
         if (addr >= p_var->end) {
@@ -221,8 +221,13 @@ int32_t boot_flashvar_set(boot_flashvar_t* p_var, const void* p_buff, uint16_t b
     }
 
     // 擦除内存页
+    int32_t ret;
     if (ERASE_ADDR(addr, p_var->erase_unit) != ERASE_ADDR(p_var->var_addr, p_var->erase_unit)) {
-        boot_flash_erase(p_flash, ERASE_ADDR(addr, p_var->erase_unit), p_var->erase_unit);
+        ret = bootloader_flash_erase(p_flash, ERASE_ADDR(addr, p_var->erase_unit), p_var->erase_unit);
+        if (ret != ERROR_CODE_SUCCESS) {
+            print_error("flash erase failed. ret=%d, addr=0x%08x", ret, ERASE_ADDR(addr, p_var->erase_unit));
+            return ret;
+        }
     }
 
     uint8_t data[BOOT_FLASHVAR_MAX_SIZE];
@@ -230,15 +235,15 @@ int32_t boot_flashvar_set(boot_flashvar_t* p_var, const void* p_buff, uint16_t b
     // 写入头部数据
     htd_memset(data, 0xff, sizeof(data));
     p_head->magic = FLASHVAR_MAGIC;
-    p_head->crc = boot_checksum_get(p_buff, buff_len);
+    p_head->crc = bootloader_checksum_get(p_buff, buff_len);
     p_head->len = buff_len;
     p_head->index = p_var->index + 1;
     htd_memcpy(&data[sizeof(flashvar_head_t)], p_buff, buff_len);
     // 写入数据
-    int32_t ret = boot_flash_write(p_flash, addr, data, sizeof(flashvar_head_t) + align_len);
-    if (ret != ERROR_CODE_SUCCESS) {
+    ret = bootloader_flash_write(p_flash, addr, data, sizeof(flashvar_head_t) + align_len);
+    if (ret != (int32_t)(sizeof(flashvar_head_t) + align_len)) {
         print_error("hal flash write failed. ret=%d, addr=0x%08x", ret, addr);
-        return ret;
+        return (ret < 0) ? ret : -ERROR_CODE_FAILED;
     }
     p_var->index++;
     p_var->var_len = buff_len;
@@ -254,7 +259,7 @@ int32_t boot_flashvar_set(boot_flashvar_t* p_var, const void* p_buff, uint16_t b
 }
 
 // @brief 读取变量值, 成功返回读取到的数据长度，失败返回对应的错误码(负值)
-int32_t boot_flashvar_get(boot_flashvar_t* p_var, void* p_buff, uint16_t buff_size)
+int32_t bootloader_flashvar_get(bootloader_flashvar_t* p_var, void* p_buff, uint16_t buff_size)
 {
     ASSERT(p_var);
     ASSERT(p_var->init_flag == m_flashvar_init_flag);
@@ -263,32 +268,32 @@ int32_t boot_flashvar_get(boot_flashvar_t* p_var, void* p_buff, uint16_t buff_si
     // 没有数据
     if (p_var->var_len == 0) {
         print_error("flash var not find. var_len=%d, start=%08x", p_var->var_len, p_var->start);
-        return ERROR_CODE_NOT_FOUND;
+        return -ERROR_CODE_NOT_FOUND;
     }
     if (p_var->var_len > buff_size) {
         print_error("flash var buffer too small. var_len=%d->%d", p_var->var_len, buff_size);
-        return ERROR_CODE_INVALID_PARAM;
+        return -ERROR_CODE_INVALID_PARAM;
     }
     
     flashvar_head_t head;
     uint32_t addr = p_var->var_addr;
-    const boot_flash_handle_t* p_flash = p_var->p_flash;
+    const bootloader_flash_handle_t* p_flash = p_var->p_flash;
     
     // 读取头部数据
-    boot_flash_read(p_flash, addr, (uint8_t*)&head, sizeof(flashvar_head_t));
+    bootloader_flash_read(p_flash, addr, (uint8_t*)&head, sizeof(flashvar_head_t));
     if (head.magic != FLASHVAR_MAGIC || head.len != p_var->var_len) {
         print_error("flash read failed. var_len=%d->%d", p_var->var_len, head.len);
-        return ERROR_CODE_INVALID_DATA;
+        return -ERROR_CODE_INVALID_DATA;
         
     }
     addr += sizeof(flashvar_head_t);
     
     // 读取数据内容
     uint8_t data[BOOT_FLASHVAR_MAX_SIZE];
-    boot_flash_read(p_flash, addr, data, FLASHVAR_ALIGN(head.len));
-    if (head.crc != boot_checksum_get(data, head.len)) {
+    bootloader_flash_read(p_flash, addr, data, FLASHVAR_ALIGN(head.len));
+    if (head.crc != bootloader_checksum_get(data, head.len)) {
         print_error("flash read failed. head.len=%d, crc=%d, var_len=%d, addr=%u", head.len, head.crc, p_var->var_len, addr);
-        return ERROR_CODE_INVALID_DATA;
+        return -ERROR_CODE_INVALID_DATA;
     }
     htd_memcpy(p_buff, data, head.len);
     //print_debug("read data. addr=%08x, buff_size=%d, len=%d", addr, buff_size, head.len);
@@ -298,35 +303,35 @@ int32_t boot_flashvar_get(boot_flashvar_t* p_var, void* p_buff, uint16_t buff_si
 
 
 //////////////////////////////////////////////////////////////////////
-static boot_flashvar_t m_ftl_var_boot_config;
-static boot_info_t m_boot_info;
+static bootloader_flashvar_t m_bootloader_flashvar_config;
+static bootloader_info_t m_bootloader_info;
 
 
 // @brief 初始化 boot 配置信息，成功返回 true
-bool boot_config_init(void)
+bool bootloader_config_init(void)
 {
-    if (boot_flashvar_is_init(&m_ftl_var_boot_config)) {
+    if (bootloader_flashvar_is_init(&m_bootloader_flashvar_config)) {
         return true;
     }
 
     uint32_t erase_unit;
     uint32_t start_addr = HTD_BOOTLOADER_CONFIG_ADDR;
     uint32_t end_addr = HTD_BOOTLOADER_CONFIG_ADDR + HTD_BOOTLOADER_CONFIG_SIZE;
-    const boot_flash_handle_t* p_flash;
+    const bootloader_flash_handle_t* p_flash;
     if (start_addr == 0xffffffff) {
         end_addr = HTD_BOOTLOADER_ADDR + HTD_BOOTLOADER_SIZE;
-        p_flash = boot_flash_handle_get(end_addr-1);
-        erase_unit = boot_flash_erase_unit_get(p_flash, end_addr-1);
+        p_flash = bootloader_flash_handle_get(end_addr-1);
+        erase_unit = bootloader_flash_erase_unit_get(p_flash, end_addr-1);
         start_addr = end_addr - erase_unit * 2;
     } else {
-        p_flash = boot_flash_handle_get(start_addr);
-        erase_unit = boot_flash_erase_unit_get(p_flash, start_addr);
+        p_flash = bootloader_flash_handle_get(start_addr);
+        erase_unit = bootloader_flash_erase_unit_get(p_flash, start_addr);
     }
     
     // 擦除地址必须一致
     uint32_t offset = erase_unit;
     while (start_addr + offset < end_addr) {
-        if (erase_unit != boot_flash_erase_unit_get(p_flash, start_addr+offset)) {
+        if (erase_unit != bootloader_flash_erase_unit_get(p_flash, start_addr+offset)) {
             print_error("config erase unit must be consistent.");
             ASSERT(0);
         }
@@ -334,82 +339,87 @@ bool boot_config_init(void)
     }
     
     // 初始化配置信息
-    int32_t ret = boot_flashvar_init(&m_ftl_var_boot_config, start_addr, end_addr);
+    int32_t ret = bootloader_flashvar_init(&m_bootloader_flashvar_config, start_addr, end_addr);
     if (ERROR_CODE_SUCCESS != ret) {
         return false;
     }
-    boot_flashvar_get(&m_ftl_var_boot_config, &m_boot_info, sizeof(boot_info_t));
-    if (m_boot_info.magic != BOOT_INFO_MAGIC) {
-        htd_memset(&m_boot_info, 0, sizeof(boot_info_t));
-        m_boot_info.magic = BOOT_INFO_MAGIC;
-        boot_flashvar_set(&m_ftl_var_boot_config, &m_boot_info, sizeof(boot_info_t));
+    // 读不到有效记录时必须用默认值重写: 否则会把内存里的旧状态当成有效配置继续用
+    ret = bootloader_flashvar_get(&m_bootloader_flashvar_config, &m_bootloader_info, sizeof(bootloader_info_t));
+    if (ret <= 0 || m_bootloader_info.magic != BOOT_INFO_MAGIC) {
+        htd_memset(&m_bootloader_info, 0, sizeof(bootloader_info_t));
+        m_bootloader_info.magic = BOOT_INFO_MAGIC;
+        bootloader_flashvar_set(&m_bootloader_flashvar_config, &m_bootloader_info, sizeof(bootloader_info_t));
     } else {
-        print_debug("state=%d, update_type=%d", m_boot_info.state, m_boot_info.update_type);
+        print_debug("state=%d, update_type=%d", m_bootloader_info.state, m_bootloader_info.update_type);
     }
     return true;
 }
 
 // @brief 销毁配置信息
-void boot_config_deinit(void)
+void bootloader_config_deinit(void)
 {
-    boot_flashvar_deinit(&m_ftl_var_boot_config);
+    bootloader_flashvar_deinit(&m_bootloader_flashvar_config);
 }
     
 // @brief 获取升级类型
-boot_update_type_t boot_config_update_type_get(void)
+bootloader_update_type_t bootloader_config_update_type_get(void)
 {
-    return m_boot_info.update_type;
+    return m_bootloader_info.update_type;
 }
 
 // @brief 设置升级类型
-void boot_config_update_type_set(boot_update_type_t update_type)
+void bootloader_config_update_type_set(bootloader_update_type_t update_type)
 {
-    m_boot_info.update_type = update_type;
+    m_bootloader_info.update_type = update_type;
 }
 
 // @brief 获取状态
-boot_state_t boot_config_state_get(void)
+bootloader_state_t bootloader_config_state_get(void)
 {
-    return m_boot_info.state;
+    return m_bootloader_info.state;
 }
 
 // @brief 获取偏移量
-uint32_t boot_config_offset_get(void)
+uint32_t bootloader_config_offset_get(void)
 {
-    return m_boot_info.offset;
+    return m_bootloader_info.offset;
 }
 
 // @brief 保存进度和状态
-int32_t boot_config_offset_state_set(uint32_t offset, boot_state_t state)
+int32_t bootloader_config_offset_state_set(uint32_t offset, bootloader_state_t state)
 {
-    m_boot_info.offset = offset;
-    m_boot_info.state = state;
-    return boot_flashvar_set(&m_ftl_var_boot_config, &m_boot_info, sizeof(boot_info_t));
+    m_bootloader_info.offset = offset;
+    m_bootloader_info.state = state;
+    int32_t ret = bootloader_flashvar_set(&m_bootloader_flashvar_config, &m_bootloader_info, sizeof(bootloader_info_t));
+    // flashvar 成功返回写入长度, 这里按接口约定统一成 0
+    return (ret > 0) ? ERROR_CODE_SUCCESS : ret;
 }
 
 // @brief 获取配置信息
-void boot_config_get(boot_info_t* p_config)
+void bootloader_config_get(bootloader_info_t* p_config)
 {
     ASSERT(p_config);
-    htd_memcpy(p_config, &m_boot_info, sizeof(boot_info_t));
+    htd_memcpy(p_config, &m_bootloader_info, sizeof(bootloader_info_t));
 }
 
 // @brief 写入配置信息
-int32_t boot_config_set(boot_info_t* p_config)
+int32_t bootloader_config_set(bootloader_info_t* p_config)
 {
     ASSERT(p_config);
-    htd_memcpy(&m_boot_info, p_config, sizeof(boot_info_t));
-    return boot_flashvar_set(&m_ftl_var_boot_config, &m_boot_info, sizeof(boot_info_t));
+    htd_memcpy(&m_bootloader_info, p_config, sizeof(bootloader_info_t));
+    int32_t ret = bootloader_flashvar_set(&m_bootloader_flashvar_config, &m_bootloader_info, sizeof(bootloader_info_t));
+    // flashvar 成功返回写入长度, 这里按接口约定统一成 0
+    return (ret > 0) ? ERROR_CODE_SUCCESS : ret;
 }
 
 // @brief 应用程序配置固件状态
-void boot_state_update_in_application(boot_update_type_t update_type, boot_state_t state)
+void bootloader_state_update_in_application(bootloader_update_type_t update_type, bootloader_state_t state)
 {
-    boot_config_init();
-    if (m_boot_info.state != state || m_boot_info.update_type != update_type) {
-        m_boot_info.update_type = update_type;
-        m_boot_info.state = state;
-        boot_flashvar_set(&m_ftl_var_boot_config, &m_boot_info, sizeof(boot_info_t));
+    bootloader_config_init();
+    if (m_bootloader_info.state != state || m_bootloader_info.update_type != update_type) {
+        m_bootloader_info.update_type = update_type;
+        m_bootloader_info.state = state;
+        bootloader_flashvar_set(&m_bootloader_flashvar_config, &m_bootloader_info, sizeof(bootloader_info_t));
     }
 }
 

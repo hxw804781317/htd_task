@@ -100,7 +100,7 @@ int main(void)
 
 #if 1
     uint32_t program_addr = 0;
-    if (htd_boot_process(&program_addr)) {
+    if (htd_bootloader_process(&program_addr)) {
         print_debug("program_addr=0x%08x", program_addr);
         // 设置栈指针和清理平台部分配置
         app_bootloader_jumpto(program_addr);
@@ -109,7 +109,7 @@ int main(void)
 
     uint32_t err_code;
     while (1) {
-        err_code = htd_boot_download_process();
+        err_code = htd_bootloader_download_process();
         if (0 == err_code) {
             continue;
         } else if (1 == err_code) {

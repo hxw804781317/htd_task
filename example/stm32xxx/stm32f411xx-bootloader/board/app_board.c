@@ -63,7 +63,7 @@ void SystemClock_Config(void)
 }
 
 // @brief 初始化内存堆
-static void app_heap_init(void)
+void app_heap_init(void)
 {
 #if 0
     static uint8_t m_heap_memory[1024*32];      // 调试先用静态内存
@@ -99,7 +99,9 @@ void app_board_init(void)
     // 内存 heap 初始化
     app_heap_init();
     // 初始化控制台, 该函数执行之后就可以打印了
+#if defined(HTD_CONSOLE_ENABLE) || defined(HTD_LIB_USE_SEGGER_RTT)
     app_console_init();
+#endif
     // 初始化看门狗
     //htd_wdt_init();
     // 初始化设备
