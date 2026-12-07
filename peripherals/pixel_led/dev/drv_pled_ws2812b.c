@@ -10,6 +10,8 @@
 //////////////////////////////////////////////////////////////////////
 #if defined(HTD_PIXEL_LED_1WIRE_USE_PWM)
 static htd_pwm_handle_t* m_ws2812b_bus = NULL;
+static uint32_t m_ws2812b_start_time_ms = 0;                // 本帧启动时刻
+static volatile uint32_t m_ws2812b_wait_timeout_ms = 0;     // 非 0 表示上一帧还没移完，值即兜底超时(ms)
 #endif
 
 // @brief 总线初始化
@@ -92,14 +94,67 @@ void ws2812b_1wire_data_write(uint8_t* p_data, uint32_t data_len)
 }
 #endif 
 
+#if defined(HTD_PIXEL_LED_1WIRE_USE_PWM)
+// @brief 等待总线空闲
+// @note  上一帧还在移位时，再去配置会先发 STOP 并把上一帧从中间截断。
+//        驱动在 DMA/中断把整帧发完后会把 ch_onoff 清 0，这里轮询这个状态等它发完；
+//        超时按毫秒算（连刷撞车概率很低，毫秒粒度够用），只作死等的兜底。
+static void ws2812b_wait_idle(void)
+{
+    uint32_t elapsed_ms;
+    while (m_ws2812b_wait_timeout_ms) {
+        if (htd_dev_pwm_is_active(m_ws2812b_bus, 0) <= 0) {
+            break;
+        }
+        elapsed_ms = htd_time_ms_diff(htd_time_ms_get(), m_ws2812b_start_time_ms);
+        if (elapsed_ms >= m_ws2812b_wait_timeout_ms) {
+            print_warning("ws2812b wait idle timeout(%u ms)", elapsed_ms);
+            break;
+        }
+        htd_delay_us(10);
+    }
+    m_ws2812b_wait_timeout_ms = 0;
+}
+
+// @brief 帧尾要补的 0 周期个数：复位低电平 >= 50us
+// @note  +2 个 bit 的余量：1 个覆盖取整，1 个覆盖"等空闲返回时最后一拍被 STOP 截掉"
+static uint32_t ws2812b_reset_cnt_get(void)
+{
+    uint32_t bit_ticks = m_ws2812b_bus->period + 1;
+    uint32_t reset_ticks = (m_ws2812b_bus->freq_hz / 20000) + 1;
+    uint32_t reset_cnt = (reset_ticks + 2 * bit_ticks - 1) / bit_ticks;
+    if (reset_cnt < 10) {
+        reset_cnt = 10;
+    }
+    return reset_cnt;
+}
+
+// @brief 等空闲的兜底超时，毫秒粒度即可
+static uint32_t ws2812b_timeout_ms_get(uint32_t data_len)
+{
+    uint32_t bit_ticks = m_ws2812b_bus->period + 1;
+    uint32_t clk_khz = m_ws2812b_bus->freq_hz / 1000;
+    uint32_t total_ticks = (data_len * 8 + ws2812b_reset_cnt_get()) * bit_ticks;
+    // 向上取整后再留 1ms 余量，灯多了帧长过 ms 时不会低估
+    return total_ticks / clk_khz + 1;
+}
+#endif
+
 // @brief 发送数据, 数据格式按照 g->r->b 为一组
 void ws2812b_pwm_data_write(uint8_t* p_data, uint32_t data_len)
 {
 #if defined(HTD_PIXEL_LED_1WIRE_USE_PWM)
+    ASSERT(m_ws2812b_bus);
+
+    // 上一帧没发完就先等它，避免下面的 STOP 把上一帧截断
+    uint32_t timeout_ms = ws2812b_timeout_ms_get(data_len);
+    ws2812b_wait_idle();
+
     // 设置数据
     uint32_t low_hz = m_ws2812b_bus->period * 32 / 100;
     uint32_t high_hz = m_ws2812b_bus->period - low_hz;
-    uint8_t *p_buff = htd_malloc(data_len * 8 + 10);
+    uint32_t reset_cnt = ws2812b_reset_cnt_get();
+    uint8_t *p_buff = htd_malloc(data_len * 8 + reset_cnt);
     ASSERT(p_buff);
     uint8_t byte;
     uint32_t i, buff_len = 0;
@@ -116,10 +171,14 @@ void ws2812b_pwm_data_write(uint8_t* p_data, uint32_t data_len)
             buff_len++;
         }
     }
-    htd_memset(&p_buff[buff_len], 0, 10);
-    buff_len += 10;
+    htd_memset(&p_buff[buff_len], 0, reset_cnt);
+    buff_len += reset_cnt;
     htd_dev_pwm_duty8_array_set(m_ws2812b_bus, 0xff, p_buff, buff_len, 1);
     htd_free(p_buff);
+
+    // 不在这里死等：记下启动时刻并置"忙"，下一次进来先等空闲，避免阻塞调用方
+    m_ws2812b_start_time_ms = htd_time_ms_get();
+    m_ws2812b_wait_timeout_ms = timeout_ms;
     htd_dev_pwm_start(m_ws2812b_bus, 0xff);
 #endif
 }
@@ -129,8 +188,11 @@ static int32_t ws2812b_bus_deinit(void)
 {
 #if defined(HTD_PIXEL_LED_1WIRE_USE_PWM)
     if (m_ws2812b_bus) {
+        // 关闭前先把最后一帧发完，否则灯珠会停在半帧的颜色上
+        ws2812b_wait_idle();
         htd_dev_pwm_close(m_ws2812b_bus);
         m_ws2812b_bus = NULL;
+        m_ws2812b_wait_timeout_ms = 0;
     }
 #endif
     htd_pin_output_pp_set(HTD_PIXEL_LED_1WIRE_PIN);
@@ -177,7 +239,6 @@ static int32_t drv_ws2812b_open(void)
     pled_color_t led[HTD_PIXEL_LED_COUNT];
     htd_memset(led, 0, sizeof(led));
     drv_ws2812b_color_set(led, HTD_PIXEL_LED_COUNT);
-    htd_delay_us(HTD_PIXEL_LED_COUNT * 30 + 2);
     return 0;
 }
 
