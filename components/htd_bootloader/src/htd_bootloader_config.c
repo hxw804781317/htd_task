@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 #define DEBUG_LVL       2       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG       "boot.config"
-#include "htd_boot_port.h"
-#include "htd_boot_config.h"
+#include "htd_bootloader_port.h"
+#include "htd_bootloader_config.h"
 
 
 //////////////////////////////////////////////////////////////////////

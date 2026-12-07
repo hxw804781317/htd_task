@@ -136,19 +136,19 @@ typedef struct {
 
 ## 6. 升级流程
 
-1. 上位机用 `htd_boot_head_make.py` 给固件加 512 字节头并签名，需要压缩时先用 `fastlz_compress` / `quicklz_compress` 处理；
+1. 上位机用 `htd_bootloader_head_make.py` 给固件加 512 字节头并签名，需要压缩时先用 `fastlz_compress` / `quicklz_compress` 处理；
 2. 通过串口 YModem 下发到 B 区（或全量下载区）；
 3. boot 校验 magic、长度、签名，按 `update_type` 解压；
 4. 按 copy 或 swap 策略写入 A 区并更新 config 区；
 5. 复位后 `htd_boot_process()` 选择有效区跳转；
 6. 应用启动成功后调用 `boot_state_update_in_application()` 把状态置为 `IMAGE_OK`，否则下次启动会回滚到旧固件。
 
-## 7. 工具（`components/htd_boot/tools/`）
+## 7. 工具（`components/htd_bootloader/tools/`）
 
 | 工具 | 用途 |
 | ---- | ---- |
-| `boot_key_make.py` | 生成 secp256r1 密钥对，输出 `htd_boot_key.h` |
-| `htd_boot_head_make.py` | 给固件追加 512 字节头、计算 SHA256 并签名 |
+| `boot_key_make.py` | 生成 secp256r1 密钥对，输出 `htd_bootloader_key.h` |
+| `htd_bootloader_head_make.py` | 给固件追加 512 字节头、计算 SHA256 并签名 |
 | `fastlz_compress.exe` / `fastlz_decompress.exe` | fastlz 压缩/解压 |
 | `quicklz_compress.exe` / `quicklz_decompress.exe` | quicklz 压缩/解压 |
 
@@ -164,4 +164,4 @@ bootapp 工程把 `HTD_BOOTLOADER_IN_BOOTLOADER` 关掉，按普通应用编译�
 - 串口 YModem 必须先打开 `HTD_BOOTLOADER_SUPPORT_SERIAL`，只开 `HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM` 不生效；
 - 差分升级（`DIFF`）没有回滚能力，掉电中断后需要重新全量升级；
 - `HTD_BOOTLOADER_CONFIG_SIZE` 建议至少 2 个擦除单位（配置区基于 `boot_flashvar` 实现，需要回绕空间）；
-- 签名校验依赖 micro-ecc，公钥在 `htd_boot_key.h` 中，换密钥必须同时重刷 boot。
+- 签名校验依赖 micro-ecc，公钥在 `htd_bootloader_key.h` 中，换密钥必须同时重刷 boot。

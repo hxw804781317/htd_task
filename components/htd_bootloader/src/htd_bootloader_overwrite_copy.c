@@ -7,8 +7,8 @@
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
-#include "htd_boot_process.h"
-#include "htd_boot_overwrite_swap.h"
+#include "htd_bootloader_process.h"
+#include "htd_bootloader_overwrite_swap.h"
 
 
 #if defined(HTD_BOOTLOADER_OVERWRITE_COPY)

@@ -3,7 +3,7 @@
 #ifndef _HTD_BOOTLOADER_CONFIG_H_
 #define _HTD_BOOTLOADER_CONFIG_H_
 
-#include "htd_boot_port.h"
+#include "htd_bootloader_port.h"
 
 #ifdef __cplusplus
 extern "C" {

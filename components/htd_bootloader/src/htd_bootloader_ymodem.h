@@ -7,8 +7,8 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
-#include "htd_boot_port.h"
-#include "htd_boot_config.h"
+#include "htd_bootloader_port.h"
+#include "htd_bootloader_config.h"
 
 #ifdef __cplusplus
 extern "C" {

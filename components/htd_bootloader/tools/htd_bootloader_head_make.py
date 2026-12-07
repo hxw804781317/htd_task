@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # coding=utf-8
+# 给固件添加 bootloader 头部信息
 import sys
 import os
 import re
@@ -129,7 +130,7 @@ def uecc_verify(public_key: bytes, data: bytes, signature: bytes) -> bool:
         return False
 
 """
-修改文件boot包头
+修改文件bootloader包头
 typedef struct {
     uint32_t magic;                 // 魔数，固件和boot必须一致
     uint8_t verify_code[64];        // 使用私钥对sha256的值做签名，使用公钥验证
@@ -143,7 +144,7 @@ typedef struct {
     uint8_t ver_minor;              // 次版本号
     uint8_t ver_revision;           // 修订版本
     uint8_t ver_reserve;            // 保留版本号
-}boot_header_t;
+}bootloader_header_t;
 #define HTD_BOOTLOADER_MAGIC              0xae667182
 """
 def boot_head_change(file_data, out_file, private_key):

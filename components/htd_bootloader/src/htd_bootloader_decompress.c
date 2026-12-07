@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 #define DEBUG_LVL       2       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG       "boot.compress"
-#include "htd_boot_process.h"
-#include "htd_boot_decompress.h"
+#include "htd_bootloader_process.h"
+#include "htd_bootloader_decompress.h"
 
 
 

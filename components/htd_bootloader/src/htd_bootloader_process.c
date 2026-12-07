@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 #define DEBUG_LVL       4       // 1:error; 2:warning; 3:debug; 4:log
 #define DEBUG_TAG       "boot"
-#include "htd_boot_process.h"
-#include "htd_boot_overwrite_swap.h"
-#include "htd_boot_decompress.h"
+#include "htd_bootloader_process.h"
+#include "htd_bootloader_overwrite_swap.h"
+#include "htd_bootloader_decompress.h"
 
 
 //////////////////////////////////////////////////////////////////////

@@ -8,7 +8,7 @@
 #include <stdbool.h>
 
 #include "htd_task.h"
-#include "htd_boot_key.h"
+#include "htd_bootloader_key.h"
 
 #ifdef __cplusplus
 extern "C" {

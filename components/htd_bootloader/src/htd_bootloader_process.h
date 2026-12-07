@@ -6,9 +6,9 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
-#include "htd_boot_port.h"
-#include "htd_boot_config.h"
-#include "htd_boot_ymodem.h"
+#include "htd_bootloader_port.h"
+#include "htd_bootloader_config.h"
+#include "htd_bootloader_ymodem.h"
 
 #ifdef __cplusplus
 extern "C" {

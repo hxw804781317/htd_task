@@ -7,7 +7,7 @@
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
-#include "htd_boot_ymodem.h"
+#include "htd_bootloader_ymodem.h"
 #include "htd_device.h"
 
 #if defined(HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM)

@@ -44,7 +44,7 @@ def _format_c_array(data: bytes) -> str:
 # 将公钥和私钥保存到C头文件中
 def uecc_save_key_to_header(secp256r1_private_key: bytes,
                             secp256r1_public_key: bytes,
-                            filepath: str = "htd_boot_key.h") -> None:
+                            filepath: str = "htd_bootloader_key.h") -> None:
     if len(secp256r1_private_key) != PRIV_KEY_SIZE:
         raise ValueError(f"secp256r1_private_key 必须为 {PRIV_KEY_SIZE} 字节")
     if len(secp256r1_public_key) != PUB_KEY_SIZE:
@@ -82,7 +82,7 @@ def main():
     parser.add_argument('-o', '--output', metavar="FILE", dest='output', type=str, help='write output to named file;');
     args = parser.parse_args();
     if args.output == None:
-        args.output = "./htd_boot_key.h";
+        args.output = "./htd_bootloader_key.h";
 
     # --- 生成密钥对 (uECC_make_key) ---
     secp256r1_public_key, secp256r1_private_key = uecc_secp256r1_make_key();
