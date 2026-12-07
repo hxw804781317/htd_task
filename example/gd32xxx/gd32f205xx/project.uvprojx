@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>GD32F205xx, USE_STDPERIPH_DRIVER, GD32F20X_CL</Define>
               <Undefine></Undefine>
-              <IncludePath>.;applications;..\..\..\mcu_sdk\gd32fxxx;..\..\..\mcu_sdk\gd32fxxx\GD32F20x_Firmware_Library_V3.0.0\standard_peripheral\Include;..\..\..\mcu_sdk\gd32fxxx\GD32F20x_Firmware_Library_V3.0.0\CMSIS;..\..\..\mcu_sdk\gd32fxxx\GD32F20x_Firmware_Library_V3.0.0\CMSIS\GD\GD32F20x\Include;board;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_gd32fxxx;..\..\..\device\drv_gd32fxxx\gd32f2;..\..\..\external;..\..\..\external\segger_rtt;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\peripherals;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..\peripherals\imu_6axis;..\..\..\peripherals\imu_6axis\dev</IncludePath>
+              <IncludePath>.;applications;..\..\..\mcu_sdk\gd32fxxx;..\..\..\mcu_sdk\gd32fxxx\GD32F20x_Firmware_Library_V3.0.0\standard_peripheral\Include;..\..\..\mcu_sdk\gd32fxxx\GD32F20x_Firmware_Library_V3.0.0\CMSIS;..\..\..\mcu_sdk\gd32fxxx\GD32F20x_Firmware_Library_V3.0.0\CMSIS\GD\GD32F20x\Include;board;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_gd32fxxx;..\..\..\device\drv_gd32fxxx\gd32f2;..\..\..\external;..\..\..\external\segger_rtt;..\..\..\peripherals;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\peripherals\imu_6axis;..\..\..\peripherals\imu_6axis\dev</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -564,11 +564,6 @@
           <GroupName>gd32f205xx</GroupName>
           <Files>
             <File>
-              <FileName>startup_gd32f20x_cl.s</FileName>
-              <FileType>2</FileType>
-              <FilePath>board\startup_gd32f20x_cl.s</FilePath>
-            </File>
-            <File>
               <FileName>systick.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\systick.c</FilePath>
@@ -577,6 +572,11 @@
               <FileName>app_board.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\app_board.c</FilePath>
+            </File>
+            <File>
+              <FileName>startup_gd32f20x_cl.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>board\startup_gd32f20x_cl.s</FilePath>
             </File>
             <File>
               <FileName>gd32f20x_it.c</FileName>
@@ -589,9 +589,9 @@
           <GroupName>htd_console</GroupName>
           <Files>
             <File>
-              <FileName>htd_console_port.c</FileName>
+              <FileName>htd_console_printf_fmt.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
+              <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
             </File>
             <File>
               <FileName>htd_console_process.c</FileName>
@@ -599,14 +599,14 @@
               <FilePath>..\..\..\components\htd_console\htd_console_process.c</FilePath>
             </File>
             <File>
+              <FileName>htd_console_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_console_history.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_console_printf_fmt.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -622,6 +622,11 @@
               <FileName>htd_drv_inflash.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_gd32fxxx\gd32f2\htd_drv_inflash.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_adc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_adc.c</FilePath>
             </File>
             <File>
               <FileName>htd_drv_clock.c</FileName>
@@ -679,9 +684,34 @@
               <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_rtc_v2.c</FilePath>
             </File>
             <File>
+              <FileName>htd_drv_sdio.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_sdio.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_drv_spim.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_spim.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_timer.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_irq.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_timer_irq.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_occ.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_timer_occ.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_pwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_gd32fxxx\htd_drv_timer_pwm.c</FilePath>
             </File>
             <File>
               <FileName>htd_drv_uart.c</FileName>
@@ -856,6 +886,31 @@
           </Files>
         </Group>
         <Group>
+          <GroupName>htd_peripherals</GroupName>
+          <Files>
+            <File>
+              <FileName>drv_norflash_sff_parser.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_norflash_simulator.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_norflash_spi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_spi.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_dev_norflash.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\htd_dev_norflash.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
           <GroupName>htd_task</GroupName>
           <Files>
             <File>
@@ -958,30 +1013,10 @@
               <FileType>1</FileType>
               <FilePath>..\..\..\task\memheap\htd_memheap_sram_dev.c</FilePath>
             </File>
-          </Files>
-        </Group>
-        <Group>
-          <GroupName>peripherals</GroupName>
-          <Files>
             <File>
-              <FileName>drv_norflash_sff_parser.c</FileName>
+              <FileName>htd_partition.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_norflash_simulator.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_norflash_spi.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_spi.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_dev_norflash.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\htd_dev_norflash.c</FilePath>
+              <FilePath>..\..\..\task\partition\htd_partition.c</FilePath>
             </File>
           </Files>
         </Group>

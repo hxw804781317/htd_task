@@ -1,0 +1,46 @@
+{
+  "partition_table": "flash_map.xlsx",
+
+  "openocd": {
+    "interface": "interface/jlink.cfg",
+    "transport": "swd",
+    "target": "target/stm32f7x.cfg",
+    "adapter_speed_khz": 2000,
+    "pre_init": [],
+    "post_program": []
+  },
+
+  "jlink": {
+    "device": "STM32F730V8",
+    "interface": "SWD",
+    "speed_khz": 2000
+  },
+
+  "options": {
+    "base_dir": ".",
+    "verify": true,
+    "halt_before": true,
+    "reset_after": "run",
+    "mass_erase": false,
+    "strict_overlap": true
+  },
+
+  "images": [
+    {
+      "name": "app",
+      "partition": "app",
+      "file": "bin/stm32f730.bin",
+      "enabled": true,
+      "optional": false,
+      "note": "应用，地址 0x08000000，上限 504K（尾部 8K 归分区表）"
+    },
+    {
+      "name": "partition",
+      "partition": "partition",
+      "file": "partition.bin",
+      "enabled": false,
+      "optional": true,
+      "note": "分区表本身，改了 flash_map.xlsx 就必须一起重烧"
+    }
+  ]
+}

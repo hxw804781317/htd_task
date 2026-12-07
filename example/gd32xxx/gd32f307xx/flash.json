@@ -1,0 +1,54 @@
+{
+  "partition_table": "flash_map.xlsx",
+
+  "openocd": {
+    "interface": "interface/jlink.cfg",
+    "transport": "swd",
+    "target": "target/gd32f3x.cfg",
+    "adapter_speed_khz": 2000,
+    "pre_init": [],
+    "post_program": []
+  },
+
+  "jlink": {
+    "device": "GD32F307VE",
+    "interface": "SWD",
+    "speed_khz": 2000
+  },
+
+  "options": {
+    "base_dir": ".",
+    "verify": true,
+    "halt_before": true,
+    "reset_after": "run",
+    "mass_erase": false,
+    "strict_overlap": true
+  },
+
+  "images": [
+    {
+      "name": "bootloader",
+      "partition": "bootloader",
+      "file": "bin/gd32f307xx-bootloader.bin",
+      "enabled": false,
+      "optional": false,
+      "note": "bootloader 区，地址取自分区表"
+    },
+    {
+      "name": "app",
+      "partition": "app",
+      "file": "bin/gd32f307xx.bin",
+      "enabled": true,
+      "optional": false,
+      "note": "应用，地址 0x08000000, 128KB, 擦除单位2KB"
+    },
+    {
+      "name": "partition",
+      "partition": "partition",
+      "file": "partition.bin",
+      "enabled": true,
+      "optional": true,
+      "note": "分区表本身，改了 flash_map.xlsx 就必须一起重烧"
+    }
+  ]
+}

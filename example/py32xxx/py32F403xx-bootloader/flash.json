@@ -1,0 +1,44 @@
+{
+  "partition_table": "flash_map.xlsx",
+  "jlink": {
+    "device": "PY32F403xD",
+    "interface": "SWD",
+    "speed_khz": 2000
+  },
+
+  "options": {
+    "base_dir": ".",
+    "verify": true,
+    "halt_before": true,
+    "reset_after": "run",
+    "mass_erase": false,
+    "strict_overlap": true
+  },
+
+  "images": [
+    {
+      "name": "bootloader",
+      "partition": "bootloader",
+      "file": "bin/py32f403xx-bootloader.bin",
+      "enabled": true,
+      "optional": false,
+      "note": "bootloader 区，地址取自分区表"
+    },
+    {
+      "name": "app",
+      "partition": "app",
+      "file": "../py32F403xx-bootapp/bin/py32f403xx-bootapp.bin",
+      "enabled": false,
+      "optional": false,
+      "note": "应用，地址 0x08000000，上限 504K（尾部 8K 归分区表）"
+    },
+    {
+      "name": "partition",
+      "partition": "partition",
+      "file": "partition.bin",
+      "enabled": true,
+      "optional": true,
+      "note": "分区表本身，改了 flash_map.xlsx 就必须一起重烧"
+    }
+  ]
+}

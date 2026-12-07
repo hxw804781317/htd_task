@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>USE_HAL_DRIVER, USE_FULL_LL_DRIVER, STM32F303xC</Define>
               <Undefine></Undefine>
-              <IncludePath>.;applications;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f3;..\..\..\external;..\..\..\external\segger_rtt;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\peripherals;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..\peripherals\imu_6axis;..\..\..\peripherals\imu_6axis\dev;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F3xx_HAL\CMSIS\Device\ST\stm32f3xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F3xx_HAL\STM32F3xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F3xx_HAL\CMSIS\Include;board</IncludePath>
+              <IncludePath>.;applications;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f3;..\..\..\external;..\..\..\external\segger_rtt;..\..\..\peripherals;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\peripherals\imu_6axis;..\..\..\peripherals\imu_6axis\dev;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F3xx_HAL\CMSIS\Device\ST\stm32f3xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F3xx_HAL\STM32F3xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F3xx_HAL\CMSIS\Include;board</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -394,24 +394,24 @@
           <GroupName>htd_console</GroupName>
           <Files>
             <File>
-              <FileName>htd_console_printf_fmt.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_console_port.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
             </File>
             <File>
-              <FileName>htd_console_process.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_process.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_console_history.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_console_printf_fmt.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_console_process.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_process.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -464,6 +464,11 @@
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_pm.c</FilePath>
             </File>
             <File>
+              <FileName>htd_drv_qspi_master.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_qspi_master.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_drv_rng.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_rng.c</FilePath>
@@ -479,9 +484,34 @@
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_rtc_v2.c</FilePath>
             </File>
             <File>
+              <FileName>htd_drv_sdio.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_sdio.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_drv_spi_master.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_spi_master.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_irq.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_irq.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_occ.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_occ.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_pwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_pwm.c</FilePath>
             </File>
             <File>
               <FileName>htd_drv_uart.c</FileName>
@@ -666,6 +696,31 @@
           </Files>
         </Group>
         <Group>
+          <GroupName>htd_peripherals</GroupName>
+          <Files>
+            <File>
+              <FileName>drv_norflash_sff_parser.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_norflash_simulator.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_norflash_spi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_spi.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_dev_norflash.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\htd_dev_norflash.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
           <GroupName>htd_task</GroupName>
           <Files>
             <File>
@@ -768,30 +823,10 @@
               <FileType>1</FileType>
               <FilePath>..\..\..\task\memheap\htd_memheap_sram_dev.c</FilePath>
             </File>
-          </Files>
-        </Group>
-        <Group>
-          <GroupName>peripherals</GroupName>
-          <Files>
             <File>
-              <FileName>drv_norflash_sff_parser.c</FileName>
+              <FileName>htd_partition.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_norflash_simulator.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_norflash_spi.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_spi.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_dev_norflash.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\htd_dev_norflash.c</FilePath>
+              <FilePath>..\..\..\task\partition\htd_partition.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1184,24 +1219,24 @@
           <GroupName>stm32f3xxx</GroupName>
           <Files>
             <File>
-              <FileName>startup_stm32f303xc.s</FileName>
-              <FileType>2</FileType>
-              <FilePath>board\startup_stm32f303xc.s</FilePath>
-            </File>
-            <File>
-              <FileName>stm32f3xx_it.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>board\stm32f3xx_it.c</FilePath>
-            </File>
-            <File>
               <FileName>app_board.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\app_board.c</FilePath>
             </File>
             <File>
+              <FileName>startup_stm32f303xc.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>board\startup_stm32f303xc.s</FilePath>
+            </File>
+            <File>
               <FileName>stm32f3xx_hal_msp.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\stm32f3xx_hal_msp.c</FilePath>
+            </File>
+            <File>
+              <FileName>stm32f3xx_it.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>board\stm32f3xx_it.c</FilePath>
             </File>
           </Files>
         </Group>

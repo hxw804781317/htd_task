@@ -60,8 +60,8 @@ static int32_t littlefs_norflash_mount(void)
     lfs_dev.read_handle = htd_dev_norflash_read;
     lfs_dev.erase_handle = htd_dev_norflash_erase;
     lfs_dev.block_size = htd_dev_norflash_erase_unit_get();
-    lfs_dev.block_count = htd_dev_norflash_size_get() / lfs_dev.block_size;
-    lfs_dev.phy_addr = htd_dev_norflash_phy_saddr_get();
+    lfs_dev.block_count = htd_dev_norflash_capacity_get() / lfs_dev.block_size;
+    lfs_dev.phy_addr = htd_dev_norflash_map_saddr_get();
     
     int32_t ret = htd_vfs_mount(HTD_VFS_TYPE_LITTLE_FS, "/", &lfs_dev, 1);
     if (ret != 0) {

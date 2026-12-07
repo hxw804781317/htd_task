@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>USE_FULL_LL_DRIVER, STM32F072xB, USE_HAL_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>.;applications;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f0;..\..\..\external;..\..\..\external\segger_rtt;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F0xx_HAL\CMSIS\Device\ST\stm32f0xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F0xx_HAL\STM32F0xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F0xx_HAL\CMSIS\Include;board</IncludePath>
+              <IncludePath>.;applications;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f0;..\..\..\external;..\..\..\external\segger_rtt;..\..\..\peripherals;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\components\htd_vfs;..\..\..\components\htd_vfs\filesystem\fs_win32_simulator;..\..\..\components\htd_vfs\filesystem\romfs;..\..\..\components\htd_vfs\lib;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F0xx_HAL\CMSIS\Device\ST\stm32f0xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F0xx_HAL\STM32F0xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F0xx_HAL\CMSIS\Include;board</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -394,9 +394,9 @@
           <GroupName>htd_console</GroupName>
           <Files>
             <File>
-              <FileName>htd_console_port.c</FileName>
+              <FileName>htd_console_history.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
+              <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
             </File>
             <File>
               <FileName>htd_console_process.c</FileName>
@@ -409,9 +409,9 @@
               <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
             </File>
             <File>
-              <FileName>htd_console_history.c</FileName>
+              <FileName>htd_console_port.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
+              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -464,6 +464,11 @@
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_pm.c</FilePath>
             </File>
             <File>
+              <FileName>htd_drv_qspi_master.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_qspi_master.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_drv_rng.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_rng.c</FilePath>
@@ -479,9 +484,34 @@
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_rtc_v2.c</FilePath>
             </File>
             <File>
+              <FileName>htd_drv_sdio.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_sdio.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_drv_spi_master.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_spi_master.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_irq.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_irq.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_occ.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_occ.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_pwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_pwm.c</FilePath>
             </File>
             <File>
               <FileName>htd_drv_uart.c</FileName>
@@ -724,6 +754,11 @@
               <FilePath>..\..\..\task\htd_task_freertos.c</FilePath>
             </File>
             <File>
+              <FileName>htd_task_fun_export.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\task\htd_task_fun_export.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_task_nos.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\task\htd_task_nos.c</FilePath>
@@ -762,6 +797,56 @@
               <FileName>htd_memheap_sram_dev.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\task\memheap\htd_memheap_sram_dev.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_partition.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\task\partition\htd_partition.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>htd_vfs</GroupName>
+          <Files>
+            <File>
+              <FileName>htd_vfs_win32fs_simulator.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\filesystem\fs_win32_simulator\htd_vfs_win32fs_simulator.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_vfs_romfs.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\filesystem\romfs\htd_vfs_romfs.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_vfs_cmd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\htd_vfs_cmd.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_vfs_common.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\htd_vfs_common.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_vfs_file.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\htd_vfs_file.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_vfs_fun_export.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\htd_vfs_fun_export.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_vfs_posix.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\htd_vfs_posix.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_vfs_process.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_vfs\htd_vfs_process.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1074,14 +1159,14 @@
           <GroupName>stm32f0xx</GroupName>
           <Files>
             <File>
-              <FileName>startup_stm32f072xb.s</FileName>
-              <FileType>2</FileType>
-              <FilePath>board\startup_stm32f072xb.s</FilePath>
-            </File>
-            <File>
               <FileName>stm32f0xx_hal_msp.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\stm32f0xx_hal_msp.c</FilePath>
+            </File>
+            <File>
+              <FileName>startup_stm32f072xb.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>board\startup_stm32f072xb.s</FilePath>
             </File>
             <File>
               <FileName>stm32f0xx_it.c</FileName>

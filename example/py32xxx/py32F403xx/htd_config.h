@@ -8,6 +8,8 @@
 
 /* HTD-TASK */
 #define HTD_TASK_ENABLE 1
+#define HTD_TLV_ENABLE 1
+#define HTD_PARTITION_ENABLE 1
 #define HTD_TASK_NONOS 1
 /* HTD_TASK_FREERTOS is not set */
 #define HTD_MEMHEAP_FF_ENABLE 1
@@ -24,7 +26,7 @@
 #define ARCH_ARM_CORTEX_M4 1
 
 /* components config */
-/* HTD_BOOT_ENABLE is not set */
+/* HTD_BOOTLOADER_ENABLE is not set */
 #define HTD_CONSOLE_ENABLE 1
 #define HTD_CONSOLE_NAME "htd"
 #define HTD_CONSOLE_SUPPORT_CMD 1
@@ -45,10 +47,6 @@
 /* HTD_LED_USE_HW_TIMER is not set */
 /* HTD_FLASH_UTILITY_BOX_ENABLE is not set */
 #define HTD_VFS_ENABLE 1
-#define HTD_VFS_USING_NORFLASH_DEV 1
-/* HTD_VFS_USING_NANDFLASH_DEV is not set */
-/* HTD_VFS_USING_LIB_DHARA is not set */
-#define HTD_VFS_USING_SDCARD_DEV 1
 #define HTD_VFS_USING_POSIX 1
 #define HTD_VFS_FD_MAX 16
 /* HTD_VFS_USING_ROMFS is not set */
@@ -74,6 +72,9 @@
 #define VFS_ELM_FATFS_REENTRANT 1
 /* end of elm-chan's FatFs, Generic FAT Filesystem Module */
 
+/* HTD_VFS_USING_NANDFLASH_DEV is not set */
+#define HTD_VFS_USING_SDCARD_DEV 1
+#define HTD_VFS_USING_NORFLASH_DEV 1
 #define HTD_VFS_USING_LITTLE_FS 1
 /* HTD_ELFDL_ENABLE is not set */
 /* end of components config */
@@ -85,10 +86,17 @@
 #define HTD_NORFLASH_CAPACITY 32
 #define HTD_NORFLASH_BUS_NAME "spim3"
 #define HTD_NORFLASH_POWER_PIN -1
-#define HTD_NORFLASH_PIN_CS 67
-#define HTD_NORFLASH_PIN_SCK 19
-#define HTD_NORFLASH_PIN_MOSI 21
-#define HTD_NORFLASH_PIN_MISO 20
+#define HTD_NORFLASH_PIN_SPI_CS 67
+#define HTD_NORFLASH_PIN_SPI_SCK 19
+#define HTD_NORFLASH_PIN_SPI_MOSI 21
+#define HTD_NORFLASH_PIN_SPI_MISO 20
+#define HTD_NORFLASH_PIN_QSPI_CS -1
+#define HTD_NORFLASH_PIN_QSPI_SCK -1
+#define HTD_NORFLASH_PIN_QSPI_IO0 -1
+#define HTD_NORFLASH_PIN_QSPI_IO1 -1
+#define HTD_NORFLASH_PIN_QSPI_IO2 -1
+#define HTD_NORFLASH_PIN_QSPI_IO3 -1
+#define HTD_NORFLASH_PIN_QSPI_RB -1
 #define HTD_EEPROM_BUS_I2C 1
 #define HTD_EEPROM_USING_AT24CXX 1
 #define HTD_USING_EEPROM 1
@@ -110,6 +118,10 @@
 #define HTD_EEPROM_I2C_ADDR 0x50
 #define HTD_EEPROM_I2C_PIN_SDA 25
 #define HTD_EEPROM_I2C_PIN_SCK 24
+#define HTD_USING_SDCARD 1
+#define HTD_SDCARD_USING_SIMULATE 1
+/* HTD_SDCARD_USING_SDIO is not set */
+/* HTD_SDCARD_USING_SPI is not set */
 /* HTD_SENSOR_USING_BAROMETER is not set */
 /* HTD_SENSOR_USING_GSENSOR is not set */
 #define HTD_6AXIS_BUS_I2C 1
@@ -131,17 +143,6 @@
 #define HTD_PIXEL_LED_1WIRE_PIN 17
 #define HTD_PIXEL_LED_1WIRE_USE_PWM 1
 #define HTD_PIXEL_LED_BUS_NAME "pwm3"
-#define HTD_USING_SDCARD 1
-#define HTD_SDCARD_BUS_NAME "sdio1"
-#define HTD_SDCARD_POWER_PIN -1
-#define HTD_SDCARD_DETECT_PIN 78
-/* HTD_SDCARD_DETECT_PIN_PLUG_HIGH is not set */
-#define HTD_SDCARD_PIN_CMD 50
-#define HTD_SDCARD_PIN_SCK 44
-#define HTD_SDCARD_PIN_D0 40
-#define HTD_SDCARD_PIN_D1 41
-#define HTD_SDCARD_PIN_D2 42
-#define HTD_SDCARD_PIN_D3 43
 /* HTD_USING_NETWORK_SENSOR is not set */
 /* end of Hardware Drivers Config */
 
@@ -236,6 +237,10 @@
 /* BSP_USING_TIM13 is not set */
 /* BSP_USING_TIM14 is not set */
 /* end of On-chip Peripheral Drivers */
+
+#include "htd_partition_table.h"
+
+#include "version.h"
 
 #include "htd_config_project.h"
 

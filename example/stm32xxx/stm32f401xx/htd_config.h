@@ -8,6 +8,8 @@
 
 /* HTD-TASK */
 #define HTD_TASK_ENABLE 1
+#define HTD_TLV_ENABLE 1
+#define HTD_PARTITION_ENABLE 1
 #define HTD_TASK_NONOS 1
 /* HTD_TASK_FREERTOS is not set */
 #define HTD_MEMHEAP_FF_ENABLE 1
@@ -24,7 +26,7 @@
 #define ARCH_ARM_CORTEX_M4 1
 
 /* components config */
-/* HTD_BOOT_ENABLE is not set */
+/* HTD_BOOTLOADER_ENABLE is not set */
 #define HTD_CONSOLE_ENABLE 1
 #define HTD_CONSOLE_NAME "htd"
 #define HTD_CONSOLE_SUPPORT_CMD 1
@@ -49,11 +51,19 @@
 #define HTD_NORFLASH_CAPACITY 32
 #define HTD_NORFLASH_BUS_NAME "spim1"
 #define HTD_NORFLASH_POWER_PIN -1
-#define HTD_NORFLASH_PIN_CS 4
-#define HTD_NORFLASH_PIN_SCK 5
-#define HTD_NORFLASH_PIN_MOSI 7
-#define HTD_NORFLASH_PIN_MISO 6
+#define HTD_NORFLASH_PIN_SPI_CS 4
+#define HTD_NORFLASH_PIN_SPI_SCK 5
+#define HTD_NORFLASH_PIN_SPI_MOSI 7
+#define HTD_NORFLASH_PIN_SPI_MISO 6
+#define HTD_NORFLASH_PIN_QSPI_CS -1
+#define HTD_NORFLASH_PIN_QSPI_SCK -1
+#define HTD_NORFLASH_PIN_QSPI_IO0 -1
+#define HTD_NORFLASH_PIN_QSPI_IO1 -1
+#define HTD_NORFLASH_PIN_QSPI_IO2 -1
+#define HTD_NORFLASH_PIN_QSPI_IO3 -1
+#define HTD_NORFLASH_PIN_QSPI_RB -1
 /* HTD_USING_EEPROM is not set */
+/* HTD_USING_SDCARD is not set */
 /* HTD_SENSOR_USING_BAROMETER is not set */
 /* HTD_SENSOR_USING_GSENSOR is not set */
 #define HTD_6AXIS_BUS_I2C 1
@@ -68,7 +78,6 @@
 #define HTD_6AXIS_INT_PIN -1
 #define HTD_6AXIS_POWER_PIN -1
 /* HTD_USING_PIXEL_LED is not set */
-/* HTD_USING_SDCARD is not set */
 /* HTD_USING_NETWORK_SENSOR is not set */
 /* end of Hardware Drivers Config */
 
@@ -119,6 +128,8 @@
 /* BSP_USING_USB_HOST is not set */
 /* BSP_USING_TIM_PWM_OCC is not set */
 /* end of On-chip Peripheral Drivers */
+
+#include "version.h"
 
 #include "htd_config_project.h"
 

@@ -337,9 +337,9 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>LFS_CONFIG=vfs_lfs_config.h, USE_FULL_LL_DRIVER, PY32F403xD, USE_HAL_DRIVER, PY32F403</Define>
+              <Define>USE_HAL_DRIVER, PY32F403xD, USE_FULL_LL_DRIVER, LFS_CONFIG=vfs_lfs_config.h, PY32F403</Define>
               <Undefine></Undefine>
-              <IncludePath>.;applications;..\..\..\components;..\..\..\components\htd_button;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\boot_uf2;..\..\..\device\drv_py32fxxx;..\..\..\device\drv_py32fxxx\py32f4;..\..\..\external;..\..\..\external\segger_rtt;..\..\..\components\htd_led;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\components\htd_vfs;..\..\..\components\htd_vfs\filesystem\fs_win32_simulator;..\..\..\components\htd_vfs\filesystem\romfs;..\..\..\components\htd_vfs\lib;..\..\..\components\htd_vfs\filesystem\elm_fatfs;..\..\..\components\htd_vfs\lib\fatfs_elm;..\..\..\components\htd_vfs\filesystem\littlefs;..\..\..\components\htd_vfs\lib\littlefs-2.11.1;..\..\..\peripherals;..\..\..\peripherals\eeprom;..\..\..\peripherals\eeprom\dev;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..\peripherals\pixel_led;..\..\..\peripherals\pixel_led\dev;..\..\..\peripherals\sdcard;..\..\..\peripherals\imu_6axis;..\..\..\peripherals\imu_6axis\dev;..\..\..\mcu_sdk\py32fxxx;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\PY32F403_HAL_Driver\Inc;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Device\PUYA\PY32F403\Include;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Include;board</IncludePath>
+              <IncludePath>.;applications;..\..\..\components;..\..\..\components\htd_button;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\boot_uf2;..\..\..\device\drv_py32fxxx;..\..\..\device\drv_py32fxxx\py32f4;..\..\..\external;..\..\..\external\segger_rtt;..\..\..\components\htd_led;..\..\..\peripherals;..\..\..\peripherals\eeprom;..\..\..\peripherals\eeprom\dev;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..\peripherals\pixel_led;..\..\..\peripherals\pixel_led\dev;..\..\..\peripherals\sdcard;..\..\..\peripherals\sdcard\dev;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\components\htd_vfs;..\..\..\components\htd_vfs\filesystem\fs_win32_simulator;..\..\..\components\htd_vfs\filesystem\romfs;..\..\..\components\htd_vfs\lib;..\..\..\components\htd_vfs\filesystem\elm_fatfs;..\..\..\components\htd_vfs\lib\fatfs_elm;..\..\..\components\htd_vfs\filesystem\littlefs;..\..\..\components\htd_vfs\lib\littlefs-2.11.1;..\..\..\peripherals\imu_6axis;..\..\..\peripherals\imu_6axis\dev;..\..\..\mcu_sdk\py32fxxx;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\PY32F403_HAL_Driver\Inc;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Device\PUYA\PY32F403\Include;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Include;board</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -404,14 +404,14 @@
           <GroupName>htd_button</GroupName>
           <Files>
             <File>
-              <FileName>htd_button_matrix.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_button\htd_button_matrix.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_button_port.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_button\htd_button_port.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_button_charlie.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_button\htd_button_charlie.c</FilePath>
             </File>
             <File>
               <FileName>htd_button_gpio.c</FileName>
@@ -419,9 +419,9 @@
               <FilePath>..\..\..\components\htd_button\htd_button_gpio.c</FilePath>
             </File>
             <File>
-              <FileName>htd_button_charlie.c</FileName>
+              <FileName>htd_button_matrix.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_button\htd_button_charlie.c</FilePath>
+              <FilePath>..\..\..\components\htd_button\htd_button_matrix.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -434,11 +434,6 @@
               <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
             </File>
             <File>
-              <FileName>htd_console_process.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_process.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_console_printf_fmt.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
@@ -447,6 +442,11 @@
               <FileName>htd_console_history.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_console_process.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_process.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -729,11 +729,6 @@
           <GroupName>htd_led</GroupName>
           <Files>
             <File>
-              <FileName>htd_led_matrix.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_led\htd_led_matrix.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_led_charlie.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_led\htd_led_charlie.c</FilePath>
@@ -747,6 +742,76 @@
               <FileName>htd_led_blink.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_led\htd_led_blink.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_led_matrix.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_led\htd_led_matrix.c</FilePath>
+            </File>
+          </Files>
+        </Group>
+        <Group>
+          <GroupName>htd_peripherals</GroupName>
+          <Files>
+            <File>
+              <FileName>drv_eeprom_at24cxx.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\eeprom\dev\drv_eeprom_at24cxx.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_dev_eeprom.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\eeprom\htd_dev_eeprom.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_norflash_sff_parser.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_norflash_simulator.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_norflash_spi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_spi.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_dev_norflash.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\norflash\htd_dev_norflash.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_pled_ws2812b.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\pixel_led\dev\drv_pled_ws2812b.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_dev_pixel_led.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\pixel_led\htd_dev_pixel_led.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_sdcard_sdio.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\sdcard\dev\drv_sdcard_sdio.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_sdcard_simulate.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\sdcard\dev\drv_sdcard_simulate.c</FilePath>
+            </File>
+            <File>
+              <FileName>drv_sdcard_spi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\sdcard\dev\drv_sdcard_spi.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_dev_sdcard.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\peripherals\sdcard\htd_dev_sdcard.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -853,6 +918,11 @@
               <FileType>1</FileType>
               <FilePath>..\..\..\task\memheap\htd_memheap_sram_dev.c</FilePath>
             </File>
+            <File>
+              <FileName>htd_partition.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\task\partition\htd_partition.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -909,19 +979,14 @@
               <FilePath>..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs.c</FilePath>
             </File>
             <File>
-              <FileName>htd_vfs_fatfs_nandflash_dhara.c</FileName>
+              <FileName>htd_vfs_fatfs_nandflash.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_nandflash_dhara.c</FilePath>
+              <FilePath>..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_nandflash.c</FilePath>
             </File>
             <File>
               <FileName>htd_vfs_fatfs_norflash.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_norflash.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_vfs_fatfs_norflash_dhara.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_vfs\filesystem\elm_fatfs\htd_vfs_fatfs_norflash_dhara.c</FilePath>
             </File>
             <File>
               <FileName>htd_vfs_fatfs_sdcard.c</FileName>
@@ -967,56 +1032,6 @@
               <FileName>lfs_util.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_vfs\lib\littlefs-2.11.1\lfs_util.c</FilePath>
-            </File>
-          </Files>
-        </Group>
-        <Group>
-          <GroupName>peripherals</GroupName>
-          <Files>
-            <File>
-              <FileName>drv_eeprom_at24cxx.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\eeprom\dev\drv_eeprom_at24cxx.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_dev_eeprom.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\eeprom\htd_dev_eeprom.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_norflash_sff_parser.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_sff_parser.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_norflash_simulator.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_simulator.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_norflash_spi.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\dev\drv_norflash_spi.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_dev_norflash.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\norflash\htd_dev_norflash.c</FilePath>
-            </File>
-            <File>
-              <FileName>drv_pled_ws2812b.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\pixel_led\dev\drv_pled_ws2812b.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_dev_pixel_led.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\pixel_led\htd_dev_pixel_led.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_dev_sdcard.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\peripherals\sdcard\htd_dev_sdcard.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1299,14 +1314,14 @@
           <GroupName>py32f403xx</GroupName>
           <Files>
             <File>
-              <FileName>app_board.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>board\app_board.c</FilePath>
-            </File>
-            <File>
               <FileName>py32f403_hal_msp.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\py32f403_hal_msp.c</FilePath>
+            </File>
+            <File>
+              <FileName>system_py32f403.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>board\system_py32f403.c</FilePath>
             </File>
             <File>
               <FileName>py32f403_it.c</FileName>
@@ -1314,14 +1329,14 @@
               <FilePath>board\py32f403_it.c</FilePath>
             </File>
             <File>
+              <FileName>app_board.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>board\app_board.c</FilePath>
+            </File>
+            <File>
               <FileName>startup_py32f403xx.s</FileName>
               <FileType>2</FileType>
               <FilePath>board\startup_py32f403xx.s</FilePath>
-            </File>
-            <File>
-              <FileName>system_py32f403.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>board\system_py32f403.c</FilePath>
             </File>
           </Files>
         </Group>
