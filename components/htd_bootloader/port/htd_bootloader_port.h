@@ -58,8 +58,7 @@ extern "C" {
     #ifndef HTD_BOOTLOADER_SIZE
         #define HTD_BOOTLOADER_SIZE             0x8000
     #endif
-    // 配置信息地址和大小(至少两个擦除单位), 
-    // 如果该地址配置为0xffffffff, 则为 HTD_BOOTLOADER_ADDR 地址最后两个擦除单位
+    // 配置信息地址和大小(至少两个擦除单位)
     #ifndef HTD_BOOTLOADER_CONFIG_ADDR
         #define HTD_BOOTLOADER_CONFIG_ADDR      0x8008000
     #endif

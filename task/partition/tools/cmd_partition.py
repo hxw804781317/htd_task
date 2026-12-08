@@ -21,7 +21,7 @@ flash_map.xlsx -> flash_map.bin
         +0x03 uint8  gc_radio
         +0x04 uint32 address
         +0x08 uint32 size
-        +0x0C uint32 erase_size
+        +0x0C uint32 reserve          = 保留字段，固定 0（擦除单位以 htd_mtd 为准）
         +0x10 char   name[16]
 
 CRC 与固件 htd_sfw_crc32() 完全一致（CRC-32/ADCCP，初值 0xFFFFFFFF，结果再取反），
@@ -75,7 +75,7 @@ ITEM_OFFSETS = {
     "gc": 0x03,
     "address": 0x04,
     "size": 0x08,
-    "erase": 0x0C,
+    "reserve": 0x0C,
     "name": 0x10,
 }
 
@@ -119,7 +119,6 @@ HEADER_ALIASES = {
     "size": ("大小", "长度", "size"),
     "gc": ("gc参数", "gc", "gc系数"),
     "encrypted": ("是否加密", "加密", "encrypted"),
-    "erase": ("擦除大小", "擦除", "erase", "erase_size"),
 }
 
 
@@ -300,7 +299,7 @@ def pack_item(entry, item_size, name_len):
     pack_into("<B", buf, ITEM_OFFSETS["gc"], entry["gc"])
     pack_into("<I", buf, ITEM_OFFSETS["address"], entry["address"])
     pack_into("<I", buf, ITEM_OFFSETS["size"], entry["size"])
-    pack_into("<I", buf, ITEM_OFFSETS["erase"], entry["erase"])
+    pack_into("<I", buf, ITEM_OFFSETS["reserve"], entry["reserve"])
     buf[ITEM_OFFSETS["name"]:ITEM_OFFSETS["name"] + len(entry["name"])] = entry["name"]
     return bytes(buf)
 
@@ -308,7 +307,7 @@ def pack_item(entry, item_size, name_len):
 # ----------------------------------------------------------------------------
 # 主流程
 # ----------------------------------------------------------------------------
-def build_entries(rows, name_len, args):
+def build_entries(rows, name_len):
     entries = []
     warnings = []
     seen = set()
@@ -348,14 +347,8 @@ def build_entries(rows, name_len, args):
         if not 0 <= gc <= 0xFF:
             raise ConvertError("第 %d 行 gc参数 %d 超出 uint8 范围" % (row_index, gc))
 
-        erase_value = parse_int(get("erase"), "擦除大小", row_index)
-        if erase_value is None:
-            erase = args.default_erase_size
-            warnings.append("第 %d 行擦除大小为空，使用默认值 0x%x" % (row_index, erase))
-        else:
-            erase = erase_value
-        if not 0 <= erase <= 0xFFFFFFFF:
-            raise ConvertError("第 %d 行擦除大小超出 uint32 范围" % row_index)
+        # +0x0C 是保留字段，固定写 0；分区擦除单位不再由分区表提供
+        reserve = 0
 
         if parse_flag_yes(get("encrypted")):
             warnings.append(
@@ -376,7 +369,7 @@ def build_entries(rows, name_len, args):
             "gc": gc,
             "address": address,
             "size": size,
-            "erase": erase,
+            "reserve": reserve,
         })
     return entries, warnings
 
@@ -419,12 +412,6 @@ def build_parser(parser):
     parser.add_argument("--sheet", help="工作表名（默认第一张表）")
     parser.add_argument("--name-len", type=int, default=16, help="name 字段长度，默认 16")
     parser.add_argument(
-        "--default-erase-size",
-        type=lambda x: int(x, 0),
-        default=0x1000,
-        help="Excel“擦除大小”留空时的默认值，默认 0x1000",
-    )
-    parser.add_argument(
         "--reserve-byte",
         type=lambda x: int(x, 0),
         default=0x00,
@@ -457,7 +444,7 @@ def cmd(args):
         if not rows:
             raise ConvertError("表格中没有有效分区行")
 
-        entries, warnings = build_entries(rows, args.name_len, args)
+        entries, warnings = build_entries(rows, args.name_len)
         if len(entries) > ITEM_COUNT_MAX:
             raise ConvertError("分区数量 %d 超过上限 %d" % (len(entries), ITEM_COUNT_MAX))
 
@@ -518,17 +505,16 @@ def cmd(args):
               % (zlib.crc32(body) & 0xFFFFFFFF,
                  zlib.crc32(bytes(head[:HEAD_HEAD_CRC_OFFSET])) & 0xFFFFFFFF))
         print("")
-        print("%-3s %-16s %-6s %-6s %-10s %-10s %-6s %-6s %-4s"
-              % ("#", "name", "type", "sub", "address", "size", "erase", "gc", "ofs"))
+        print("%-3s %-16s %-6s %-6s %-10s %-10s %-6s %-4s"
+              % ("#", "name", "type", "sub", "address", "size", "gc", "ofs"))
         for index, entry in enumerate(entries):
-            print("%-3d %-16s 0x%02X   0x%02X   0x%08X 0x%08X 0x%04X 0x%02X 0x%03X"
+            print("%-3d %-16s 0x%02X   0x%02X   0x%08X 0x%08X 0x%02X 0x%03X"
                   % (index,
                      entry["name"].decode(),
                      entry["type"],
                      entry["subtype"],
                      entry["address"],
                      entry["size"],
-                     entry["erase"],
                      entry["gc"],
                      HEAD_SIZE + index * item_size))
         if header:
@@ -600,8 +586,8 @@ def verify_file(path, name_len, item_size, expected):
                 raw[base + ITEM_OFFSETS["address"]:base + ITEM_OFFSETS["address"] + 4], "little"),
             "size": int.from_bytes(
                 raw[base + ITEM_OFFSETS["size"]:base + ITEM_OFFSETS["size"] + 4], "little"),
-            "erase": int.from_bytes(
-                raw[base + ITEM_OFFSETS["erase"]:base + ITEM_OFFSETS["erase"] + 4], "little"),
+            "reserve": int.from_bytes(
+                raw[base + ITEM_OFFSETS["reserve"]:base + ITEM_OFFSETS["reserve"] + 4], "little"),
             "name": raw[base + ITEM_OFFSETS["name"]:
                        base + ITEM_OFFSETS["name"] + name_len].rstrip(b"\x00"),
         }

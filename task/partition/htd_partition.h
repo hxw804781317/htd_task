@@ -100,7 +100,7 @@ typedef struct {
     uint8_t gc_radio;                   /*!< gc 垃圾回收系数*/
     uint32_t address;                   /*!< 地址 */
     uint32_t size;                      /*!< 长度 */
-    uint32_t erase_size;                /*!< 擦写单位 */
+    uint32_t reserve;                   /*!< 保留字节，运行时擦除单位以 htd_mtd 为准 */
     char name[16];                      /*!< 名字 */
 } htd_partition_item_t;
 #define HTD_PARTITION_ITEM_MAGIC        0xa5

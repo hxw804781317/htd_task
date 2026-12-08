@@ -1,6 +1,6 @@
 # htd_partition 分区表组件
 
-把 Flash 里的一张分区描述表解析成可查询的 `htd_partition_item_t`，上层按「名字 + 类型 + 子类型」定位分区，拿到地址、大小、擦除单位和 GC 系数。
+把 Flash 里的一张分区描述表解析成可查询的 `htd_partition_item_t`，上层按「名字 + 类型 + 子类型」定位分区，拿到地址、大小和 GC 系数；擦除单位不在这张表里，由 `htd_mtd` 按地址查。
 
 ```
 flash_map.xlsx ──(partition 命令)──> partition.bin ──(烧录)──> Flash @ HTD_PARTITION_ADDR
@@ -26,7 +26,7 @@ flash_map.xlsx ──(partition 命令)──> partition.bin ──(烧录)─�
 | `tools/flash_map.xlsx`              | 分区表源文件（人工维护）                                                         |
 | `tools/flash_map.bin`               | 由脚本生成、烧录到设备的二进制表（示例数据，7 条 / 256 字节）                    |
 | `tools/cmd_partition.py`            | Excel → bin 的实现，与 env 的 `partition` 命令同源；没装 env 时可直接跑           |
-| `tools/partition_table.py`          | 自检工具：查重叠、对齐、擦除粒度，并把 bin 逐条回读比对                          |
+| `tools/partition_table.py`          | 自检工具：查重叠、对齐，并把 bin 逐条回读比对                                  |
 
 ## 2. 构建接入
 
@@ -124,7 +124,7 @@ extern "C" {
 | 0x03 | `uint8`    | `gc_radio`   | GC 系数，0–255                                     |
 | 0x04 | `uint32`   | `address`    | 分区起始**绝对地址**（字节）                       |
 | 0x08 | `uint32`   | `size`       | 分区长度（字节）                                   |
-| 0x0C | `uint32`   | `erase_size` | 擦除单位（字节）                                   |
+| 0x0C | `uint32`   | `reserve`    | 保留，固定 0（擦除单位以 `htd_mtd` 为准）           |
 | 0x10 | `char[16]` | `name`       | ASCII，不足补 `0x00`，最长 15 字符                 |
 
 ### 3.3 CRC 与文件长度
@@ -151,21 +151,20 @@ extern "C" {
 | `地址`（address/offset）       | 是   | 绝对地址，支持 `0x…`、十进制、`32K/1M/4M`          |
 | `大小`（长度/size）            | 是   | 字节数，格式同上，必须 > 0                         |
 | `gc参数`（gc）                 | 否   | 0–255，留空按 0                                    |
-| `擦除大小`（erase/erase_size） | 否   | 留空按 `--default-erase-size`（默认 `0x1000`）     |
 | `是否加密`（加密）             | 否   | 结构体无此字段，脚本告警后忽略                     |
 | `备注`                         | 否   | 纯注释，不参与生成                                 |
 
 示例（`tools/flash_map.xlsx`，7 条）：
 
-| 名字       | 类型 | 子类型     | 地址       | 大小 | gc参数 | 擦除大小 |
-| ---------- | ---- | ---------- | ---------- | ---- | ------ | -------- |
-| bootloader | code | bootloader | 0x08000000 | 32K  |        | 0x1000   |
-| app        | code | app        | 0x08008000 | 128K |        | 0x1000   |
-| app_ota    | code | app_ota    | 0x08028000 | 128K |        | 0x1000   |
-| app_data   | data | flash_kv   | 0x12000000 | 32K  |        | 0x1000   |
-| app_log    | data | flash_log  | 0x12008000 | 1M   |        | 0x1000   |
-| music      | data | fatfs      | 0x64000000 | 4M   | 4      |          |
-| image      | data | littlefs   | 0x64400000 | 4M   | 4      |          |
+| 名字       | 类型 | 子类型     | 地址       | 大小 | gc参数 |
+| ---------- | ---- | ---------- | ---------- | ---- | ------ |
+| bootloader | code | bootloader | 0x08000000 | 32K  |        |
+| app        | code | app        | 0x08008000 | 128K |        |
+| app_ota    | code | app_ota    | 0x08028000 | 128K |        |
+| app_data   | data | flash_kv   | 0x12000000 | 32K  |        |
+| app_log    | data | flash_log  | 0x12008000 | 1M   |        |
+| music      | data | fatfs      | 0x64000000 | 4M   | 4      |
+| image      | data | littlefs   | 0x64400000 | 4M   | 4      |
 
 ### 4.3 类型 / 子类型取值
 
@@ -198,7 +197,7 @@ extern "C" {
 1. **地址和大小必须显式填写**，脚本不自动排布，留空报错。
 2. **地址是绝对地址**，不是相对偏移；`address + size` 不得溢出 32 位。
 3. **脚本不检查重叠和 Flash 容量**，app / OTA / 文件系统区间要人工核对。
-4. **大小按擦除单位对齐**（NOR 一般 0x1000），否则擦除会跨到相邻分区。
+4. **大小按擦除单位对齐**（NOR 一般 0x1000），否则擦除会跨到相邻分区。脚本已不再读「擦除大小」，这条只能人工核对或交给 `htd_mtd` 在运行期兜底。
 5. **名字 ASCII、≤15 字符**：`name[16]` 要留 `\0`；固件按 `strlen(name)+1` 比较，超长名字固件会直接判 NOT_FOUND。
 6. **`名字+类型+子类型` 唯一**，重复会被脚本拒绝；同名不同类型允许。
 7. **最多 100 条**。
@@ -249,7 +248,6 @@ python task\partition\tools\cmd_partition.py flash_map.xlsx -o partition.bin
 | `-o/--output`          | 同名 `.bin` | 输出路径                                                           |
 | `--sheet`              | 第一张表    | 工作表名                                                           |
 | `--name-len`           | 16          | 只接受 16：固件按 32 字节条目解析，其它值直接报错退出               |
-| `--default-erase-size` | `0x1000`    | 擦除大小留空时的默认值                                             |
 | `--reserve-byte`       | `0x00`      | 表头 `reserve[16]` 填充值                                          |
 | `--pad-to`             | 0           | 输出按 N 字节对齐、补 `0xFF`；0 不填充                             |
 | `-q/--quiet`           | 关          | 只打印输出路径                                                     |
@@ -261,8 +259,8 @@ python task\partition\tools\cmd_partition.py flash_map.xlsx -o partition.bin
 表头   : magic=0x88776655  count=7  item_size=32  head=32 字节
         partition_crc32=0x68A0DC71  head_crc32=0x5B254A97
 
-#   name             type   sub    address    size       erase  gc     ofs
-0   bootloader       0x00   0x00   0x08000000 0x00008000 0x1000 0x00 0x020
+#   name             type   sub    address    size       gc     ofs
+0   bootloader       0x00   0x00   0x08000000 0x00008000 0x00 0x020
 ...
 文件大小: 256 字节
 ```
@@ -324,7 +322,7 @@ if (htd_partition_init() != PARTITION_ERR_SUCCESS) {
 if (htd_partition_get(&item, "app_data",
                       HTD_PARTITION_TYPE_DATA,
                       PARTITION_SUBTYPE_DATA_FLASH_KV) == PARTITION_ERR_SUCCESS) {
-    /* item.address / item.size / item.erase_size 可用 */
+    /* item.address / item.size 可用；擦除单位去 htd_mtd 查 */
 }
 ```
 

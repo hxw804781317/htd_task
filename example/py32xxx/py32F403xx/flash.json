@@ -30,7 +30,7 @@
       "file": "bin/py32f403xx-bootapp.bin",
       "enabled": true,
       "optional": false,
-      "note": "应用，地址 0x08000000，上限 504K（尾部 8K 归分区表）"
+      "note": "应用，地址取自分区表"
     },
     {
       "name": "partition",

@@ -151,22 +151,21 @@ void htd_partition_show(void)
     }
 
     // 表头与 bin 生成工具的输出保持一致
-    // #   name             type   sub    address    size       erase  gc     ofs
-    htd_print("%-3s %-16s %-6s %-6s %-10s %-10s %-6s %-6s %-4s\r\n",
-              "#", "name", "type", "sub", "address", "size", "erase", "gc", "ofs");
+    // #   name             type   sub    address    size       gc     ofs
+    htd_print("%-3s %-16s %-6s %-6s %-10s %-10s %-6s %-4s\r\n",
+              "#", "name", "type", "sub", "address", "size", "gc", "ofs");
     
     for (i=0; i<HTD_PARTITION_ITEM_COUNT_MAX; i++) {
         if (PARTITION_ERR_NOT_FOUND == htd_partition_query(i, &item)) {
             break;
         }
-        htd_print("%-3u %-16s 0x%02X   0x%02X   0x%08X 0x%08X 0x%04X 0x%02X 0x%03X\r\n",
+        htd_print("%-3u %-16s 0x%02X   0x%02X   0x%08X 0x%08X 0x%02X 0x%03X\r\n",
                   (unsigned int)i,
                   item.name,
                   (unsigned int)item.type,
                   (unsigned int)item.subtype,
                   (unsigned int)item.address,
                   (unsigned int)item.size,
-                  (unsigned int)item.erase_size,
                   (unsigned int)item.gc_radio,
                   (unsigned int)(sizeof(htd_partition_head_t) + i * sizeof(htd_partition_item_t)));
     }
