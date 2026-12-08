@@ -9,10 +9,10 @@
 
 //////////////////////////////////////////////////////////////////////
 static const htd_pled_dev_t *m_pled_dev = NULL;
-static htd_mutex_lock_t m_pled_lock;
-#define pled_dev_lock_init()           do { bool ret = htd_mutex_lock_init(&m_pled_lock, "pled"); ASSERT(ret); }while(0)
-#define pled_dev_lock()                do { htd_mutex_lock(&m_pled_lock);} while(0)
-#define pled_dev_unlock()              do { htd_mutex_unlock(&m_pled_lock);} while(0)
+static htd_sem_lock_t m_pled_lock;
+#define pled_dev_lock_init()           do { bool ret = htd_sem_lock_init(&m_pled_lock, "pled"); ASSERT(ret); }while(0)
+#define pled_dev_lock()                do { htd_sem_lock(&m_pled_lock);} while(0)
+#define pled_dev_unlock()              do { htd_sem_unlock(&m_pled_lock);} while(0)
 
 
 // @brief 注册(只能调用一次)

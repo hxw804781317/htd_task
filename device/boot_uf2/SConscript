@@ -10,7 +10,7 @@ objs = []
 src = []
 inc = [cwd]
 src = src + Glob('./*.c')
-objs = DefineGroup('htd_device', src, depend = ['BSP_USING_USBD_MSC_BOOTUF2'], CPPPATH = inc, LOCAL_CCFLAGS = '')
+objs = DefineGroup('htd_device', src, depend = [], CPPPATH = inc, LOCAL_CCFLAGS = '')
 
 list = os.listdir(cwd)
 for d in list:

@@ -9,10 +9,10 @@ htd_task 是一款面向 MCU 的开源嵌入式任务管理与通用组件框架
 
 ## 运行模式
 
-| 模式 | 开关 | 适用场景 |
-| ---- | ---- | ---- |
-| 裸机 | `HTD_TASK_NONOS` | 无 RTOS，单主循环 + 软件定时器 |
-| FreeRTOS | `HTD_TASK_FREERTOS` | 已有 FreeRTOS 工程，复用其任务/队列 |
+| 模式       | 开关                    | 适用场景                                 |
+| ---------- | ----------------------- | ---------------------------------------- |
+| 裸机       | `HTD_TASK_NONOS`        | 无 RTOS，单主循环 + 软件定时器           |
+| FreeRTOS   | `HTD_TASK_FREERTOS`     | 已有 FreeRTOS 工程，复用其任务/队列      |
 | 调度器线程 | `htd_task_thread_sch.c` | 需要多个独立调度上下文，每个模块一个线程 |
 
 三种模式对上层暴露同一套 `htd_task_load_*` / `htd_sem_*` / `htd_mq_*` / `htd_timer_*` 接口；其中 `htd_mq_*` 与 `htd_thread_*` 在裸机模式下是断言占位，需要线程能力时请用 FreeRTOS 或线程化调度器。
@@ -20,10 +20,11 @@ htd_task 是一款面向 MCU 的开源嵌入式任务管理与通用组件框架
 ## 最小接入
 
 1. 从 `example/` 复制一个最接近的工程，改 `config.py` 的芯片、工具链和 `EXEC_PATH`；
-2. 在 `htd_config.h` 打开需要的组件（console / vfs / flash / boot / elfdl / button / led）；
-3. 在 `app_board_init()` 里按“时钟 → 堆 → 控制台 → RTC/PM → 调度器 → 设备”的顺序初始化；
-4. 用 `HTD_DEV_REGISTER` 注册板级设备、`CONSOLE_CMD_EXPORT` 注册调试命令；
-5. 业务任务用 `htd_task_load_timer_function()` / `htd_task_load_function()` 挂到调度器，主循环交给 `htd_task_sch_loop()`。
+2. 修改分区配置文件 flash_map.xlsx 和烧录配置文件 flash.json
+3. 在 `htd_config.h` 打开需要的组件（console / vfs / flash / boot / elfdl / button / led）；
+4. 在 `app_board_init()` 里按“时钟 → 堆 → 控制台 → RTC/PM → 调度器 → 设备”的顺序初始化；
+5. 用 `HTD_DEV_REGISTER` 注册板级设备、`CONSOLE_CMD_EXPORT` 注册调试命令；
+6. 业务任务用 `htd_task_load_timer_function()` / `htd_task_load_function()` 挂到调度器，主循环交给 `htd_task_sch_loop()`。
 
 ## 主要特性
 
@@ -83,73 +84,73 @@ flash_map.xlsx ──┬─▶ flash 按分区名取地址 ──▶ openocd / J
 
 `flash.json` 里只写"哪个文件进哪个分区"（`"partition": "app"`），地址不用手填。
 
-| 命令 | 说明 |
-| ---- | ---- |
-| `flash --list` | 校验配置，列出镜像和用到的分区 |
-| `flash --dry-run` | 只打印 OpenOCD 命令，不连板 |
-| `flash` | 按 `flash.json` 烧录 |
-| `flash --only bootloader,app` | 只烧指定项 |
-| `flash other.json` | 指定配置文件 |
+| 命令                          | 说明                           |
+| ----------------------------- | ------------------------------ |
+| `flash --list`                | 校验配置，列出镜像和用到的分区 |
+| `flash --dry-run`             | 只打印 OpenOCD 命令，不连板    |
+| `flash`                       | 按 `flash.json` 烧录           |
+| `flash --only bootloader,app` | 只烧指定项                     |
+| `flash other.json`            | 指定配置文件                   |
 
 命令行来自 `htd_env_windows` 的 env 环境，命令名 `flash`。改了 xlsx 要重新生成 bin 并**重烧 `partition` 这一项**，否则芯片跑的还是旧表（`flash` 发现 bin 比 xlsx 旧会打 `[WARN]`）；详细流程见 [`example/stm32xxx/stm32f411xx-bootapp/README_flash_auto.md`](example/stm32xxx/stm32f411xx-bootapp/README_flash_auto.md)。
 
 ## 目录结构
 
-| 目录 | 内容 |
-| ---- | ---- |
-| `task/` | 调度器、同步原语、RTOS/线程/仿真端口、通用工具、内存堆 |
-| `components/` | console、flash、vfs、boot、elfdl、button、led |
-| `device/` | 统一设备接口、软件实现、各 MCU 驱动、UF2 boot |
-| `peripherals/` | nor/nand flash、eeprom、sd 卡、网络、气压计、IMU、像素灯 |
-| `mcu_sdk/` | STM32 / GD32 / PY32 官方 SDK |
-| `external/` | FreeRTOS、SDL2、SEGGER RTT、micro-ecc、quicklz、FastLZ、easytlv |
-| `example/` | 各芯片样例、PC 仿真、ELF 模块样例 |
-| `tools/` | SCons 构建、Kconfig/版本/打包/哈希/UF2/栈分析、IDE 工程生成 |
+| 目录           | 内容                                                            |
+| -------------- | --------------------------------------------------------------- |
+| `task/`        | 调度器、同步原语、RTOS/线程/仿真端口、通用工具、内存堆          |
+| `components/`  | console、flash、vfs、boot、elfdl、button、led                   |
+| `device/`      | 统一设备接口、软件实现、各 MCU 驱动、UF2 boot                   |
+| `peripherals/` | nor/nand flash、eeprom、sd 卡、网络、气压计、IMU、像素灯        |
+| `mcu_sdk/`     | STM32 / GD32 / PY32 官方 SDK                                    |
+| `external/`    | FreeRTOS、SDL2、SEGGER RTT、micro-ecc、quicklz、FastLZ、easytlv |
+| `example/`     | 各芯片样例、PC 仿真、ELF 模块样例                               |
+| `tools/`       | SCons 构建、Kconfig/版本/打包/哈希/UF2/栈分析、IDE 工程生成     |
 
 ## 模块文档
 
 接口表、使用示例和平台限制都放在各目录的 `README.md`：
 
-| 模块 | 文档 | 主要内容 |
-| ---- | ---- | ---- |
-| 任务调度 | [`task/README.md`](task/README.md) | 调度接口、三种运行模式、同步原语、接口契约、port 限制 |
-| 通用工具 | [`task/common/README.md`](task/common/README.md) | fifo、list/slist、bitmap、编码、tlv、时间、日志 |
-| 内存堆 | [`task/memheap/README.md`](task/memheap/README.md) | ff 算法、多池路由、接口、掉电无关的堆使用限制 |
-| 控制台 | [`components/htd_console/README.md`](components/htd_console/README.md) | 命令注册、行编辑、历史、配置项 |
-| Flash 存储 | [`components/htd_flash/README.md`](components/htd_flash/README.md) | 句柄注册、kv / var / log / box 接口与掉电语义 |
-| 虚拟文件系统 | [`components/htd_vfs/README.md`](components/htd_vfs/README.md) | 文件系统、挂载、POSIX 接口、shell 命令 |
-| Bootloader | [`components/htd_boot/README.md`](components/htd_boot/README.md) | 固件头、A/B 分区、升级方式、工具链 |
-| ELF 动态模块 | [`components/htd_elfdl/README.md`](components/htd_elfdl/README.md) | 模块安装/运行、三种加载模式 |
-| 按键 | [`components/htd_button/README.md`](components/htd_button/README.md) | GPIO / 查理复用 / 矩阵按键 |
-| LED | [`components/htd_led/README.md`](components/htd_led/README.md) | 开关、延时、周期闪、自定义序列（呼吸未实现） |
-| 设备框架 | [`device/README.md`](device/README.md) | 设备模型、`htd_dev_*` 接口、MCU 支持表 |
-| 外设驱动 | [`peripherals/README.md`](peripherals/README.md) | nor/nand、sd、网络、传感器等 |
+| 模块         | 文档                                                                   | 主要内容                                              |
+| ------------ | ---------------------------------------------------------------------- | ----------------------------------------------------- |
+| 任务调度     | [`task/README.md`](task/README.md)                                     | 调度接口、三种运行模式、同步原语、接口契约、port 限制 |
+| 通用工具     | [`task/common/README.md`](task/common/README.md)                       | fifo、list/slist、bitmap、编码、tlv、时间、日志       |
+| 内存堆       | [`task/memheap/README.md`](task/memheap/README.md)                     | ff 算法、多池路由、接口、掉电无关的堆使用限制         |
+| 控制台       | [`components/htd_console/README.md`](components/htd_console/README.md) | 命令注册、行编辑、历史、配置项                        |
+| Flash 存储   | [`components/htd_flash/README.md`](components/htd_flash/README.md)     | 句柄注册、kv / var / log / box 接口与掉电语义         |
+| 虚拟文件系统 | [`components/htd_vfs/README.md`](components/htd_vfs/README.md)         | 文件系统、挂载、POSIX 接口、shell 命令                |
+| Bootloader   | [`components/htd_bootloader/README.md`](components/htd_bootloader/README.md)       | 固件头、A/B 分区、升级方式、工具链                    |
+| ELF 动态模块 | [`components/htd_elfdl/README.md`](components/htd_elfdl/README.md)     | 模块安装/运行、三种加载模式                           |
+| 按键         | [`components/htd_button/README.md`](components/htd_button/README.md)   | GPIO / 查理复用 / 矩阵按键                            |
+| LED          | [`components/htd_led/README.md`](components/htd_led/README.md)         | 开关、延时、周期闪、自定义序列（呼吸未实现）          |
+| 设备框架     | [`device/README.md`](device/README.md)                                 | 设备模型、`htd_dev_*` 接口、MCU 支持表                |
+| 外设驱动     | [`peripherals/README.md`](peripherals/README.md)                       | nor/nand、sd、网络、传感器等                          |
 
 ## 支持的芯片与样例
 
-| 系列 | 驱动目录 | 样例工程 |
-| ---- | ---- | ---- |
+| 系列                   | 驱动目录               | 样例工程                                                                                                                         |
+| ---------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | STM32F0/F1/F2/F3/F4/F7 | `device/drv_stm32fxxx` | `stm32f072xx`、`stm32f103xx`、`stm32f207xx`、`stm32f303xx`、`stm32f401xx`、`stm32f411xx`（含 bootapp/bootloader）、`stm32f730xx` |
-| GD32F1/F2/F3/F4 | `device/drv_gd32fxxx` | `gd32f107xx`、`gd32f205xx`、`gd32f307xx`、`gd32f407xx` |
-| PY32F4（PY32F403） | `device/drv_py32fxxx` | `py32F403xx`（含 bootapp/bootloader） |
-| Windows 仿真 | `device/drv_win32` | `simulate/vs_sdl2_simulate` |
+| GD32F1/F2/F3/F4        | `device/drv_gd32fxxx`  | `gd32f107xx`、`gd32f205xx`、`gd32f307xx`、`gd32f407xx`                                                                           |
+| PY32F4（PY32F403）     | `device/drv_py32fxxx`  | `py32F403xx`（含 bootapp/bootloader）                                                                                            |
+| Windows 仿真           | `device/drv_win32`     | `simulate/vs_sdl2_simulate`                                                                                                      |
 
 ELF 模块样例在 `example/elfdl_module/`（`helloworld`、`lib`、`tools`）。每个工程均含 `SConstruct`、`config.py`、`SConscript`、`Kconfig`、`htd_config.h`、`htd_config_project.h` 和 Keil 工程 `project.uvprojx`。
 
 ## 配置速查
 
-| 宏 | 默认 | 说明 |
-| ---- | ---- | ---- |
-| `HTD_TASK_ENABLE` | y | 任务框架总开关 |
-| `HTD_TASK_NONOS` / `HTD_TASK_FREERTOS` | y / n | 裸机或 FreeRTOS，二选一 |
-| `HTD_TASK_THREAD_PRIORITY` / `HTD_TASK_THREAD_STACK_SIZE` | 28 / 4096 | 线程化调度器参数 |
-| `HTD_MEMHEAP_FF_ENABLE` / `HTD_MEMHEAP_SRAM_DEV_COUNT` | y / 2 | 内存堆与堆设备数量 |
-| `HTD_CONSOLE_ENABLE` / `HTD_CONSOLE_CMD_SIZE` / `HTD_CONSOLE_HISTORY_LINES` | y / 48 / 5 | 控制台 |
-| `HTD_VFS_ENABLE` / `HTD_VFS_USING_POSIX` / `HTD_VFS_FD_MAX` | y / y / 16 | 文件系统 |
-| `HTD_FLASH_UTILITY_BOX_ENABLE` | n | Flash 存储总开关，kv/box/log/var 默认 n |
-| `HTD_ELFDL_ENABLE` | n | ELF 动态模块（自动开 VFS） |
-| `HTD_BOOT_ENABLE` | n | Bootloader（自动开 micro-ecc） |
-| `HTD_BUTTON_ENABLE` / `HTD_LED_ENABLE` | n / n | 按键 / LED |
+| 宏                                                                          | 默认       | 说明                                    |
+| --------------------------------------------------------------------------- | ---------- | --------------------------------------- |
+| `HTD_TASK_ENABLE`                                                           | y          | 任务框架总开关                          |
+| `HTD_TASK_NONOS` / `HTD_TASK_FREERTOS`                                      | y / n      | 裸机或 FreeRTOS，二选一                 |
+| `HTD_TASK_THREAD_PRIORITY` / `HTD_TASK_THREAD_STACK_SIZE`                   | 28 / 4096  | 线程化调度器参数                        |
+| `HTD_MEMHEAP_FF_ENABLE` / `HTD_MEMHEAP_SRAM_DEV_COUNT`                      | y / 2      | 内存堆与堆设备数量                      |
+| `HTD_CONSOLE_ENABLE` / `HTD_CONSOLE_CMD_SIZE` / `HTD_CONSOLE_HISTORY_LINES` | y / 48 / 5 | 控制台                                  |
+| `HTD_VFS_ENABLE` / `HTD_VFS_USING_POSIX` / `HTD_VFS_FD_MAX`                 | y / y / 16 | 文件系统                                |
+| `HTD_FLASH_UTILITY_BOX_ENABLE`                                              | n          | Flash 存储总开关，kv/box/log/var 默认 n |
+| `HTD_ELFDL_ENABLE`                                                          | n          | ELF 动态模块（自动开 VFS）              |
+| `HTD_BOOT_ENABLE`                                                           | n          | Bootloader（自动开 micro-ecc）          |
+| `HTD_BUTTON_ENABLE` / `HTD_LED_ENABLE`                                      | n / n      | 按键 / LED                              |
 
 ## 外部依赖
 

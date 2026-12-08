@@ -321,11 +321,14 @@ static int32_t drv_norflash_init(void)
         return -1;
     }
 
+#if defined(HTD_NORFLASH_PIN_SPI_CS) && (HTD_NORFLASH_PIN_SPI_CS > 0)
     const static spim_user_config_t param = { 
-        .pin_cs = (pin_num_t)HTD_NORFLASH_PIN_CS, //PIN_NUM_INVALID,
-        .pin_sck = (pin_num_t)HTD_NORFLASH_PIN_SCK,
-        .pin_mosi = (pin_num_t)HTD_NORFLASH_PIN_MOSI,
-        .pin_miso = (pin_num_t)HTD_NORFLASH_PIN_MISO,
+        .pin_cs = (pin_num_t)HTD_NORFLASH_PIN_SPI_CS, //PIN_NUM_INVALID,
+        .pin_sck = (pin_num_t)HTD_NORFLASH_PIN_SPI_SCK,
+        .pin_mosi = (pin_num_t)HTD_NORFLASH_PIN_SPI_MOSI,
+        .pin_miso = (pin_num_t)HTD_NORFLASH_PIN_SPI_MISO,
+        .pin_io2 = PIN_NUM_INVALID,
+        .pin_io3 = PIN_NUM_INVALID,
         .cs_active_level = 0,
         .is_1line = 0,
         .is_bit_order_msb = 1,
@@ -334,6 +337,26 @@ static int32_t drv_norflash_init(void)
         .freq_hz = 4*1000*1000,
         .xfer_finish = NULL,
     };
+#elif defined(HTD_NORFLASH_PIN_QSPI_CS) && (HTD_NORFLASH_PIN_QSPI_CS > 0)
+    const static spim_user_config_t param = { 
+        .pin_cs = (pin_num_t)HTD_NORFLASH_PIN_QSPI_CS, //PIN_NUM_INVALID,
+        .pin_sck = (pin_num_t)HTD_NORFLASH_PIN_QSPI_SCK,
+        .pin_mosi = (pin_num_t)HTD_NORFLASH_PIN_QSPI_IO0,
+        .pin_miso = (pin_num_t)HTD_NORFLASH_PIN_QSPI_IO1,
+        .pin_io2 = (pin_num_t)HTD_NORFLASH_PIN_QSPI_IO2,
+        .pin_io3 = (pin_num_t)HTD_NORFLASH_PIN_QSPI_IO3,
+        .cs_active_level = 0,
+        .is_1line = 0,
+        .is_bit_order_msb = 1,
+        .data_width = 8,
+        .mode = SPIM_MODE_0,
+        .freq_hz = 4*1000*1000,
+        .xfer_finish = NULL,
+    };
+#else
+    #error "Please defined SPI pin number."
+#endif
+    
     spim_handle_t* p_handle = htd_spim_open(HTD_NORFLASH_BUS_NAME, &param);
     if (p_handle == NULL) {
         print_error("norflash open failed. %s", HTD_NORFLASH_BUS_NAME);

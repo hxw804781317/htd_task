@@ -7,9 +7,9 @@
 #include "htd_task.h"
 
 // 本地头文件
-#include "htd_vfs_common.h"
 #include "htd_vfs_section.h"
 #include "htd_vfs_slist.h"
+#include "htd_vfs_common.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -19,7 +19,7 @@ extern "C" {
 
 //////////////////////////////////////////////////////////////////////
 #ifndef ASSERT
-    #define ASSERT(a)                   ASSERT(a)
+    #define ASSERT(a)
 #endif
 #ifndef htd_snprintf
     #define htd_snprintf(buf, buff_size, fmt, ...)  snprintf(buf, buff_size, fmt, ##__VA_ARGS__)

@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>STM32F411xE, USE_HAL_DRIVER, USE_FULL_LL_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>.;applications;..\..\..\components\htd_boot;..\..\..\components\htd_boot\src;..\..\..\components\htd_boot\port;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f4;..\..\..\external;..\..\..\external\FastLZ;..\..\..\external\micro-ecc;..\..\..\external\segger_rtt;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Device\ST\stm32f4xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\STM32F4xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Include;board</IncludePath>
+              <IncludePath>.;applications;..\..\..\components\htd_bootloader;..\..\..\components\htd_bootloader\src;..\..\..\components\htd_bootloader\port;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f4;..\..\..\external;..\..\..\external\FastLZ;..\..\..\external\micro-ecc;..\..\..\external\segger_rtt;..\..\..\peripherals;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Device\ST\stm32f4xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\STM32F4xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Include;board</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -394,45 +394,50 @@
           <GroupName>htd-boot</GroupName>
           <Files>
             <File>
-              <FileName>htd_boot_config.c</FileName>
+              <FileName>htd_bootloader_process.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_boot\src\htd_boot_config.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_process.c</FilePath>
             </File>
             <File>
-              <FileName>htd_boot_process.c</FileName>
+              <FileName>htd_bootloader_config.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_boot\src\htd_boot_process.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_config.c</FilePath>
             </File>
             <File>
-              <FileName>htd_boot_overwrite_copy.c</FileName>
+              <FileName>htd_bootloader_overwrite_copy.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_boot\src\htd_boot_overwrite_copy.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_copy.c</FilePath>
             </File>
             <File>
-              <FileName>htd_boot_overwrite_swap.c</FileName>
+              <FileName>htd_bootloader_decompress.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_boot\src\htd_boot_overwrite_swap.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_decompress.c</FilePath>
             </File>
             <File>
-              <FileName>htd_boot_decompress.c</FileName>
+              <FileName>htd_bootloader_overwrite_swap.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_boot\src\htd_boot_decompress.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_swap.c</FilePath>
             </File>
             <File>
-              <FileName>htd_boot_ymodem.c</FileName>
+              <FileName>htd_bootloader_ymodem.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_boot\src\htd_boot_ymodem.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_ymodem.c</FilePath>
             </File>
             <File>
-              <FileName>htd_boot_port.c</FileName>
+              <FileName>htd_bootloader_port.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_boot\port\htd_boot_port.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\port\htd_bootloader_port.c</FilePath>
             </File>
           </Files>
         </Group>
         <Group>
           <GroupName>htd_console</GroupName>
           <Files>
+            <File>
+              <FileName>htd_console_history.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
+            </File>
             <File>
               <FileName>htd_console_process.c</FileName>
               <FileType>1</FileType>
@@ -442,11 +447,6 @@
               <FileName>htd_console_printf_fmt.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_console_history.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
             </File>
             <File>
               <FileName>htd_console_port.c</FileName>
@@ -504,6 +504,11 @@
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_pm.c</FilePath>
             </File>
             <File>
+              <FileName>htd_drv_qspi_master.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_qspi_master.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_drv_rng.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_rng.c</FilePath>
@@ -519,9 +524,34 @@
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_rtc_v2.c</FilePath>
             </File>
             <File>
+              <FileName>htd_drv_sdio.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_sdio.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_drv_spi_master.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_spi_master.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_irq.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_irq.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_occ.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_occ.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_drv_timer_pwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\drv_stm32fxxx\htd_drv_timer_pwm.c</FilePath>
             </File>
             <File>
               <FileName>htd_drv_uart.c</FileName>
@@ -774,6 +804,11 @@
               <FilePath>..\..\..\task\htd_task_freertos.c</FilePath>
             </File>
             <File>
+              <FileName>htd_task_fun_export.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\task\htd_task_fun_export.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_task_nos.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\task\htd_task_nos.c</FilePath>
@@ -812,6 +847,11 @@
               <FileName>htd_memheap_sram_dev.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\task\memheap\htd_memheap_sram_dev.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_partition.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\task\partition\htd_partition.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -1279,14 +1319,14 @@
           <GroupName>stm32f4xx</GroupName>
           <Files>
             <File>
-              <FileName>stm32f4xx_hal_msp.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>board\stm32f4xx_hal_msp.c</FilePath>
-            </File>
-            <File>
               <FileName>app_board.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\app_board.c</FilePath>
+            </File>
+            <File>
+              <FileName>startup_stm32f411xe.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>board\startup_stm32f411xe.s</FilePath>
             </File>
             <File>
               <FileName>stm32f4xx_it.c</FileName>
@@ -1294,9 +1334,9 @@
               <FilePath>board\stm32f4xx_it.c</FilePath>
             </File>
             <File>
-              <FileName>startup_stm32f411xe.s</FileName>
-              <FileType>2</FileType>
-              <FilePath>board\startup_stm32f411xe.s</FilePath>
+              <FileName>stm32f4xx_hal_msp.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>board\stm32f4xx_hal_msp.c</FilePath>
             </File>
           </Files>
         </Group>

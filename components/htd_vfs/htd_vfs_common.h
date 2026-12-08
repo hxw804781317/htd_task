@@ -214,11 +214,11 @@ extern "C" {
     typedef int32_t htd_vfs_off_t;
 #endif
 
-#if !defined(__GNUC__)
-    #ifndef ARCH_CPU_64BIT
-        typedef int32_t ssize_t;
-    #else
+#if (!defined(__GNUC__)) || defined(__CC_ARM)
+    #ifdef ARCH_CPU_64BIT
         typedef int64_t ssize_t;
+    #else
+        typedef int32_t ssize_t;
     #endif
 #endif
 
