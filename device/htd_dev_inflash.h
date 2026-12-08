@@ -17,6 +17,21 @@ extern "C" {
 
 
 
+//////////////////////////////////////////////////////////////////////
+// 错误码
+#define ERR_INFLASH_SUCCESS         0
+#define ERR_INFLASH_FAILED          (-0x8701)
+#define ERR_INFLASH_INVALID_PARAM   (-0x8702)
+#define ERR_INFLASH_INVALID_STATE   (-0x8703)
+#define ERR_INFLASH_TIMEOUT         (-0x8704)
+#define ERR_INFLASH_BUSY            (-0x8705)
+
+
+
+
+
+//////////////////////////////////////////////////////////////////////
+// 内部flash块信息，不同的擦除单位可认为的不同的块
 typedef struct {
     uint32_t addr;
     uint32_t size;

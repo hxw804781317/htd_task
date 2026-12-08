@@ -46,7 +46,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
     uint32_t end_addr = FLASH_BASE + LL_GetFlashSize() * 1024;
     if ((addr + buff_len) > end_addr) {
         print_error("read outrange flash size! addr is (0x%p)", (void*)(addr + buff_len));
-        return 0;
+        return ERR_INFLASH_INVALID_PARAM;
     }
     htd_memcpy(p_buff, (void*)addr, buff_len);
     return buff_len;
@@ -72,7 +72,7 @@ static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32
     htd_memcpy(&data[pos], p_data, data_len);
     if (HAL_OK != HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, addr, *(uint32_t *)data)) {
         ASSERT(0);
-        return 0;
+        return ERR_INFLASH_FAILED;
     }
     return data_len;
 }
@@ -109,7 +109,7 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
     uint32_t end_addr = FLASH_BASE + LL_GetFlashSize() * 1024;
     if ((addr + size) > end_addr) {
         print_error("ERROR: erase outrange flash size! addr is (0x%p)", (void *)(addr + size));
-        return -(ERROR_CODE_INVALID_PARAM);
+        return ERR_INFLASH_INVALID_PARAM;
     }
 
     end_addr = addr + size;
@@ -125,7 +125,7 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
     EraseInitStruct.PageAddress = addr;
     EraseInitStruct.NbPages = (end_addr - addr) / FLASH_PAGE_SIZE;
     if (HAL_FLASHEx_Erase(&EraseInitStruct, &PAGEError) != HAL_OK) {
-        ret = -(ERROR_CODE_FAILED);
+        ret = ERR_INFLASH_FAILED;
     }
     HAL_FLASH_Lock();
     print_debug("erase done: addr (0x%p), size %d", (void *)addr, size);

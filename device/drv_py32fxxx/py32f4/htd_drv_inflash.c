@@ -80,7 +80,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
         print_error("read outrange flash size! addr is 0x%08x(0x%08x)", (addr + buff_len), end_addr);
         return 0;
     }
-    memcpy(p_buff, (void*)addr, buff_len);
+    htd_memcpy(p_buff, (void*)addr, buff_len);
     return buff_len;
 }
 
@@ -142,7 +142,7 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len)
     LL_FLASH_DisablePageProgram(FLASH);
     if (LL_FLASH_IsActiveFlag_WRPERR(FLASH)) {
         LL_FLASH_Lock(FLASH);
-        return -(ERROR_CODE_FAILED);
+        return ERR_INFLASH_FAILED;
     }
     LL_FLASH_Lock(FLASH);
     return p_buff - p_start;
@@ -156,10 +156,10 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
     addr &= ~(erase_unit - 1);
     if ((addr + size) > end_addr) {
         print_error("ERROR: erase outrange flash size! addr is (0x%p)", (void *)(addr + size));
-        return -(ERROR_CODE_INVALID_PARAM);
+        return ERR_INFLASH_INVALID_PARAM;
     }
 
-    int32_t ret = ERROR_CODE_SUCCESS;
+    int32_t ret = ERR_INFLASH_SUCCESS;
     // 解锁flash
     LL_FLASH_Unlock(FLASH);
     drv_inflash_clear_all_flags();
@@ -175,21 +175,21 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
         
         // 等待操作完成
         if (!drv_inflash_wait_for_ready()) {;
-            ret = -(ERROR_CODE_TIMEOUT);
+            ret = ERR_INFLASH_TIMEOUT;
             break;
         }
         // 检查错误标志 WRP
         if (LL_FLASH_IsActiveFlag_WRPERR(FLASH)) {
             print_error("ERROR: Write protection error at addr 0x%p", (void *)addr);
             LL_FLASH_ClearFlag_WRPERR(FLASH);
-            ret = -(ERROR_CODE_INVALID_STATE);
+            ret = ERR_INFLASH_INVALID_STATE;
             break;
         }
         // 检查错误标志 OPTV
         if (LL_FLASH_IsActiveFlag_OPTVERR(FLASH)) {
             print_error("ERROR: Option byte error");
             LL_FLASH_ClearFlag_OPTVERR(FLASH);
-            ret = -(ERROR_CODE_FAILED);
+            ret = ERR_INFLASH_FAILED;
             break;
         }
 
@@ -202,7 +202,7 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
         
         // 等待 EOP
         if (!drv_inflash_wait_for_eop()) {
-            ret = -(ERROR_CODE_FAILED);
+            ret = ERR_INFLASH_FAILED;
             break;
         }
     }

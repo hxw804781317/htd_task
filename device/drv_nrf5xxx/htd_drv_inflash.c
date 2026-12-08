@@ -35,7 +35,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
 {
     ASSERT((addr & 0x03) == 0);
     ASSERT((buff_len & 0x03) == 0);
-    memcpy(p_buff, (uint32_t*)addr, buff_len);
+    htd_memcpy(p_buff, (uint32_t*)addr, buff_len);
     return buff_len;
 }
 
@@ -47,7 +47,7 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len)
     ASSERT((buff_len & 0x03) == 0);
     
     if (nrf_atomic_flag_set_fetch(&m_flash_busy_flag)){
-        return NRF_ERROR_BUSY;
+        return ERR_INFLASH_BUSY;
     }
     nrf_nvmc_write_words(addr, (const uint32_t*)p_buff, (buff_len / sizeof(uint32_t)));
     (void)nrf_atomic_flag_clear(&m_flash_busy_flag);
@@ -62,7 +62,7 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
     
     ASSERT((addr & page_mask) == 0);
     if (nrf_atomic_flag_set_fetch(&m_flash_busy_flag)){
-        return NRF_ERROR_BUSY;
+        return ERR_INFLASH_BUSY;
     }
 
     uint32_t end = addr + size;
@@ -72,14 +72,14 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
     }
 
     (void)nrf_atomic_flag_clear(&m_flash_busy_flag);
-    return 0;
+    return ERR_INFLASH_SUCCESS;
 }
 
 // @brief 初始化
 int32_t htd_inflash_init(void)
 {
     nrf_atomic_flag_clear(&m_flash_busy_flag);
-    return 0;
+    return ERR_INFLASH_SUCCESS;
 }
 DEVICE_INIT_FUNC_REGISTER(htd_inflash_init);
 

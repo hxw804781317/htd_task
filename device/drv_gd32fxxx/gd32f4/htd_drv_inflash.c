@@ -137,7 +137,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
     uint32_t end_addr = FLASH_BASE + drv_inflash_size_get();
     if ((addr + buff_len) > end_addr) {
         print_error("read outrange flash size! addr is (0x%p)", (void*)(addr + buff_len));
-        return 0;
+        return ERR_INFLASH_INVALID_PARAM;
     }
     htd_memcpy(p_buff, (void*)addr, buff_len);
     return buff_len;
@@ -218,7 +218,7 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
     uint32_t end_addr = FLASH_BASE + drv_inflash_size_get();
     if ((addr + size) > end_addr) {
         print_error("ERROR: erase outrange flash size! addr is (0x%p)", (void *)(addr + size));
-        return -(ERROR_CODE_INVALID_PARAM);
+        return ERR_INFLASH_INVALID_PARAM;
     }
 
     fmc_unlock();
@@ -256,7 +256,7 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
 #endif
     fmc_lock();
     print_debug("erase done: addr (0x%p), size %d", (void *)addr, size);
-    return 0;
+    return ERR_INFLASH_SUCCESS;
 }
 
 // @brief 获取擦除单位大小

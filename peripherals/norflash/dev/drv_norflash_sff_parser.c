@@ -59,15 +59,15 @@ int32_t sfdp_header_read(sff_spi_transfer_t transfer_handle, sfdp_header_t* p_hd
     ret = sfdp_read(transfer_handle, 0, (uint8_t*)p_hdr, sizeof(sfdp_header_t));
     if (ret != sizeof(sfdp_header_t)) {
         print_error("SFDP header read failed. ret=%d", ret);
-        return -1;
+        return ERR_NORFLASH_FAILED;
     }
     if (p_hdr->magic != 0x50444653) {
         print_error("SFDP signature check failed. 0x%08x(0x50444653)", p_hdr->magic);
-        return -2;
+        return ERR_NORFLASH_INVALID_PARAM;
     }
     print_debug("read SFDP header ok. verson=%d.%d, num_param_headers=%d", 
         p_hdr->major, p_hdr->minor, p_hdr->num_param_headers);
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 读取参数头信息
@@ -89,15 +89,15 @@ int32_t sfdp_param_header_read(sff_spi_transfer_t transfer_handle, uint32_t addr
     p_param_hdr->addr = ((long)rbuff[4]) | ((long)rbuff[5] << 8) | ((long)rbuff[6] << 16);
     if (p_param_hdr->major > 1) {
         print_error("error: This version(V%d.%d) is not supported.", p_param_hdr->major, p_param_hdr->minor);
-        return -1;
+        return ERR_NORFLASH_INVALID_PARAM;
     }
     if (p_param_hdr->len < 9) {
         print_error("error: The JEDEC basic flash parameter table length (now is %d) error.", p_param_hdr->len);
-        return -1;
+        return ERR_NORFLASH_INVALID_PARAM;
     }
     print_debug("read param header success. id=0x%04x, version=V%d.%d, length=%d, addr=%u",
             p_param_hdr->id, p_param_hdr->major, p_param_hdr->minor, p_param_hdr->len, p_param_hdr->addr);
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 读取基础参数
@@ -113,7 +113,7 @@ int32_t sfdp_basic_param_read(sff_spi_transfer_t transfer_handle, sfdp_basic_par
     ret = sfdp_read(transfer_handle, param_header.addr, rbuff, sizeof(rbuff));
     if (ret != sizeof(rbuff)) {
         print_error("read basic param failed. ret=%d", ret);
-        return -1;
+        return ERR_NORFLASH_FAILED;
     }
     htd_memset(p_basic_param, 0, sizeof(sfdp_basic_param_t));
     
@@ -131,7 +131,7 @@ int32_t sfdp_basic_param_read(sff_spi_transfer_t transfer_handle, sfdp_basic_par
         if ((table2_temp < 3) || ((table2_temp - 3) >= 32)) {
             p_basic_param->capacity = 0;
             print_error("Error: The flash capacity density exponent(%u) is invalid.", table2_temp);
-            return -2;
+            return ERR_NORFLASH_INVALID_PARAM;
         }
         p_basic_param->capacity = 1L << (table2_temp - 3);
     } else {
@@ -157,9 +157,9 @@ int32_t sfdp_basic_param_read(sff_spi_transfer_t transfer_handle, sfdp_basic_par
     print_warning("erase_cmd=0x%02x, erase_unit=%u(Byte)", p_basic_param->erase_cmd, p_basic_param->erase_unit);
     if (p_basic_param->erase_unit == 0xffffffff) {
         print_error("Error: No valid erase type in SFDP basic parameter table.");
-        return -3;
+        return ERR_NORFLASH_INVALID_PARAM;
     }
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 读取 jedec id
@@ -177,7 +177,7 @@ static int32_t sflash_jedec_id_read(sff_spi_transfer_t transfer_handle, sff_flas
         } else {
             print_error("Error: Read device JEDEC ID error.");
             print_hex("data", rbuff, 3);
-            return -1;
+            return ERR_NORFLASH_FAILED;
         }
         if (p_info->mf_id != 0xff && p_info->mf_id != 0) {
             break;
@@ -185,7 +185,7 @@ static int32_t sflash_jedec_id_read(sff_spi_transfer_t transfer_handle, sff_flas
         htd_delay_ms(5);
     }
     print_debug("mf_id=0x%02x, type_id=0x%02x, capacity_id=0x%02x", p_info->mf_id, p_info->type_id, p_info->capacity_id);
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 获取 sff 解析的信息
@@ -197,7 +197,7 @@ int32_t sff_parser_info_get(sff_spi_transfer_t transfer_handle, sff_flash_info_t
 
     // 读取芯片厂商id
     ret = sflash_jedec_id_read(transfer_handle, p_info);
-    if (ret != 0) {
+    if (ret != ERR_NORFLASH_SUCCESS) {
         print_error("jedec id read failed. ret=%d", ret);
         return ret;
     }
@@ -206,13 +206,13 @@ int32_t sff_parser_info_get(sff_spi_transfer_t transfer_handle, sff_flash_info_t
     const sff_flash_info_t* p_ff = sff_flash_info_get(p_info->mf_id, p_info->type_id, p_info->capacity_id);
     if (p_ff) {
         htd_memcpy(p_info, p_ff, sizeof(sff_flash_info_t));
-        return 0;
+        return ERR_NORFLASH_SUCCESS;
     }
 
     // 读取 SFDP 头部信息
     sfdp_header_t sfdp_header;
     ret = sfdp_header_read(transfer_handle, &sfdp_header);
-    if (ret != 0) {
+    if (ret != ERR_NORFLASH_SUCCESS) {
         print_error("read sfdp header feiled. ret=%d", ret);
         return ret;
     }
@@ -220,9 +220,9 @@ int32_t sff_parser_info_get(sff_spi_transfer_t transfer_handle, sff_flash_info_t
     // 读取 basic 基础参数
     sfdp_basic_param_t basic_param;
     ret = sfdp_basic_param_read(transfer_handle, &basic_param);
-    if (ret != 0) {
+    if (ret != ERR_NORFLASH_SUCCESS) {
         print_error("read sfdp basic param failed. ret=%d", ret);
-        return -1;
+        return ret;
     }
     
     // 返回基本信息
@@ -231,6 +231,6 @@ int32_t sff_parser_info_get(sff_spi_transfer_t transfer_handle, sff_flash_info_t
     p_info->erase_cmd = basic_param.erase_cmd;
     p_info->write_unit = basic_param.write_unit;
     p_info->page_size = 256;
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 

@@ -253,7 +253,7 @@ static int32_t norflash_simulator_ctrl(norflash_cmd_t cmd, void* p_param, uint32
     } else if (cmd == NORFLASH_CMD_SHOW_INFO) {
         norflash_simulator_info_show();
     }
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 初始化, 创建一个对等大小的文件
@@ -267,9 +267,9 @@ static int32_t norflash_simulator_init(void)
     int32_t ret = lseek(fd, 0, SEEK_END);
     if (ret == flash_size) {
         norflash_file_close();
-        return 0;
+        return ERR_NORFLASH_SUCCESS;
     }
-	if (ret != 0) {
+    if (ret != ERR_NORFLASH_SUCCESS) {
        norflash_file_close();
        unlink(NORFLASH_FILE_PATH);
        fd = norflash_file_open();
@@ -290,7 +290,7 @@ static int32_t norflash_simulator_init(void)
         size -= data_len;
     }
     norflash_file_close();
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 注册到上层应用中

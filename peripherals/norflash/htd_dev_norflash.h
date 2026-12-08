@@ -39,6 +39,15 @@ extern "C" {
 
 
 //////////////////////////////////////////////////////////////////////
+// 错误码
+#define ERR_NORFLASH_SUCCESS        0
+#define ERR_NORFLASH_NOT_FOUND      (-0x8801)
+#define ERR_NORFLASH_BUSY           (-0x8802)
+#define ERR_NORFLASH_FAILED         (-0x8803)
+#define ERR_NORFLASH_INVALID_PARAM  (-0x8804)
+
+
+// 命令
 #define NORFLASH_CMD_NONE           0
 #define NORFLASH_CMD_SECTOR_ERASE   1   // @norflash_erase_param_t
 #define NORFLASH_CMD_SIZE_GET       2   // @uint32_t
@@ -48,11 +57,13 @@ extern "C" {
 #define NORFLASH_CMD_SHOW_INFO      6   // 
 typedef uint32_t norflash_cmd_t;
 
+// 擦除命令参数
 typedef struct {
     uint32_t addr;
     uint32_t size;
 } norflash_erase_param_t;
 
+// 设备结构体
 typedef struct {
     const char* p_name;
     uint32_t erase_unit;            // 每次擦除单位，单位字节

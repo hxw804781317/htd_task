@@ -36,9 +36,9 @@ static int32_t norflash_write_cmd(spim_handle_t* p_bus, uint8_t cmd)
     int32_t ret = htd_spim_transfer(p_bus, cmd_buff, sizeof(uint8_t), NULL, 0);
     if (ret != sizeof(uint8_t)) {
         print_error("write comand failed. ret=%d", ret);
-        return -1;
+        return ERR_NORFLASH_FAILED;
     }
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 读取状态
@@ -54,10 +54,10 @@ static int32_t norflash_status_read(spim_handle_t* p_bus, uint8_t *status)
     int32_t ret = htd_spim_transfer(p_bus, wbuff, sizeof(uint8_t), rbuff, sizeof(uint8_t));
     if (ret != sizeof(uint8_t)) {
         print_error("read status failed. ret=%d", ret);
-        return -1;
+        return ERR_NORFLASH_FAILED;
     }
     *status = rbuff[0];
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 写状态寄存器值
@@ -80,11 +80,11 @@ static int32_t norflash_waite_for_idle(spim_handle_t* p_bus)
         }
         //print_warning("flash status: 0x%02x", status);
         if (!(status & 0x01)) {
-            return 0;
+            return ERR_NORFLASH_SUCCESS;
         }
         htd_delay_us(100);
     }
-    return -1;
+    return ERR_NORFLASH_BUSY;
 }
 
 // @brief 禁用写保护
@@ -120,7 +120,7 @@ static int32_t norflash_4byte_addr_mode_set(spim_handle_t* p_bus, bool is_enable
     // 写命令
     ret = norflash_write_cmd(p_bus, is_enable ? 0xb7 : 0xe9);
     ASSERT(ret == 0);
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 休眠
@@ -203,7 +203,6 @@ static int32_t drv_norflash_write(uint32_t addr, const uint8_t* p_data, uint32_t
     htd_spim_xfer(m_bus_handle, msg, 1);
     htd_free(p_buff);
 #endif
-    
     return data_len;
 }
 
@@ -262,7 +261,7 @@ static int32_t drv_norflash_erase(uint32_t addr, uint32_t size)
         } 
         size -= m_norflash.erase_unit;
     }
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 展示每一页的擦除次数
@@ -305,7 +304,7 @@ static int32_t drv_norflash_ctrl(norflash_cmd_t cmd, void* p_param, uint32_t par
             m_bus_handle = NULL;
         }
     }
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 数据交互
@@ -318,7 +317,7 @@ static int32_t sff_spi_transfer(uint8_t* p_wbuff, uint32_t wbuff_len, uint8_t* p
 static int32_t drv_norflash_init(void)
 {
     if (m_bus_handle != NULL) {
-        return -1;
+        return ERR_NORFLASH_FAILED;
     }
 
 #if defined(HTD_NORFLASH_PIN_SPI_CS) && (HTD_NORFLASH_PIN_SPI_CS > 0)
@@ -360,7 +359,7 @@ static int32_t drv_norflash_init(void)
     spim_handle_t* p_handle = htd_spim_open(HTD_NORFLASH_BUS_NAME, &param);
     if (p_handle == NULL) {
         print_error("norflash open failed. %s", HTD_NORFLASH_BUS_NAME);
-        return -1;
+        return ERR_NORFLASH_NOT_FOUND;
     }
     m_bus_handle = p_handle;
     print_debug("norflash %s open finish.", HTD_NORFLASH_BUS_NAME);
@@ -368,7 +367,7 @@ static int32_t drv_norflash_init(void)
     int32_t ret;
     sff_flash_info_t sff_info;
     ret = sff_parser_info_get(sff_spi_transfer, &sff_info);
-    if (ret != 0) {
+    if (ret != ERR_NORFLASH_SUCCESS) {
         htd_spim_close(p_handle);
         m_bus_handle = NULL;
         print_error("get flash info error. ret=%d", ret);
@@ -391,7 +390,7 @@ static int32_t drv_norflash_init(void)
     norflash_program_protect_disable(m_bus_handle, m_norflash.mf_id);
     // 显示信息
     drv_norflash_info_show();
-    return 0;
+    return ERR_NORFLASH_SUCCESS;
 }
 
 // @brief 注册到上层应用中
