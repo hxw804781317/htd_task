@@ -80,7 +80,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
     uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     if ((addr + buff_len) > end_addr) {
         print_error("read outrange flash size! addr is 0x%08x(0x%08x)", (addr + buff_len), end_addr);
-        return 0;
+        return ERR_INFLASH_INVALID_PARAM;
     }
     htd_memcpy(p_buff, (void*)addr, buff_len);
     return buff_len;
@@ -153,6 +153,7 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_le
 // @brief 擦除片内flash
 int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
+    uint32_t erase_len = size;
     const uint32_t erase_unit = FLASH_SECTOR_SIZE;
     uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     addr &= ~(erase_unit - 1);
@@ -216,7 +217,7 @@ int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
     // 锁定flash
     LL_FLASH_Lock(FLASH);
     print_debug("inflash operate finish. ret=%d", ret);
-    return ret;
+    return (ret < 0) ? ret : (int32_t)erase_len;
 }
 
 // @brief 获取擦除单位大小

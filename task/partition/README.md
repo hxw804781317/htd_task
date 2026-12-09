@@ -247,10 +247,11 @@ python task\partition\tools\cmd_partition.py flash_map.xlsx -o partition.bin
 | `input`                | —           | 输入 xlsx（位置参数）                                              |
 | `-o/--output`          | 同名 `.bin` | 输出路径                                                           |
 | `--sheet`              | 第一张表    | 工作表名                                                           |
-| `--name-len`           | 16          | 只接受 16：固件按 32 字节条目解析，其它值直接报错退出               |
 | `--reserve-byte`       | `0x00`      | 表头 `reserve[16]` 填充值                                          |
 | `--pad-to`             | 0           | 输出按 N 字节对齐、补 `0xFF`；0 不填充                             |
 | `-q/--quiet`           | 关          | 只打印输出路径                                                     |
+
+条目长度固定 32 字节（`name[16]` + 固定字段 16 字节），与固件 `htd_partition_item_t` 和 `ASSERT(sizeof(htd_partition_item_t) == 32)` 一致，工具不提供调整长度参数。
 
 ### 5.4 输出与自检
 

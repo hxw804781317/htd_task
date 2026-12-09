@@ -24,7 +24,7 @@ HTD_FLASH_HANDLE_REGISTER(name, page_size, erase_unit, read, write, erase, sync)
 ```c
 static const flash_config_t m_cfg = {
     .p_name = "norflash_4k",
-    .start = NORFLASH_MAP_START_ADDR,
+    .start = NORFLASH_MAP_START_ADDR,       // 仅控制台调试用；生产代码请改用 htd_partition 查询到的地址
     .end = NORFLASH_MAP_START_ADDR + (64 * 1024),
     .lock_handle = my_lock,          // 可为 NULL
     .unlock_handle = my_unlock,
@@ -38,6 +38,7 @@ static const flash_config_t m_cfg = {
 - 写接口要求 **地址和长度都 4 字节对齐**；不对齐时底层返回 `ERR_FLASH_INVALID_ARG`，但 `htd_flash_write()` 仍会返回 `ERR_FLASH_SUCCESS`（返回值被吞），调用方必须自己保证对齐；
 - **回调是 `void` 返回值**：驱动错误无法上传，`htd_flash_write / erase` 永远返回 `ERR_FLASH_SUCCESS`，需要对结果负责时自己在驱动里做读回校验；
 - 并发保护用 `flash_config_t.lock_handle / unlock_handle`，多任务/中断同时访问时必须配；`htd_flash_init(lock, unlock)` 可设置全局锁（只生效一次，后传的会被忽略）。
+- 组件自带的控制台调试命令（`flashkv_test` / `flashvar_test` / `flashbox_test`）在固定的 `NORFLASH_MAP_START_ADDR` 窗口上自检，**不经过 `htd_partition`**，由 `HTD_FLASH_DEBUG_ENABLE` 控制，生产构建必须保持关闭；应用层请通过 `htd_partition_get()` 取到分区地址后再初始化，不要照抄调试段里的地址。
 
 ## 2. 公共接口
 

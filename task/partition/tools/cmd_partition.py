@@ -68,6 +68,10 @@ HEAD_SIZE = 32
 
 # 条目固定部分（name 之前）共 16 字节
 ITEM_FIXED_SIZE = 16
+# name 字段固定 16 字节，与 htd_partition.h 的 char name[16] 以及 htd_partition.c 的
+# ASSERT(sizeof(htd_partition_item_t) == 32) 绑定，不提供可调参数。
+ITEM_NAME_SIZE = 16
+ITEM_SIZE = ITEM_FIXED_SIZE + ITEM_NAME_SIZE
 ITEM_OFFSETS = {
     "magic": 0x00,
     "type": 0x01,
@@ -180,7 +184,7 @@ def parse_int(value, what, row):
     return number * multiplier
 
 
-def parse_name(value, row, name_len):
+def parse_name(value, row):
     text = cell_text(value)
     if not text:
         raise ConvertError("第 %d 行分区名字为空" % row)
@@ -188,10 +192,10 @@ def parse_name(value, row, name_len):
         raw = text.encode("ascii")
     except UnicodeEncodeError:
         raise ConvertError("第 %d 行分区名字含非 ASCII 字符: %r" % (row, text))
-    if len(raw) > name_len - 1:
+    if len(raw) > ITEM_NAME_SIZE - 1:
         raise ConvertError(
             "第 %d 行分区名字 %r 长度 %d 超过上限 %d（name[%d] 至少预留 1 字节 NUL）"
-            % (row, text, len(raw), name_len - 1, name_len)
+            % (row, text, len(raw), ITEM_NAME_SIZE - 1, ITEM_NAME_SIZE)
         )
     return raw
 
@@ -291,8 +295,8 @@ def load_rows(xlsx_path, sheet_name):
 # ----------------------------------------------------------------------------
 # 打包
 # ----------------------------------------------------------------------------
-def pack_item(entry, item_size, name_len):
-    buf = bytearray(item_size)
+def pack_item(entry):
+    buf = bytearray(ITEM_SIZE)
     pack_into("<B", buf, ITEM_OFFSETS["magic"], ITEM_MAGIC)
     pack_into("<B", buf, ITEM_OFFSETS["type"], entry["type"])
     pack_into("<B", buf, ITEM_OFFSETS["subtype"], entry["subtype"])
@@ -307,14 +311,14 @@ def pack_item(entry, item_size, name_len):
 # ----------------------------------------------------------------------------
 # 主流程
 # ----------------------------------------------------------------------------
-def build_entries(rows, name_len):
+def build_entries(rows):
     entries = []
     warnings = []
     seen = set()
 
     for row_index, values in rows:
         get = values.get
-        name = parse_name(get("name"), row_index, name_len)
+        name = parse_name(get("name"), row_index)
         stype = parse_type(get("type"), row_index)
         subtype, domain = parse_subtype(get("subtype"), stype, row_index)
         if subtype > 0xFF:
@@ -410,7 +414,6 @@ def build_parser(parser):
     parser.add_argument("input", help="输入的 flash_map.xlsx")
     parser.add_argument("-o", "--output", help="输出 bin 路径（默认与输入同名 .bin）")
     parser.add_argument("--sheet", help="工作表名（默认第一张表）")
-    parser.add_argument("--name-len", type=int, default=16, help="name 字段长度，默认 16")
     parser.add_argument(
         "--reserve-byte",
         type=lambda x: int(x, 0),
@@ -437,20 +440,16 @@ def cmd(args):
         output = os.path.splitext(args.input)[0] + ".bin"
 
     try:
-        if args.name_len < 1:
-            raise ConvertError("--name-len 必须 >= 1")
-
         rows = load_rows(args.input, args.sheet)
         if not rows:
             raise ConvertError("表格中没有有效分区行")
 
-        entries, warnings = build_entries(rows, args.name_len)
+        entries, warnings = build_entries(rows)
         if len(entries) > ITEM_COUNT_MAX:
             raise ConvertError("分区数量 %d 超过上限 %d" % (len(entries), ITEM_COUNT_MAX))
 
-        # 结构体整体按 4 字节对齐（含 uint32 成员），name 变短时尾部仍需补齐
-        item_size = (ITEM_FIXED_SIZE + args.name_len + 3) & ~3
-        body = b"".join(pack_item(e, item_size, args.name_len) for e in entries)
+        item_size = ITEM_SIZE
+        body = b"".join(pack_item(e) for e in entries)
 
         head = bytearray(HEAD_SIZE)
         pack_into("<I", head, HEAD_MAGIC_OFFSET, HEAD_MAGIC)
@@ -474,7 +473,7 @@ def cmd(args):
         with open(output, "wb") as fp:
             fp.write(data)
 
-        verify_file(output, args.name_len, item_size, entries)
+        verify_file(output, entries)
 
         # 同时生成地址头文件，供固件 include
         header = args.header
@@ -551,7 +550,7 @@ def main(argv=None):
     return cmd(args)
 
 
-def verify_file(path, name_len, item_size, expected):
+def verify_file(path, expected):
     """重新读回并校验，防止写出的文件与固件解析不一致。"""
     with open(path, "rb") as fp:
         raw = fp.read()
@@ -568,14 +567,14 @@ def verify_file(path, name_len, item_size, expected):
     if (zlib.crc32(raw[:28]) & 0xFFFFFFFF) != head_crc:
         raise ConvertError("自检失败: head_crc32 不符")
 
-    body = raw[HEAD_SIZE:HEAD_SIZE + count * item_size]
-    if len(body) != count * item_size:
+    body = raw[HEAD_SIZE:HEAD_SIZE + count * ITEM_SIZE]
+    if len(body) != count * ITEM_SIZE:
         raise ConvertError("自检失败: 条目数据被截断")
     if (zlib.crc32(body) & 0xFFFFFFFF) != int.from_bytes(raw[24:28], "little"):
         raise ConvertError("自检失败: partition_crc32 不符")
 
     for index, entry in enumerate(expected):
-        base = HEAD_SIZE + index * item_size
+        base = HEAD_SIZE + index * ITEM_SIZE
         if raw[base + ITEM_OFFSETS["magic"]] != ITEM_MAGIC:
             raise ConvertError("自检失败: 条目 %d magic 错误" % index)
         got = {
@@ -589,7 +588,7 @@ def verify_file(path, name_len, item_size, expected):
             "reserve": int.from_bytes(
                 raw[base + ITEM_OFFSETS["reserve"]:base + ITEM_OFFSETS["reserve"] + 4], "little"),
             "name": raw[base + ITEM_OFFSETS["name"]:
-                       base + ITEM_OFFSETS["name"] + name_len].rstrip(b"\x00"),
+                       base + ITEM_OFFSETS["name"] + ITEM_NAME_SIZE].rstrip(b"\x00"),
         }
         if got != entry:
             raise ConvertError("自检失败: 条目 %d 回读内容不符" % index)

@@ -40,7 +40,7 @@ extern "C" {
 
 //////////////////////////////////////////////////////////////////////
 #ifndef ASSERT
-    #define ASSERT(a)                   ASSERT(a)
+    #define ASSERT(a)
 #endif
 #ifndef __STATIC_INLINE
     #define __STATIC_INLINE             static inline
@@ -111,6 +111,28 @@ extern "C" {
 __STATIC_INLINE uint8_t htd_flash_crc8(const uint8_t *p_data, uint16_t data_len, uint8_t crc)
 {
     return htd_sfw_crc8(p_data, data_len, crc);
+}
+
+
+// @brief 创建信号量锁
+__STATIC_INLINE void* htd_flash_lock_create(const char* p_name)
+{
+    return htd_sem_lock_create(p_name);
+}
+// @brief 销毁信号量锁
+__STATIC_INLINE void htd_flash_lock_destroy(void* p_sem_lock)
+{
+    htd_sem_lock_destroy((htd_sem_lock_t*)p_sem_lock);
+}
+// @brief 加锁(-1)
+__STATIC_INLINE void htd_flash_lock(void* p_sem_lock)
+{
+    htd_sem_lock((htd_sem_lock_t*)p_sem_lock);
+}
+// @brief 解锁(+1)
+__STATIC_INLINE void htd_flash_unlock(void* p_sem_lock)
+{
+    htd_sem_unlock((htd_sem_lock_t*)p_sem_lock);
 }
 
 

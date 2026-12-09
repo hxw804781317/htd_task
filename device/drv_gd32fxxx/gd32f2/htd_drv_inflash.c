@@ -145,6 +145,7 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_le
 // @brief 擦除片内flash
 int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
+    uint32_t erase_len = size;
     uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     if ((addr + size) > end_addr) {
         print_error("ERROR: erase outrange flash size! addr is (0x%p)", (void *)(addr + size));
@@ -166,8 +167,8 @@ int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
         erase_unit = htd_inflash_erase_unit_get(addr);
     }
     fmc_lock();
-    print_debug("erase done: addr (0x%p), size %d", (void *)addr, size);
-    return ERR_INFLASH_SUCCESS;
+    print_debug("erase done: addr (0x%p), size %d", (void *)addr, erase_len);
+    return (int32_t)erase_len;
 }
 
 // @brief 获取擦除单位大小

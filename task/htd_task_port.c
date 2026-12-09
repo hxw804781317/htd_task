@@ -25,16 +25,10 @@ __WEAK void htd_assert_failed(const char* file, uint32_t line)
 // @brief 获取 flash 读取句柄
 __WEAK partition_flash_read_handle_t partition_flash_read_handle_get(uint32_t addr)
 {
-    // 内部 flash
-    if (htd_inflash_bank_is(addr, addr+1)) {
-        return htd_inflash_read;
+    const htd_mtd_handle_t* p_mtd = htd_dev_mtd_find(addr, 1);
+    if (p_mtd) {
+        return p_mtd->read_handle;
     }
-#if defined(HTD_USING_NORFLASH)
-    // norflash
-    if (htd_dev_norflash_addr_is(addr)) {
-        return htd_dev_norflash_read;
-    }
-#endif
     print_error("addr=0x%08x", addr);
     ASSERT(0);
     return NULL;

@@ -22,37 +22,18 @@ extern "C" {
 #define ERR_MTD_INVALID_PARAM               (-0x8903)
 
 
-// Out-of-band access descriptor, same role as mtd_oob_ops.
-typedef struct {
-    uint32_t offset;                        // offset inside the device address window
-    uint32_t len;                           // payload length in bytes
-    uint8_t* p_data;                        // payload buffer
-} htd_mtd_oob_t;
-
-// Removable media descriptor, filled by HTD_MTD_CMD_CARD_INFO.
-typedef struct {
-    uint32_t block_size;
-    uint32_t block_count;
-    uint32_t card_type;
-    uint32_t card_version;
-} htd_mtd_card_info_t;
-
 // 控制命令
 #define HTD_MTD_CMD_NONE                    0
-#define HTD_MTD_CMD_OOB_READ                1   // @htd_mtd_oob_t
-#define HTD_MTD_CMD_OOB_WRITE               2   // @htd_mtd_oob_t
-#define HTD_MTD_CMD_BLOCK_IS_BAD            3   // @uint32_t block index, returns bool
-#define HTD_MTD_CMD_BLOCK_MARK_BAD          4   // @uint32_t block index
-#define HTD_MTD_CMD_CHIP_ERASE              5
-#define HTD_MTD_CMD_POWER_DOWN              6
-#define HTD_MTD_CMD_WAKE_UP                 7
-#define HTD_MTD_CMD_SYNC                    8
-#define HTD_MTD_CMD_SHOW_INFO               9
-#define HTD_MTD_CMD_CARD_INFO               10   // @htd_mtd_card_info_t
-#define HTD_MTD_CMD_BASE_ADDR               11
-#define HTD_MTD_CMD_CAPACITY                12
-#define HTD_MTD_CMD_ERASE_UNIT              13
-#define HTD_MTD_CMD_PAGE_SIZE               14
+#define HTD_MTD_CMD_POWER_DOWN              1
+#define HTD_MTD_CMD_WAKE_UP                 2
+#define HTD_MTD_CMD_SYNC                    3
+#define HTD_MTD_CMD_SHOW_INFO               4
+#define HTD_MTD_CMD_CARD_INFO               5   // @htd_mtd_card_info_t
+#define HTD_MTD_CMD_BASE_ADDR               6
+#define HTD_MTD_CMD_CAPACITY                7
+#define HTD_MTD_CMD_ERASE_UNIT              8
+#define HTD_MTD_CMD_PAGE_SIZE               9
+#define HTD_MTD_CMD_CHIP_ERASE              10
 typedef uint32_t htd_mtd_cmd_t;
 
 
@@ -87,11 +68,16 @@ struct htd_mtd_handle_s {
 
 // @brief 查找存储设备
 const htd_mtd_handle_t* htd_dev_mtd_find(uint32_t addr, uint32_t len);
+// @brief 判断 [start_addr, end_addr) 是否完整落在设备窗口内
+bool htd_dev_mtd_addr_is(const htd_mtd_handle_t* p_mtd, uint32_t start_addr, uint32_t end_addr);
 // @brief 读取存储设备数据
+// @return 成功返回读取到的数据长度, 失败返回负错误码
 int32_t htd_dev_mtd_read(const htd_mtd_handle_t* p_mtd, uint32_t addr, uint32_t len, void* p_buff);
 // @brief 往存储设备写入数据
+// @return 成功返回写入的数据长度, 失败返回负错误码
 int32_t htd_dev_mtd_write(const htd_mtd_handle_t* p_mtd, uint32_t addr, uint32_t len, const void* p_buff);
 // @brief 擦除存储设备
+// @return 成功返回擦除的数据长度, 失败返回负错误码
 int32_t htd_dev_mtd_erase(const htd_mtd_handle_t* p_mtd, uint32_t addr, uint32_t len);
 // @brief 同步存储设备
 int32_t htd_dev_mtd_sync(const htd_mtd_handle_t* p_mtd);
@@ -107,10 +93,6 @@ uint32_t htd_dev_mtd_page_size_get(const htd_mtd_handle_t* p_mtd, uint32_t addr)
 uint32_t htd_dev_mtd_capacity_get(const htd_mtd_handle_t* p_mtd);
 // @brief 获取起始地址
 uint32_t htd_dev_mtd_base_addr_get(const htd_mtd_handle_t* p_mtd);
-// @brief 判断地址是否符合
-bool htd_dev_mtd_addr_is(const htd_mtd_handle_t* p_mtd, uint32_t start_addr, uint32_t end_addr);
-
-
 
 
 // @brief 通过地址读取存储设备数据

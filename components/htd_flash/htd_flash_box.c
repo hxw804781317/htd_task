@@ -22,28 +22,27 @@ typedef struct {
     uint32_t user_flag;         // 页数，一个block最多32页
 } block_head_t;
 const static uint32_t m_flashbox_default_magic = 0xa7b85d5a;
-const static uint16_t m_flashbox_init_flag = 0xa5a5;
 
 
 //////////////////////////////////////////////////////////////////////
 // @brief 地址编码
-__STATIC_INLINE uint16_t flashbox_addr_encode(const flash_config_t* p_cfg, const flash_handle_t* p_flash, uint32_t addr)
+__STATIC_INLINE uint16_t flashbox_addr_encode(const flash_handle_t* p_flash, uint32_t addr)
 {
-    return (addr - p_cfg->start) / p_flash->erase_unit;
+    return (addr - p_flash->start) / p_flash->erase_unit;
 }
 // @brief 地址解码
-__STATIC_INLINE uint32_t flashbox_addr_decode(const flash_config_t* p_cfg, const flash_handle_t* p_flash, uint16_t addr)
+__STATIC_INLINE uint32_t flashbox_addr_decode(const flash_handle_t* p_flash, uint16_t addr)
 {
-    return (addr * p_flash->erase_unit) + p_cfg->start;
+    return (addr * p_flash->erase_unit) + p_flash->start;
 }
 
 // @brief 获取片区某一条数据地址
 static uint32_t flashbox_data_start_addr_get(const flash_box_t* p_fbx, block_info_t* p_block, uint16_t index)
 {
     uint32_t start;
-    start = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr);
+    start = flashbox_addr_decode(&p_fbx->flash, p_block->addr);
     start += (sizeof(block_head_t) + p_fbx->user_data_len);
-    start = htd_flash_next_addr_get(p_fbx->p_cfg, start, index * p_fbx->data_len);
+    start = htd_flash_next_addr_get(&p_fbx->flash, start, index * p_fbx->data_len);
     return start;
 }
 
@@ -51,12 +50,12 @@ static uint32_t flashbox_data_start_addr_get(const flash_box_t* p_fbx, block_inf
 static uint32_t flashbox_data_end_addr_get(const flash_box_t* p_fbx, block_info_t* p_block, uint16_t index)
 {
     uint32_t addr, offset;
-    addr = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr);
+    addr = flashbox_addr_decode(&p_fbx->flash, p_block->addr);
     offset = sizeof(block_head_t) + p_fbx->user_data_len;
     index++;
     offset += index * p_fbx->data_len;
     offset--;
-    return htd_flash_next_addr_get(p_fbx->p_cfg, addr, offset);
+    return htd_flash_next_addr_get(&p_fbx->flash, addr, offset);
 }
 
 // @brief 写入头部数据
@@ -72,15 +71,15 @@ static void flashbox_page_head_write(flash_box_t* p_fbx, uint32_t page_addr, con
     while (erase_size) {
         flag_user = flag_user << 1;
         flag_user |= 1;
-        if (erase_size < p_fbx->p_flash->erase_unit) {
+        if (erase_size < p_fbx->flash.erase_unit) {
             break;
         }
-        erase_size -= p_fbx->p_flash->erase_unit;
+        erase_size -= p_fbx->flash.erase_unit;
     }
     hdr.user_flag = 0xffffffff;
     hdr.user_flag ^= flag_user;
     print_debug("head write: block_addr=%d, page_addr=%08x, user_flag=%08x->%08x", p_block->addr, page_addr, hdr.user_flag, flag_user);
-    htd_flash_write(p_fbx->p_flash, page_addr, &hdr, sizeof(block_head_t));
+    htd_flash_write(&p_fbx->flash, page_addr, &hdr, sizeof(block_head_t));
 }
 
 // @brief 更新使用位
@@ -90,20 +89,21 @@ static void flashbox_user_flag_update(flash_box_t* p_fbx, const block_info_t* p_
     uint32_t start, addr;
     uint32_t val;
     uint32_t index = 0;
-    
-    start = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr); 
-    htd_flash_read(p_fbx->p_flash, start + OFFSETOF(block_head_t, user_flag), &user_flag, sizeof(uint32_t));
+
+    flash_handle_t* p_flash = &p_fbx->flash;
+    start = flashbox_addr_decode(p_flash, p_block->addr); 
+    htd_flash_read(p_flash, start + OFFSETOF(block_head_t, user_flag), &user_flag, sizeof(uint32_t));
     addr = start;
     while (addr != erase_addr) {
         index++;
         print_debug("addr=%08x, erase_addr=%08x", addr, erase_addr);
-        addr = htd_flash_next_page_addr_get(p_fbx->p_cfg, p_fbx->p_flash, addr);
+        addr = htd_flash_next_page_addr_get(p_flash, addr);
     }
     
     val = 1 << index;
     if (user_flag & val) {
         user_flag &= ~val;
-        htd_flash_write(p_fbx->p_flash, start + OFFSETOF(block_head_t, user_flag), &user_flag, sizeof(uint32_t));
+        htd_flash_write(p_flash, start + OFFSETOF(block_head_t, user_flag), &user_flag, sizeof(uint32_t));
     }
     print_debug("user_flag=%08x, index=%d", user_flag, index);
 }
@@ -114,13 +114,14 @@ static uint32_t flashbox_user_page_count_get(const flash_box_t* p_fbx, const blo
     uint32_t page_count, i, start;
     uint32_t user_flag;
 
-    page_count = p_fbx->block_len / p_fbx->p_flash->erase_unit;
+    const flash_handle_t* p_flash = &p_fbx->flash;
+    page_count = p_fbx->block_len / p_flash->erase_unit;
     if (page_count <= 1) {
         return 1;
     }
-    start = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr) + OFFSETOF(block_head_t, user_flag);
+    start = flashbox_addr_decode(p_flash, p_block->addr) + OFFSETOF(block_head_t, user_flag);
     user_flag = 0xffffffff;
-    htd_flash_read(p_fbx->p_flash, start, &user_flag, sizeof(uint32_t));
+    htd_flash_read(p_flash, start, &user_flag, sizeof(uint32_t));
     print_debug("eidx adjust. user_flag=%08x", user_flag);
     for (i=0; i<32; ++i) {
         if ((user_flag & 0x01) == 0) {
@@ -138,11 +139,12 @@ static void flashbox_delete(flash_box_t * p_fbx, uint8_t index, bool move)
     block_info_t* p_block;
     uint32_t val = ~m_flashbox_default_magic;
 
+    flash_handle_t* p_flash = &p_fbx->flash;
     p_block = &p_fbx->p_block[index];
     if (p_block->addr != 0xffff && p_block->tag != 0xffff) {
-        addr = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr);
+        addr = flashbox_addr_decode(p_flash, p_block->addr);
         addr += OFFSETOF(block_head_t, magic);
-        htd_flash_write(p_fbx->p_flash, addr, &val, sizeof(uint32_t));
+        htd_flash_write(p_flash, addr, &val, sizeof(uint32_t));
         if (move) {
             // 删除某一个，将后面的全部往前移
             htd_memmove(&p_fbx->p_block[index], &p_fbx->p_block[index+1], (p_fbx->block_count - 1 - index) * sizeof(block_info_t));
@@ -158,51 +160,51 @@ static void flashbox_delete(flash_box_t * p_fbx, uint8_t index, bool move)
 }
 
 // @brief 参数检测
-static int32_t flashbox_param_assert(const flash_box_t* p_fbx, const flash_config_t* p_cfg, uint8_t block_count, uint32_t block_len)
+static int32_t flashbox_param_assert(const flash_box_t* p_fbx, uint8_t block_count, uint32_t block_len)
 {
     uint32_t size;
     
     ASSERT(p_fbx);
-    ASSERT(p_cfg);
-    ASSERT(p_fbx->p_flash);
-    ASSERT(p_fbx->p_flash->flash_erase);
-    ASSERT(p_fbx->p_flash->flash_read);
-    ASSERT(p_fbx->p_flash->flash_write);
-    if (! IS_POWER_OF_TWO(p_fbx->p_flash->erase_unit)) {
-        print_error("ftl variable init failed. erase_unit=%d", p_fbx->p_flash->erase_unit);
+    const flash_handle_t* p_flash = &p_fbx->flash;
+    ASSERT(p_flash->flash_erase);
+    ASSERT(p_flash->flash_read);
+    ASSERT(p_flash->flash_write);
+    
+    if (! IS_POWER_OF_TWO(p_flash->erase_unit)) {
+        print_error("ftl variable init failed. erase_unit=%d", p_flash->erase_unit);
         return ERR_FLASH_INVALID_ARG;
     }
-    if (! IS_ERASE_ADDR(p_cfg->start, p_fbx->p_flash->erase_unit)) {
-        print_error("start=0x%08x, %d", p_cfg->start, p_fbx->p_flash->erase_unit);
+    if (! IS_ERASE_ADDR(p_flash->start, p_flash->erase_unit)) {
+        print_error("start=0x%08x, %d", p_flash->start, p_flash->erase_unit);
         return ERR_FLASH_INVALID_ARG;
     }
-    if (! IS_ERASE_ADDR(p_cfg->end, p_fbx->p_flash->erase_unit)) {
-        print_error("end=0x%08x, %d", p_cfg->end, p_fbx->p_flash->erase_unit);
+    if (! IS_ERASE_ADDR(p_flash->end, p_flash->erase_unit)) {
+        print_error("end=0x%08x, %d", p_flash->end, p_flash->erase_unit);
         return ERR_FLASH_INVALID_ARG;
     }
-    if (! IS_ERASE_ADDR(block_len, p_fbx->p_flash->erase_unit)) {
-        print_error("day_len=0x%08x, %d", block_len, p_fbx->p_flash->erase_unit);
+    if (! IS_ERASE_ADDR(block_len, p_flash->erase_unit)) {
+        print_error("day_len=0x%08x, %d", block_len, p_flash->erase_unit);
         return ERR_FLASH_INVALID_ARG;
     }
-    if (p_cfg->start > p_cfg->end) {
-        print_error("end=%08x, start=%08x", p_cfg->end, p_cfg->start);
+    if (p_flash->start > p_flash->end) {
+        print_error("end=%08x, start=%08x", p_flash->end, p_flash->start);
         return ERR_FLASH_INVALID_ARG;
     }
-    size = p_cfg->end - p_cfg->start;
-    if (size < p_fbx->p_flash->erase_unit * block_count) {
-        print_error("end-start=%08x->%08x", size, p_fbx->p_flash->erase_unit * block_count);
+    size = p_flash->end - p_flash->start;
+    if (size < p_flash->erase_unit * block_count) {
+        print_error("end-start=%08x->%08x", size, p_flash->erase_unit * block_count);
         return ERR_FLASH_INVALID_ARG;
     }
     if (block_len <= p_fbx->user_data_len + sizeof(block_head_t)) {
         print_error("block_len=%u, user_data_len=%d", block_len, p_fbx->user_data_len);
         return ERR_FLASH_INVALID_ARG;
     }
-    if (block_len / p_fbx->p_flash->erase_unit >= 32) {
-        print_error("block_len error. size=%u, max=%lu", size, 32 * p_fbx->p_flash->erase_unit - p_fbx->user_data_len - sizeof(block_head_t));
+    if (block_len / p_flash->erase_unit >= 32) {
+        print_error("block_len error. size=%u, max=%u", size, 32 * p_flash->erase_unit - p_fbx->user_data_len - sizeof(block_head_t));
         return ERR_FLASH_INVALID_ARG;
     }
     if (p_fbx->fixed_size_flag) {
-        size = p_cfg->end - p_cfg->start;
+        size = p_flash->end - p_flash->start;
         if (size < block_len * block_count) {
             print_error("end-start=%08x, block_len=%08x, block_count=%d", size, block_len, block_count);
             return ERR_FLASH_INVALID_ARG;
@@ -222,25 +224,26 @@ static void flashbox_eidx_adjust(const flash_box_t* p_fbx, block_info_t* p_block
     if (p_block->tag == 0xffff || p_block->addr == 0xffff || p_block->sidx >= p_fbx->data_count) {
         return;
     }
-    
+
+    const flash_handle_t* p_flash = &p_fbx->flash;
     uint32_t page_count = flashbox_user_page_count_get(p_fbx, p_block);
     print_debug("page_count=%d", page_count);
 
     uint32_t addr, start, index;
     start = sizeof(block_head_t) + p_fbx->user_data_len;
-    addr = page_count * p_fbx->p_flash->erase_unit;
+    addr = page_count * p_flash->erase_unit;
 #if 0
     ASSERT(addr > start);
 #else
     while (addr < start) {
         print_warning("addr=%08x, start=%08x", addr, start);
-        addr += p_fbx->p_flash->erase_unit;
+        addr += p_flash->erase_unit;
     }
 #endif
     addr -= start;
     index = addr / p_fbx->data_len - 1;
-    start += flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr);
-    addr = htd_flash_next_addr_get(p_fbx->p_cfg, start, index * p_fbx->data_len);
+    start += flashbox_addr_decode(p_flash, p_block->addr);
+    addr = htd_flash_next_addr_get(p_flash, start, index * p_fbx->data_len);
     print_debug("tag=%d, start=%08x, addr=%08x, sidx=%d, index=%d", p_block->tag, start, addr, p_block->sidx, index);
 
     // 从后往前遍历
@@ -248,7 +251,7 @@ static void flashbox_eidx_adjust(const flash_box_t* p_fbx, block_info_t* p_block
     p_block->eidx = p_block->sidx;
     while (index >= p_block->sidx) {
         htd_memset(data, 0, p_fbx->data_len);
-        htd_flash_range_read(p_fbx->p_cfg, p_fbx->p_flash, addr, data, p_fbx->data_len);
+        htd_flash_range_read(p_flash, addr, data, p_fbx->data_len);
         //print_debug("addr=%08x, index=%d, val=%d", addr, index, *(uint32_t*)data);
         if (!htd_flash_mem_allof(data, 0xff, p_fbx->data_len)) {
             p_block->eidx = index + 1;
@@ -259,9 +262,9 @@ static void flashbox_eidx_adjust(const flash_box_t* p_fbx, block_info_t* p_block
         }
         index--;
         addr -= p_fbx->data_len;
-        if (addr < p_fbx->p_cfg->start) {
-            addr = p_fbx->p_cfg->start - addr;
-            addr = p_fbx->p_cfg->end - addr;
+        if (addr < p_flash->start) {
+            addr = p_flash->start - addr;
+            addr = p_flash->end - addr;
         }
     }
     print_debug("eidx adjust. tag=%d, index=%d, sidx=%d, eidx=%d, addr=%08x", p_block->tag, index, p_block->sidx, p_block->eidx, addr);
@@ -287,7 +290,7 @@ static void flashbox_remove_same_start_addr_block(flash_box_t* p_fbx, uint16_t t
         if (tag == p_fbx->p_block[i].tag || p_fbx->p_block[i].tag == 0xffff) {
             continue;
         }
-        if (flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_fbx->p_block[i].addr) == addr) {
+        if (flashbox_addr_decode(&p_fbx->flash, p_fbx->p_block[i].addr) == addr) {
             p_fbx->p_block[i].tag = 0xffff;
         }
     }
@@ -297,7 +300,7 @@ static void flashbox_remove_same_start_addr_block(flash_box_t* p_fbx, uint16_t t
 static uint32_t flashbox_prev_write_addr_get(flash_box_t* p_fbx, block_info_t* p_block)
 {
     uint32_t addr = flashbox_data_end_addr_get(p_fbx, p_block, p_block->eidx-1);
-    return ERASE_ADDR(addr, p_fbx->p_flash->erase_unit);
+    return ERASE_ADDR(addr, p_fbx->flash.erase_unit);
 }
 
 // @brief 往片区写入一条数据
@@ -309,12 +312,12 @@ static int32_t flashbox_insert(flash_box_t* p_fbx, block_info_t* p_block, uint16
         return ERR_FLASH_INVALID_ARG;
     }
     
-    const flash_handle_t* p_flash = p_fbx->p_flash;
+    const flash_handle_t* p_flash = &p_fbx->flash;
     uint32_t start_erase = flashbox_prev_write_addr_get(p_fbx, p_block);
     waddr = flashbox_data_end_addr_get(p_fbx, p_block, index);
     uint32_t end_erase = ERASE_ADDR(waddr, p_flash->erase_unit);
     while (start_erase != end_erase) {
-        start_erase = htd_flash_next_page_addr_get(p_fbx->p_cfg, p_flash, start_erase);
+        start_erase = htd_flash_next_page_addr_get(p_flash, start_erase);
         htd_flash_erase(p_flash, start_erase);
         flashbox_user_flag_update(p_fbx, p_block, start_erase);
     }
@@ -323,14 +326,13 @@ static int32_t flashbox_insert(flash_box_t* p_fbx, block_info_t* p_block, uint16
     p_block->eidx = index + 1;
     waddr = flashbox_data_start_addr_get(p_fbx, p_block, index);
     print_debug("write: tag=%d, addr=%08x, index=%d, sidx=%d->%d", p_block->tag, waddr, index, p_block->sidx, p_block->eidx);
-    htd_flash_range_write(p_fbx->p_cfg, p_flash, waddr, p_data, p_fbx->data_len);
+    htd_flash_range_write(p_flash, waddr, p_data, p_fbx->data_len);
     return ERR_FLASH_SUCCESS;
 }
 
 // @brief 往片区追加一条数据
 static int32_t flashbox_append(flash_box_t* p_fbx, block_info_t* p_block, const void* p_data)
 {
-    const flash_handle_t* p_flash;
     uint32_t waddr;
     uint32_t end_erase, start_erase;
 
@@ -338,7 +340,8 @@ static int32_t flashbox_append(flash_box_t* p_fbx, block_info_t* p_block, const 
         print_warning("ftl block write failed. eidx=%d, max=%d", p_block->eidx, p_fbx->data_count);
         return ERR_FLASH_INVALID_ARG;
     }
-    p_flash = p_fbx->p_flash;
+    
+    const flash_handle_t* p_flash = &p_fbx->flash;
     start_erase = flashbox_prev_write_addr_get(p_fbx, p_block);
     waddr = flashbox_data_end_addr_get(p_fbx, p_block, p_block->eidx);
     end_erase = ERASE_ADDR(waddr, p_flash->erase_unit);
@@ -351,7 +354,7 @@ static int32_t flashbox_append(flash_box_t* p_fbx, block_info_t* p_block, const 
     }
     //TODO: 写入数据之前，可以先对数据进行加密
     waddr = flashbox_data_start_addr_get(p_fbx, p_block, p_block->eidx);
-    htd_flash_range_write(p_fbx->p_cfg, p_flash, waddr, p_data, p_fbx->data_len);
+    htd_flash_range_write(p_flash, waddr, p_data, p_fbx->data_len);
     print_debug("write: tag=%d, addr=%08x, sidx=%d->%d", p_block->tag, waddr, p_block->sidx, p_block->eidx);
     p_block->eidx++;
     return ERR_FLASH_SUCCESS;
@@ -361,17 +364,18 @@ static int32_t flashbox_append(flash_box_t* p_fbx, block_info_t* p_block, const 
 static uint16_t flashbox_block_addr_get(flash_box_t* p_fbx, block_info_t* p_block)
 {
     uint32_t addr;
+    const flash_handle_t* p_flash = &p_fbx->flash;
     if (p_fbx->fixed_size_flag) {
-        addr = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr) + p_fbx->block_len;
+        addr = flashbox_addr_decode(p_flash, p_block->addr) + p_fbx->block_len;
     } else {
         addr = flashbox_data_start_addr_get(p_fbx, p_block, p_block->eidx);
-        addr = htd_flash_next_page_addr_get(p_fbx->p_cfg, p_fbx->p_flash, addr);
+        addr = htd_flash_next_page_addr_get(p_flash, addr);
     }
-    if (addr >= p_fbx->p_cfg->end) {
-        addr -= p_fbx->p_cfg->end;
-        addr += p_fbx->p_cfg->start;
+    if (addr >= p_flash->end) {
+        addr -= p_flash->end;
+        addr += p_flash->start;
     }
-    return flashbox_addr_encode(p_fbx->p_cfg, p_fbx->p_flash, addr);
+    return flashbox_addr_encode(p_flash, addr);
 }
 
 // @brief 判断连续N个block的tag是否都未使用
@@ -389,23 +393,24 @@ bool flashbox_nblock_is_all_unused(block_info_t* p_block, uint32_t n)
 void flashbox_new_block_create(flash_box_t* p_fbx, block_info_t* p_block)
 {
     uint32_t waddr, addr;
-    addr = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr);
+    const flash_handle_t* p_flash = &p_fbx->flash;
+    addr = flashbox_addr_decode(p_flash, p_block->addr);
     flashbox_remove_same_start_addr_block(p_fbx, p_block->tag, addr);
 
     uint32_t erase_size = (sizeof(block_head_t) + p_fbx->user_data_len);
-    uint32_t page_count = erase_size / p_fbx->p_flash->erase_unit;
-    if (! IS_ERASE_ADDR(erase_size, p_fbx->p_flash->erase_unit)) {
+    uint32_t page_count = erase_size / p_flash->erase_unit;
+    if (! IS_ERASE_ADDR(erase_size, p_flash->erase_unit)) {
         page_count++;
     }
-    htd_flash_range_erase(p_fbx->p_cfg, p_fbx->p_flash, addr, page_count);
+    htd_flash_range_erase(p_flash, addr, page_count);
     flashbox_page_head_write(p_fbx, addr, p_block, erase_size);
     addr += erase_size;
     
     if (p_fbx->fixed_size_flag) {
         waddr = flashbox_data_start_addr_get(p_fbx, p_block, p_block->sidx);
-        waddr = ERASE_ADDR(waddr, p_fbx->p_flash->erase_unit);
-        if (ERASE_ADDR(addr, p_fbx->p_flash->erase_unit) != waddr) {
-            htd_flash_erase(p_fbx->p_flash, waddr);
+        waddr = ERASE_ADDR(waddr, p_flash->erase_unit);
+        if (ERASE_ADDR(addr, p_flash->erase_unit) != waddr) {
+            htd_flash_erase(p_flash, waddr);
             flashbox_user_flag_update(p_fbx, p_block, waddr);
         }
     }
@@ -429,7 +434,7 @@ static block_info_t* flashbox_new_block_get(flash_box_t* p_fbx, uint16_t tag, ui
             p_block = &p_fbx->p_block[i];
             htd_memset(p_block, 0, sizeof(block_info_t));
             if (i == 0) {
-                p_block->addr = flashbox_addr_encode(p_fbx->p_cfg, p_fbx->p_flash, p_fbx->p_cfg->start);
+                p_block->addr = flashbox_addr_encode(&p_fbx->flash, p_fbx->flash.start);
             } else {
                 p_block->addr = flashbox_block_addr_get(p_fbx, &p_fbx->p_block[i-1]);
             }
@@ -480,7 +485,7 @@ static uint32_t flashbox_block_insert(block_info_t* p_block, uint32_t n, uint32_
 }
 
 // @brief 数据初始化
-int32_t htd_flashbox_init(flash_box_t* p_fbx, const flash_config_t* p_cfg, block_info_t* p_block, uint8_t block_count)
+flash_box_t* htd_flashbox_create(flash_box_config_t* p_config)
 {
     uint32_t addr;
     block_head_t head;
@@ -488,37 +493,49 @@ int32_t htd_flashbox_init(flash_box_t* p_fbx, const flash_config_t* p_cfg, block
     int32_t page_count;
     block_info_t block;
     
-    ASSERT(p_block);
-    ASSERT(block_count > 0);
+    ASSERT(p_config);
+    ASSERT(p_config->block_count > 0);
 
-    p_fbx->p_flash = htd_flash_handle_find(p_cfg->p_name);
-    if (p_fbx->p_flash == NULL) {
-        return ERR_FLASH_NOT_FOUND;
+    htd_flash_init();
+    flash_box_t* p_fbx = htd_malloc(sizeof(flash_box_t));
+    ASSERT(p_fbx);
+    htd_memset(p_fbx, 0, sizeof(flash_box_t));
+    flash_handle_t* p_flash = &p_fbx->flash;
+    int32_t err_code = htd_flash_handle_init(p_flash, p_config->start_addr, p_config->flash_size);
+    if (err_code != ERR_FLASH_SUCCESS) {
+        htd_free(p_fbx);
+        return NULL;
     }
-    if (flashbox_param_assert(p_fbx, p_cfg, block_count, p_fbx->block_len) != ERR_FLASH_SUCCESS) {
+    // 先把配置搬进对象，后面的校验和计算都依赖这些字段
+    p_fbx->block_len = p_config->block_len;
+    p_fbx->user_data_len = ALIGN_UP(p_config->user_data_len, 4);
+    p_fbx->fixed_size_flag = p_config->fixed_size_flag;
+    p_fbx->data_len = p_config->data_len;
+    p_fbx->block_count = p_config->block_count;
+    p_fbx->p_block = p_config->p_block;
+    p_fbx->last_serials = 0;
+
+    if (flashbox_param_assert(p_fbx, p_fbx->block_count, p_fbx->block_len) != ERR_FLASH_SUCCESS) {
         ASSERT(0);
-        return ERR_FLASH_INVALID_ARG;
+        htd_free(p_fbx);
+        return NULL;
     }
-    if ((p_fbx->data_len & 0x03) || p_fbx->data_len > FTL_DATA_VAL_MAX_LEN) {
+    if ((p_fbx->data_len & 0x03) || (p_fbx->data_len == 0) || (p_fbx->data_len > FTL_DATA_VAL_MAX_LEN)) {
         print_error("ftl data init failed. data_len=%d", p_fbx->data_len);
         ASSERT(0);
-        return ERR_FLASH_INVALID_ARG;
+        htd_free(p_fbx);
+        return NULL;
     }
-    p_fbx->last_serials = 0;
-    p_fbx->user_data_len = ALIGN_UP(p_fbx->user_data_len, 4);
-    p_fbx->p_cfg = p_cfg;
-    p_fbx->p_block = p_block;
-    p_fbx->block_count = block_count; 
     p_fbx->data_count = (p_fbx->block_len - sizeof(block_head_t) - p_fbx->user_data_len) / p_fbx->data_len;
-    page_count = (p_cfg->end - p_cfg->start) / p_fbx->p_flash->erase_unit;
-    htd_memset(p_block, 0xff, sizeof(block_info_t) * block_count);
+    page_count = (p_flash->end - p_flash->start) / p_flash->erase_unit;
+    htd_memset(p_config->p_block, 0xff, sizeof(block_info_t) * p_config->block_count);
 
     // 根据序列号进行排序，第一个放的序列号最小
     idx = 0;
-    for (addr=p_cfg->start; addr<p_cfg->end; addr+=p_fbx->p_flash->erase_unit) {
+    for (addr=p_flash->start; addr<p_flash->end; addr+=p_flash->erase_unit) {
         htd_memset(&head, 0xff, sizeof(block_head_t));
-        htd_flash_read(p_fbx->p_flash, addr, &head, sizeof(block_head_t));
-        if (head.magic != m_flashbox_default_magic || flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, head.addr) != addr) {
+        htd_flash_read(p_flash, addr, &head, sizeof(block_head_t));
+        if (head.magic != m_flashbox_default_magic || flashbox_addr_decode(p_flash, head.addr) != addr) {
             print_debug("magic=%08x, tag=%d, sidx=%d, serials=%d", head.magic, head.tag, head.sidx, head.serials);
             continue;
         }
@@ -536,29 +553,26 @@ int32_t htd_flashbox_init(flash_box_t* p_fbx, const flash_config_t* p_cfg, block
     // 调整结束位置
     if (idx > 0) {
         for (addr=0; addr<idx; ++addr) {
-            flashbox_eidx_adjust(p_fbx, &p_block[addr]);
+            flashbox_eidx_adjust(p_fbx, &p_config->p_block[addr]);
         }
     } 
-    p_fbx->init_flag = m_flashbox_init_flag;
-    
+    p_fbx->lock = htd_flash_lock_create("flash_box");
+    ASSERT(p_fbx->lock);
     htd_flashbox_block_info_print(p_fbx);
-    return ERR_FLASH_SUCCESS;
+    return p_fbx;
 }
 
 // @brief 数据初始化
-int32_t htd_flashbox_uninit(flash_box_t* p_fbx)
+int32_t htd_flashbox_destroy(flash_box_t* p_ftlb)
 {
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
+    if (p_ftlb) {
+        if (p_ftlb->lock) {
+            htd_flash_lock_destroy(p_ftlb);
+            p_ftlb->lock = NULL;
+        }
+        htd_free(p_ftlb);
     }
-    p_fbx->init_flag = 0;
-    return 0;
-}
-
-// @brief 判断是否初始化
-bool htd_flashbox_is_inited(flash_box_t* p_fbx)
-{
-    return p_fbx->init_flag == m_flashbox_init_flag;
+    return ERR_FLASH_SUCCESS;
 }
 
 // @brief 指定序号添加数据, fixed_size_flag 必须为 true, 才能指定index进行添加
@@ -572,24 +586,21 @@ int32_t htd_flashbox_add(flash_box_t* p_fbx, uint16_t tag, uint16_t index, const
     ASSERT(NULL != p_data);
     ASSERT(NULL != p_fbx);
     ASSERT(p_fbx->fixed_size_flag);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
     
     if (index >= p_fbx->data_count) {
         print_warning("ftl block write failed. index=%d, max=%d", index, p_fbx->data_count);
         return ERR_FLASH_INVALID_ARG;
     }
     // 获取对应的片区
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_new_block_get(p_fbx, tag, index);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_NO_MEM;
     }
     ret = flashbox_insert(p_fbx, p_block, index, p_data);
-    htd_flash_sync(p_fbx->p_flash);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_sync(&p_fbx->flash);
+    htd_flash_unlock(p_fbx->lock);
     return ret;
 }
 
@@ -602,23 +613,20 @@ int32_t htd_flashbox_append(flash_box_t* p_fbx, uint16_t tag, const void* p_data
     
     ASSERT(NULL != p_data);
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
     
     // 获取对应的片区
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_new_block_get(p_fbx, tag, 0);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_NO_MEM;
     }
 
     // 计算对应区域位置
     ret = flashbox_append(p_fbx, p_block, p_data);
-    htd_flash_sync(p_fbx->p_flash);
+    htd_flash_sync(&p_fbx->flash);
     //ftl_warming("ret=%d, tag=%d, eidx=%d", ret, tag, p_block->eidx);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return ret;
 }
 
@@ -628,27 +636,23 @@ int32_t htd_flashbox_block_add(flash_box_t* p_fbx, uint16_t tag)
     block_info_t* p_block;
     
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
 
      // 获取对应的片区
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_new_block_get(p_fbx, tag, 0);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_NO_MEM;
     }
-    htd_flash_sync(p_fbx->p_flash);
+    htd_flash_sync(&p_fbx->flash);
     print_warning("tag=%d, eidx=%d", tag, p_block->eidx);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return ERR_FLASH_SUCCESS;
 }
 
 // @brief 添加添加多个日志
 bool htd_flashbox_append_lots(flash_box_t* p_fbx, uint16_t tag, const void* p_data, uint16_t unit_len, uint8_t count)
 {
-    bool flag = false;
     block_info_t* p_block;
     int32_t ret = ERR_FLASH_SUCCESS;
     uint8_t buff[64];           //FIXME
@@ -657,15 +661,12 @@ bool htd_flashbox_append_lots(flash_box_t* p_fbx, uint16_t tag, const void* p_da
     ASSERT(NULL != p_fbx);
     ASSERT(unit_len <= p_fbx->data_len);
     ASSERT(p_fbx->data_len <= sizeof(buff));
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
     
     // 获取对应的片区
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_new_block_get(p_fbx, tag, 0);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_NO_MEM;
     }
     while (count--) {
@@ -677,8 +678,8 @@ bool htd_flashbox_append_lots(flash_box_t* p_fbx, uint16_t tag, const void* p_da
         }
         p_data = (uint8_t*)p_data + unit_len;
     }
-    htd_flash_sync(p_fbx->p_flash);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_sync(&p_fbx->flash);
+    htd_flash_unlock(p_fbx->lock);
     return ret;
 }
 
@@ -691,14 +692,13 @@ int32_t htd_flashbox_block_trunc(flash_box_t* p_fbx, uint16_t tag, uint32_t inde
     uint32_t i;
     
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_SUCCESS;
-    }
+
     // 查找对应地址
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    flash_handle_t* p_flash = &p_fbx->flash;
+    htd_flash_lock(p_fbx->lock); 
     p_prev = flashbox_block_find(p_fbx, tag);
     if (p_prev == NULL || p_prev->eidx <= index) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_SUCCESS;
     }
 
@@ -713,13 +713,13 @@ int32_t htd_flashbox_block_trunc(flash_box_t* p_fbx, uint16_t tag, uint32_t inde
     
     p_block = flashbox_new_block_get(p_fbx, new_tag, 0);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_NO_MEM;
     }
     p_prev = flashbox_block_find(p_fbx, tag);
     if (p_prev == NULL) {
         p_block->tag = 0xffff;
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_SUCCESS;
     }
     
@@ -729,7 +729,7 @@ int32_t htd_flashbox_block_trunc(flash_box_t* p_fbx, uint16_t tag, uint32_t inde
     waddr = flashbox_data_start_addr_get(p_fbx, p_block, 0);
     print_warning("wlen=%d", wlen);
     while (1) {
-        length = htd_flash_page_remain_len(p_fbx->p_flash, waddr);
+        length = htd_flash_page_remain_len(p_flash, waddr);
         if (length > wlen) {
             length = wlen;
         }
@@ -738,9 +738,9 @@ int32_t htd_flashbox_block_trunc(flash_box_t* p_fbx, uint16_t tag, uint32_t inde
             break;
         }
         
-        waddr = htd_flash_next_addr_get(p_fbx->p_cfg, waddr, length);
+        waddr = htd_flash_next_addr_get(p_flash, waddr, length);
         print_warning("wlen=%d, length=%d, waddr=%d", wlen, length, waddr);
-        htd_flash_erase(p_fbx->p_flash, waddr);
+        htd_flash_erase(p_flash, waddr);
         flashbox_user_flag_update(p_fbx, p_block, waddr);
     }
 
@@ -755,15 +755,15 @@ int32_t htd_flashbox_block_trunc(flash_box_t* p_fbx, uint16_t tag, uint32_t inde
             unit = index - start;
         }
         htd_memset(p_data, 0xff, p_fbx->data_len * unit);
-        htd_flash_range_read(p_fbx->p_cfg, p_fbx->p_flash, raddr, p_data, p_fbx->data_len * unit);
+        htd_flash_range_read(p_flash, raddr, p_data, p_fbx->data_len * unit);
         raddr += (p_fbx->data_len*unit);
-        if (raddr >= p_fbx->p_cfg->end) {
-            raddr = raddr - p_fbx->p_cfg->end + p_fbx->p_cfg->start;
+        if (raddr >= p_flash->end) {
+            raddr = raddr - p_flash->end + p_flash->start;
         }
-        htd_flash_range_write(p_fbx->p_cfg, p_fbx->p_flash, waddr, p_data, p_fbx->data_len * unit);
+        htd_flash_range_write(p_flash, waddr, p_data, p_fbx->data_len * unit);
         waddr += (p_fbx->data_len*unit);
-        if (waddr >= p_fbx->p_cfg->end) {
-            waddr = waddr - p_fbx->p_cfg->end + p_fbx->p_cfg->start;
+        if (waddr >= p_flash->end) {
+            waddr = waddr - p_flash->end + p_flash->start;
         }
         start += unit;
     }
@@ -783,8 +783,8 @@ int32_t htd_flashbox_block_trunc(flash_box_t* p_fbx, uint16_t tag, uint32_t inde
         }
     }
     ASSERT(i < p_fbx->block_count);
-    htd_flash_sync(p_fbx->p_flash);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_sync(p_flash);
+    htd_flash_unlock(p_fbx->lock);
     return ERR_FLASH_SUCCESS;
 }
 
@@ -797,28 +797,25 @@ int32_t htd_flashbox_get(flash_box_t* p_fbx, uint16_t tag, uint16_t index, void*
     // 参数判断
     ASSERT(NULL != p_data);
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
     
     // 查找对应的片
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         print_warning("can't find block. tag=%d", tag);
         return ERR_FLASH_FAILED;
     }
     if (index < p_block->sidx || index >= p_block->eidx) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         htd_memset(p_data, 0xff, p_fbx->data_len);
         print_warning("index=%d, sidx=%d, eidx=%d", index, p_block->sidx, p_block->eidx);
         return ERR_FLASH_SUCCESS;
     }
     // 读取对应区域数据
     raddr = flashbox_data_start_addr_get(p_fbx, p_block, index);
-    htd_flash_range_read(p_fbx->p_cfg, p_fbx->p_flash, raddr, p_data, p_fbx->data_len);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_range_read(&p_fbx->flash, raddr, p_data, p_fbx->data_len);
+    htd_flash_unlock(p_fbx->lock);
     return ERR_FLASH_SUCCESS;
 }
 
@@ -830,17 +827,14 @@ uint16_t htd_flashbox_max_serials_get(flash_box_t* p_fbx, uint16_t tag)
     block_info_t* p_block;
     
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return 0;
-    }
 
     // 查找对应地址
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block) {
         idx = p_block->eidx;
     }
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return idx;
 }
 
@@ -850,11 +844,8 @@ uint16_t htd_flashbox_tag_get(const flash_box_t* p_fbx, uint16_t tag, bool is_fo
     uint16_t dst_tag = 0xffff;
     
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return 0xffff;
-    }
     
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     if (is_forward) {
         for (uint32_t i=0; i<p_fbx->block_count; ++i) {
             if (tag == 0xffff) {
@@ -883,7 +874,7 @@ uint16_t htd_flashbox_tag_get(const flash_box_t* p_fbx, uint16_t tag, bool is_fo
             }
         }
     }
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return dst_tag;
 }
 
@@ -894,18 +885,15 @@ uint16_t htd_flashbox_last_tag_get(const flash_box_t* p_fbx)
     uint16_t tag = 0xffff;
     
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return tag;
-    }
     
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     for (i=0; i<p_fbx->block_count; ++i) {
         if (p_fbx->p_block[i].tag == 0xffff) {
             break;
         }
         tag = p_fbx->p_block[i].tag;
     }
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return tag;
 }
 
@@ -918,22 +906,19 @@ int32_t htd_flashbox_last_get(flash_box_t* p_fbx, uint16_t tag, void* p_data)
     // 参数判断
     ASSERT(NULL != p_data);
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
     
     // 查找对应的片
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         print_warning("can't find block. tag=%d", tag);
         return ERR_FLASH_FAILED;
     }
     // 读取对应区域数据
     raddr = flashbox_data_start_addr_get(p_fbx, p_block, p_block->eidx - 1);
-    htd_flash_range_read(p_fbx->p_cfg, p_fbx->p_flash, raddr, p_data, p_fbx->data_len);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_range_read(&p_fbx->flash, raddr, p_data, p_fbx->data_len);
+    htd_flash_unlock(p_fbx->lock);
     return ERR_FLASH_SUCCESS;
 }
 
@@ -941,15 +926,11 @@ int32_t htd_flashbox_last_get(flash_box_t* p_fbx, uint16_t tag, void* p_data)
 bool htd_flashbox_block_check(flash_box_t* p_fbx, uint16_t tag)
 {
     block_info_t* p_block;
-    
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return false;
-    }
     
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_block_find(p_fbx, tag);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return (p_block != NULL);
 }
 
@@ -959,11 +940,8 @@ bool htd_flashbox_block_serials_get(flash_box_t* p_fbx, uint16_t tag, uint16_t* 
     block_info_t* p_block;
     
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return false;
-    }
     
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block) {
         if (p_sidx) {
@@ -973,7 +951,7 @@ bool htd_flashbox_block_serials_get(flash_box_t* p_fbx, uint16_t tag, uint16_t* 
             *p_eidx = p_block->eidx - 1;
         }
     }
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return (p_block != NULL);
 }
 
@@ -982,16 +960,13 @@ int32_t htd_flashbox_clear(flash_box_t* p_fbx)
 {
     uint32_t i;
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
     
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     for (i=0; i<p_fbx->block_count; ++i) {
         flashbox_delete(p_fbx, i, false);
     }
-    htd_flash_sync(p_fbx->p_flash);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_sync(&p_fbx->flash);
+    htd_flash_unlock(p_fbx->lock);
     return ERR_FLASH_SUCCESS;
 }
 
@@ -1001,19 +976,16 @@ void htd_flashbox_block_clear(flash_box_t* p_fbx, uint16_t tag)
     uint32_t i;
     
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ;
-    }
     
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     for (i=0; i<p_fbx->block_count; ++i) {
         if (p_fbx->p_block[i].tag == tag) {
             flashbox_delete(p_fbx, i, true);
             break;
         }
     }
-    htd_flash_sync(p_fbx->p_flash);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_sync(&p_fbx->flash);
+    htd_flash_unlock(p_fbx->lock);
 }
 
 // @brief 获取用户数据
@@ -1027,21 +999,15 @@ int32_t htd_flashbox_user_data_read(flash_box_t* p_fbx, uint16_t tag, uint32_t o
     ASSERT(p_fbx->user_data_len > 0);
     ASSERT(p_data);
     ASSERT(data_size + offset <= p_fbx->user_data_len);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ret;
-    }
     
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block) {
-        addr = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr);
+        addr = flashbox_addr_decode(&p_fbx->flash, p_block->addr);
         addr += sizeof(block_head_t) + offset;
-        ret = htd_flash_read(p_fbx->p_flash, addr, p_data, data_size);
-        if (ret == ERR_FLASH_SUCCESS) {
-            ret = data_size;
-        }
+        ret = htd_flash_read(&p_fbx->flash, addr, p_data, data_size);
     }
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return ret;
 }
 
@@ -1056,31 +1022,26 @@ int32_t htd_flashbox_user_data_write(flash_box_t* p_fbx, uint16_t tag, uint32_t 
     ASSERT(p_fbx);
     ASSERT(p_data);
     ASSERT(data_len + offset <= p_fbx->user_data_len);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
-   
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+
+    flash_handle_t* p_flash = &p_fbx->flash;
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block && data_len) {
-        addr = flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr);
+        addr = flashbox_addr_decode(p_flash, p_block->addr);
         addr += sizeof(block_head_t) + offset;
         remain_len = p_fbx->user_data_len - offset;
         
         uint8_t* p_buff = htd_malloc(remain_len);
         ASSERT(p_buff);
         htd_memset(p_buff, 0, remain_len);
-        htd_flash_read(p_fbx->p_flash, addr, p_buff, remain_len);
+        htd_flash_read(p_flash, addr, p_buff, remain_len);
         if (htd_flash_mem_allof(p_buff, 0xff, data_len)) {
-            ret = htd_flash_write(p_fbx->p_flash, addr, p_data, data_len);
-            if (ret == ERR_FLASH_SUCCESS) {
-                ret = data_len;
-            }
-            htd_flash_sync(p_fbx->p_flash);
+            ret = htd_flash_write(p_flash, addr, p_data, data_len);
+            htd_flash_sync(p_flash);
         }
         htd_free(p_buff);
     }
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return ret;
 }
 
@@ -1090,16 +1051,13 @@ void htd_flashbox_block_info_print(flash_box_t* p_fbx)
 {
     uint32_t i;
     block_info_t* p_block;
-    
     ASSERT(NULL != p_fbx);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ;
-    }
     
     print_debug("------------------------------------------------------");
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    flash_handle_t* p_flash = &p_fbx->flash;
+    htd_flash_lock(p_fbx->lock);
     print_debug("ftlb info: start=%08x, end=%08x, data_len=%d, data_count=%d", 
-        p_fbx->p_cfg->start, p_fbx->p_cfg->end, p_fbx->data_len, p_fbx->data_count);
+        p_flash->start, p_flash->end, p_fbx->data_len, p_fbx->data_count);
     print_debug("           block_len=%d", p_fbx->block_len);
     for (i=0; i<p_fbx->block_count; ++i) {
         p_block = &p_fbx->p_block[i];
@@ -1107,9 +1065,9 @@ void htd_flashbox_block_info_print(flash_box_t* p_fbx)
             break;
         }
         print_debug("block[%p]: addr=%08x, tag=%u, sidx=%3d, eidx=%4d, serials=%u", p_block, 
-                  flashbox_addr_decode(p_fbx->p_cfg, p_fbx->p_flash, p_block->addr), p_block->tag, p_block->sidx, p_block->eidx, p_block->serials);
+                  flashbox_addr_decode(p_flash, p_block->addr), p_block->tag, p_block->sidx, p_block->eidx, p_block->serials);
     }
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     print_debug("------------------------------------------------------");
 }
 
@@ -1128,22 +1086,20 @@ int32_t htd_flashbox_get_lots_continuity(flash_box_t* p_fbx, uint16_t tag, uint3
     ASSERT(NULL != p_fbx);
     ASSERT(NULL != p_data);
     ASSERT(NULL != p_count);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
-    
+
+    flash_handle_t* p_flash = &p_fbx->flash;
     read_count = *p_count;
     *p_count = 0;
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     if (pos + len > p_fbx->data_len) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         print_error("pos=%d, len=%d, data_len=%d", pos, len, p_fbx->data_len);
         return ERR_FLASH_INVALID_ARG;
     }
     // 查找对应地址
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         print_warning("can't find start addr. tag=%d", tag);
         return ERR_FLASH_FAILED;
     }
@@ -1156,7 +1112,7 @@ int32_t htd_flashbox_get_lots_continuity(flash_box_t* p_fbx, uint16_t tag, uint3
         if (p_is_end) {
             *p_is_end = true;
         }
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         return ERR_FLASH_SUCCESS;
     }
     //print_debug("read_count=%d, sidx=%d, eidx=%d, index=%d, data_len=%d", read_count, p_block->sidx, p_block->eidx, index, p_fbx->data_len);
@@ -1172,7 +1128,7 @@ int32_t htd_flashbox_get_lots_continuity(flash_box_t* p_fbx, uint16_t tag, uint3
         htd_memset(buff, 0xff, sizeof(buff));
         if (index >= p_block->sidx) {
             //print_debug("raddr=%08x, unit=%d, %d, sizeof(buff)=%d", raddr, unit, p_fbx->data_len*unit, sizeof(buff));
-            htd_flash_range_read(p_fbx->p_cfg, p_fbx->p_flash, raddr, buff, p_fbx->data_len*unit);
+            htd_flash_range_read(p_flash, raddr, buff, p_fbx->data_len*unit);
         } else {
             if (p_block->sidx - index < unit) {
                 unit = p_block->sidx - index;
@@ -1186,8 +1142,8 @@ int32_t htd_flashbox_get_lots_continuity(flash_box_t* p_fbx, uint16_t tag, uint3
             p_buff += p_fbx->data_len;
         }
         raddr += (p_fbx->data_len*unit);
-        if (raddr >= p_fbx->p_cfg->end) {
-            raddr = raddr - p_fbx->p_cfg->end + p_fbx->p_cfg->start;
+        if (raddr >= p_flash->end) {
+            raddr = raddr - p_flash->end + p_flash->start;
         }
         read_count -= unit;
         index += unit;
@@ -1201,7 +1157,7 @@ int32_t htd_flashbox_get_lots_continuity(flash_box_t* p_fbx, uint16_t tag, uint3
     }
     print_debug("real_cnt=%d, start=%d, end=%d, index=%u", real_cnt, p_block->sidx, p_block->eidx, index);
 
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return ret;
 }
 
@@ -1224,9 +1180,6 @@ int32_t htd_flashbox_add_block_data(flash_box_t* p_fbx, uint16_t tag, const void
 
     ASSERT(p_fbx);
     ASSERT(p_data && data_len > len);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
 
     if (pos + len > p_fbx->data_len) {
         return ERR_FLASH_INVALID_ARG;
@@ -1236,7 +1189,7 @@ int32_t htd_flashbox_add_block_data(flash_box_t* p_fbx, uint16_t tag, const void
     htd_memset(p_fdata, 0xff, p_fbx->data_len);
 
     htd_flashbox_block_clear(p_fbx, tag);
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_new_block_get(p_fbx, tag, 0);
     while (data_len > 0) {
         htd_memcpy(&p_fdata[pos], p_data, len);
@@ -1248,8 +1201,8 @@ int32_t htd_flashbox_add_block_data(flash_box_t* p_fbx, uint16_t tag, const void
         data_len -= len;
         p_data = (const void*)((uint8_t*)p_data + len);
     }
-    htd_flash_sync(p_fbx->p_flash);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_sync(&p_fbx->flash);
+    htd_flash_unlock(p_fbx->lock);
     
     htd_free(p_fdata);
     return ret;
@@ -1265,18 +1218,16 @@ int32_t htd_flashbox_fast_add_block_data(flash_box_t* p_fbx, uint16_t tag, const
 
     ASSERT(p_fbx);
     ASSERT(p_data && data_len >= p_fbx->data_len);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
 
+    flash_handle_t* p_flash = &p_fbx->flash;
     uint32_t wlen = data_len;
     htd_flashbox_block_clear(p_fbx, tag);
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     p_block = flashbox_new_block_get(p_fbx, tag, 0);
     // 擦除需要写入的数据区间
     addr = flashbox_data_start_addr_get(p_fbx, p_block, 0);
     while (1) {
-        length = htd_flash_page_remain_len(p_fbx->p_flash, addr);
+        length = htd_flash_page_remain_len(p_flash, addr);
         if (length > wlen) {
             length = wlen;
         }
@@ -1285,7 +1236,7 @@ int32_t htd_flashbox_fast_add_block_data(flash_box_t* p_fbx, uint16_t tag, const
             break;
         }
         addr += length;
-        htd_flash_erase(p_fbx->p_flash, addr);
+        htd_flash_erase(p_flash, addr);
         flashbox_user_flag_update(p_fbx, p_block, addr);
     }
     
@@ -1294,17 +1245,17 @@ int32_t htd_flashbox_fast_add_block_data(flash_box_t* p_fbx, uint16_t tag, const
     addr = flashbox_data_start_addr_get(p_fbx, p_block, 0);
     p_block->eidx = wlen / p_fbx->data_len;
     while (wlen) {
-        length = htd_flash_page_remain_len(p_fbx->p_flash, addr);
+        length = htd_flash_page_remain_len(p_flash, addr);
         if (wlen < length) {
             length = wlen;
         }
-        htd_flash_write(p_fbx->p_flash, addr, p_data, length);
+        htd_flash_write(p_flash, addr, p_data, length);
         wlen -= length;
         p_data = (const void*)((uint8_t*)p_data + length);
-        addr = htd_flash_next_page_addr_get(p_fbx->p_cfg, p_fbx->p_flash, addr);
+        addr = htd_flash_next_page_addr_get(p_flash, addr);
     }
-    htd_flash_sync(p_fbx->p_flash);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_sync(p_flash);
+    htd_flash_unlock(p_fbx->lock);
     return ERR_FLASH_SUCCESS;
 }
 
@@ -1323,9 +1274,6 @@ int32_t htd_flashbox_get_lots(flash_box_t* p_fbx, uint16_t tag, uint16_t index, 
 
     ASSERT(p_fbx);
     ASSERT(p_data && p_count);
-    if (p_fbx->init_flag != m_flashbox_init_flag) {
-        return ERR_FLASH_INVALID_ARG;
-    }
 
     read_count = *p_count;
     *p_count = 0;
@@ -1338,9 +1286,9 @@ int32_t htd_flashbox_get_lots(flash_box_t* p_fbx, uint16_t tag, uint16_t index, 
         return ERR_FLASH_INVALID_ARG;
     }
 
-    HTD_FLASH_MUTEX_LOCK(p_fbx->p_cfg);
+    htd_flash_lock(p_fbx->lock);
     if (pos + len > p_fbx->data_len) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         print_error("pos=%d, len=%d, data_len=%d", pos, len, p_fbx->data_len);
         return ERR_FLASH_INVALID_ARG;
     }
@@ -1348,7 +1296,7 @@ int32_t htd_flashbox_get_lots(flash_box_t* p_fbx, uint16_t tag, uint16_t index, 
     // 查找对应地址
     p_block = flashbox_block_find(p_fbx, tag);
     if (p_block == NULL) {
-        HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+        htd_flash_unlock(p_fbx->lock);
         print_error("can't find start addr.");
         return ERR_FLASH_FAILED;
     }
@@ -1362,8 +1310,8 @@ int32_t htd_flashbox_get_lots(flash_box_t* p_fbx, uint16_t tag, uint16_t index, 
             break;
         }
         if (index >= p_block->sidx) {
-            ret = htd_flash_read(p_fbx->p_flash, raddr, buff, p_fbx->data_len);
-            if (ret != ERR_FLASH_SUCCESS) {
+            ret = htd_flash_read(&p_fbx->flash, raddr, buff, p_fbx->data_len);
+            if (ret < 0) {
                 print_error("ftl data read failed. ret=%d, raddr=%08x", ret, raddr);
                 break;
             }
@@ -1380,210 +1328,10 @@ int32_t htd_flashbox_get_lots(flash_box_t* p_fbx, uint16_t tag, uint16_t index, 
         *p_is_end = (index+1 >= p_block->eidx) ? true : false;
     }
     print_debug("real_cnt=%d, start=%d, end=%d, index=%d, read_count=%d", real_cnt, p_block->sidx, p_block->eidx, index, read_count);
-    HTD_FLASH_MUTEX_UNLOCK(p_fbx->p_cfg);
+    htd_flash_unlock(p_fbx->lock);
     return ret;
 }
 
 
-
-
-/////////////////////////////////////////////////////////////////////////////
-#if (1 && defined(DEBUG_LVL) && (DEBUG_LVL >= 4) && defined(HTD_CONSOLE_ENABLE) && defined(HTD_USING_NORFLASH))
-#include "htd_dev_norflash.h"
-#include "htd_console_process.h"
-
-
-static flash_box_t m_flashbox_object;
-static block_info_t m_flashbox_slice[7];
-static uint32_t m_flashbox_user_data_len = 4096+1024; //1024; //4096+1024;
-static uint32_t m_flashbox_block_len = 4096*4;
-const static flash_config_t m_flashbox_config = {
-    .p_name = "norflash_4k",
-    .start = NORFLASH_MAP_START_ADDR,
-    .end = NORFLASH_MAP_START_ADDR + 1024 * (12 * 7),
-    .lock_handle = NULL,
-    .unlock_handle = NULL,
-};
-
-
-typedef struct {
-    uint32_t val;
-} test_item_t;
-
-static uint16_t last_tag = 0xffff;
-static uint16_t last_index = 0xffff;
-static test_item_t last_val;
-static void flash_box_cache_safe(uint16_t tag, uint16_t index, test_item_t val)
-{
-    last_tag = tag;
-    last_index = index;
-    last_val = val;
-}
-static void flash_box_value_test(void)
-{
-    if (last_tag == 0xffff) {
-        return;
-    }
-
-    uint16_t tag = htd_flashbox_last_tag_get(&m_flashbox_object);
-    if (tag != last_tag) {
-        print_error("test failed. last_tag=%d, tag=%d", last_tag, tag);
-        ASSERT(0);
-        return;
-    }
-    uint16_t index = htd_flashbox_max_serials_get(&m_flashbox_object, tag);
-    if (index != last_index + 1) {
-        print_error("test failed. last_index=%d, index=%d", last_index, index);
-        ASSERT(0);
-        return;
-    }
-    test_item_t val;
-    int32_t ret = htd_flashbox_get(&m_flashbox_object, tag, last_index, &val);
-    if (htd_memcmp(&val, &last_val, sizeof(val)) != 0) {
-        print_error("test failed. tag=%d, index=%d, last_val=%d, val=%d, ret=%d", tag, index, last_val.val, val.val, ret);
-        ASSERT(0);
-        return;
-    }
-}
-
-// @brief 固定长度块测试
-void flash_box_fix_size_test(void)
-{
-    // 初始化
-    int32_t ret;
-    FLASH_BOX_DEFAULT(&m_flashbox_object, m_flashbox_block_len, sizeof(test_item_t), 1, m_flashbox_user_data_len);
-    ret = htd_flashbox_init(&m_flashbox_object, &m_flashbox_config, m_flashbox_slice, ARRAY_COUNT(m_flashbox_slice));
-    ASSERT(ret == ERR_FLASH_SUCCESS);
-    flash_box_value_test();
-
-    // 随机增加一个tag
-    uint16_t tag;
-    while (1) {
-        tag = htd_rng_val_get() & 0xffff;
-        if (tag != 0xffff && false == htd_flashbox_block_check(&m_flashbox_object, tag)) {
-            break;
-        }
-    }
-
-    // 添加数据
-    uint32_t max_serials = (m_flashbox_block_len - m_flashbox_user_data_len - sizeof(block_head_t)) / sizeof(test_item_t);
-    uint16_t index = htd_rng_val_get() % max_serials;
-    test_item_t val;
-    while (1) {
-        val.val = index;
-        flash_box_cache_safe(tag, index, val);
-        ret = htd_flashbox_add(&m_flashbox_object, tag, index, &val);
-        ASSERT(ret == ERR_FLASH_SUCCESS);
-        
-        htd_memset(&val, 0xff, sizeof(val));
-        ret = htd_flashbox_get(&m_flashbox_object, tag, index, &val);
-        ASSERT(ret == ERR_FLASH_SUCCESS);
-        ASSERT(val.val == index);
-
-        index += 1 + (htd_rng_val_get() % 100);
-        if (index >= max_serials) {
-            break;
-        }
-    }
-    //flash_box_uninit(&m_flashbox_object);
-}
-
-// @brief 非固定长度块测试
-void flash_box_nonfix_test(bool flag)
-{
-    // 初始化
-    int32_t ret;
-    FLASH_BOX_DEFAULT(&m_flashbox_object, 4096*3, sizeof(test_item_t), 0, m_flashbox_user_data_len);
-    ret = htd_flashbox_init(&m_flashbox_object, &m_flashbox_config, m_flashbox_slice, ARRAY_COUNT(m_flashbox_slice));
-    ASSERT(ret == ERR_FLASH_SUCCESS);
-
-#if 1
-    if (flag) {
-        flash_box_value_test();
-    }
-
-    // 随机增加一个tag
-    uint16_t tag;
-    while (1) {
-        tag = htd_rng_val_get() & 0xffff;
-        if (tag != 0xffff && false == htd_flashbox_block_check(&m_flashbox_object, tag)) {
-            break;
-        }
-    }
-
-    // 添加数据
-    uint32_t max_serials = (m_flashbox_block_len - m_flashbox_user_data_len - sizeof(block_head_t)) / sizeof(test_item_t);
-    uint16_t index = 0;
-    test_item_t val;
-    uint32_t count = htd_rng_val_get() % (max_serials / 2);
-    print_debug("max_serials=%d, count=%d", max_serials, count);
-    while (count--) {
-        val.val = index;
-        flash_box_cache_safe(tag, index, val);
-        ret = htd_flashbox_append(&m_flashbox_object, tag, &val);
-        ASSERT(ret == ERR_FLASH_SUCCESS);
-        
-        htd_memset(&val, 0xff, sizeof(val));
-        ret = htd_flashbox_get(&m_flashbox_object, tag, index, &val);
-        ASSERT(ret == ERR_FLASH_SUCCESS);
-        ASSERT(val.val == index);
-        index++;
-        if (index >= max_serials) {
-            break;
-        }
-    }
-#endif
-}
-
-// @brief 截断测试
-void flash_box_trunc_test(void)
-{
-    int32_t ret;
-    test_item_t val;
-    uint16_t tag;
-    uint32_t i;
-    uint32_t last_idx;
-
-    flash_box_nonfix_test(false);
-    tag = htd_flashbox_last_tag_get(&m_flashbox_object);
-    last_idx = htd_flashbox_max_serials_get(&m_flashbox_object, tag);
-    print_warning("tag=%d, last_idx=%d, trunc=%d", tag, last_idx, last_idx / 2);
-    htd_flashbox_block_trunc(&m_flashbox_object, tag, last_idx / 2);
-
-    last_idx = htd_flashbox_max_serials_get(&m_flashbox_object, tag);
-    print_warning("last_idx=%d, tag=%d, tag=%p, val=%p", last_idx, tag, &tag, &val);
-    for (i=0; i<last_idx; ++i) {
-        htd_memset(&val, 0xff, sizeof(val));
-        ret = htd_flashbox_get(&m_flashbox_object, tag, i, &val);
-        ASSERT(ret == ERR_FLASH_SUCCESS);
-        ASSERT(val.val == i);
-    }
-    return;
-}
-
-int flashbox_test_cmd(int argc, void** argv)
-{
-    htd_memset(&last_val, 0xff, sizeof(last_val));
-#if 0
-    for (uint32_t i=0; i<10000; ++i) {
-        flash_box_trunc_test();
-    }
-#endif
-#if 1
-    for (uint32_t i=0; i<10000; ++i) {
-        flash_box_nonfix_test(true);
-        //flash_box_fix_size_test();
-        htd_flashbox_block_info_print(&m_flashbox_object);
-        print_debug("\r\n\r\n\r\n");
-    }
-#else
-    flash_box_nonfix_test(true);
-#endif
-
-    print_warning("test finish");
-    return 0;
-}
-CONSOLE_CMD_EXPORT(flashbox_test_cmd, flashbox_test);
-#endif
-#endif /*defined(HTD_FLASH_KV_ENABLE)*/
+#endif /*defined(HTD_FLASH_BOX_ENABLE)*/
 

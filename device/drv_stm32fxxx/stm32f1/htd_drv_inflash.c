@@ -49,7 +49,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
     uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     if ((addr + buff_len) > end_addr) {
         print_error("read outrange flash size! addr is (0x%p)", (void*)(addr + buff_len));
-        return 0;
+        return ERR_INFLASH_INVALID_PARAM;
     }
     htd_memcpy(p_buff, (void*)addr, buff_len);
     return buff_len;
@@ -130,6 +130,7 @@ int32_t flash_bank_erase(uint32_t bank, uint32_t addr, uint32_t size)
 // @brief 擦除片内flash
 int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
+    uint32_t erase_len = size;
 #if defined(FLASH_BANK2_END)
     uint32_t addr_bank1 = 0;
     uint32_t size_bank1 = 0;
@@ -163,9 +164,10 @@ int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
             return -(ERROR_CODE_FAILED);
         }
     }
-    return size_bank1 + size_bank2;
+    return (int32_t)erase_len;
 #else
-    return flash_bank_erase(FLASH_BANK_1, addr, size);
+    int32_t ret = flash_bank_erase(FLASH_BANK_1, addr, size);
+    return (ret < 0) ? ret : (int32_t)erase_len;
 #endif
 }
 

@@ -325,6 +325,35 @@ int32_t htd_dev_norflash_uninit(void)
     return 0;
 }
 
+
+//////////////////////////////////////////////////////////////////////
+// 将 norflash 注册到 mtd 中
+static int32_t mtd_norflash_ctrl(htd_mtd_cmd_t cmd, void* p_arg, uint32_t arg_len)
+{
+    if (cmd == HTD_MTD_CMD_BASE_ADDR) {
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_dev_norflash_map_saddr_get();
+    } else if (cmd == HTD_MTD_CMD_CAPACITY) {
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_dev_norflash_capacity_get();
+    } else if (cmd == HTD_MTD_CMD_ERASE_UNIT) {
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_dev_norflash_erase_unit_get();
+    } else if (cmd == HTD_MTD_CMD_PAGE_SIZE) {
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_dev_norflash_page_size_get();
+    } else if (cmd == HTD_MTD_CMD_SYNC) {
+        return ERR_MTD_SUCCESS;
+    } else {
+        return ERR_MTD_INVALID_PARAM;
+    }
+    return ERR_MTD_SUCCESS;
+}
+HTD_MTD_HANDLE_REGISTER(norflash, htd_dev_norflash_read, htd_dev_norflash_write, htd_dev_norflash_erase, mtd_norflash_ctrl);
+
+
+
+
 //////////////////////////////////////////////////////////////////////
 #if defined(HTD_CONSOLE_ENABLE) && (DEBUG_LVL > 0) && 0
 #include "htd_console_process.h"

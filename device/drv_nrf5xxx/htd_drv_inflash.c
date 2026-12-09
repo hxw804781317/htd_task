@@ -62,12 +62,13 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_le
     }
     nrf_nvmc_write_words(addr, (const uint32_t*)p_buff, (buff_len / sizeof(uint32_t)));
     (void)nrf_atomic_flag_clear(&m_flash_busy_flag);
-    return ALIGN_DOWN(buff_len, sizeof(uint32_t));
+    return (int32_t)buff_len;
 }
 
 // @brief 擦除片内flash
 int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
+    uint32_t erase_len = size;
     uint32_t page_size = NRF_FICR->CODEPAGESIZE;
     uint32_t page_mask = page_size - 1;
     
@@ -83,7 +84,7 @@ int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
     }
 
     (void)nrf_atomic_flag_clear(&m_flash_busy_flag);
-    return ERR_INFLASH_SUCCESS;
+    return (int32_t)erase_len;
 }
 
 // @brief 初始化

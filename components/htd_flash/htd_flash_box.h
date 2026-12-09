@@ -22,14 +22,13 @@ typedef struct {
 } block_info_t;
 
 typedef struct {
-    const flash_handle_t* p_flash;
-    const flash_config_t* p_cfg;
+    void* lock;
+    flash_handle_t flash;
     uint32_t block_len;
     uint32_t last_serials;      // 最大值0xffffffff
     block_info_t* p_block;
     
-    uint16_t init_flag;
-    uint16_t data_count;        // 总共多少条数据
+    uint32_t data_count;        // 总共多少条数据
     uint8_t block_count;
     uint8_t fixed_size_flag:1;  // 片区大小是否固定标志
     uint8_t data_len:7;         // 每条数据长度
@@ -63,20 +62,23 @@ __STATIC_INLINE uint32_t timestamps_decrease(uint32_t timestamps)
 
 
 //////////////////////////////////////////////////////////////////////
-#define FLASH_BOX_DEFAULT(p_ftl, _block_len, _data_len, _fixed_size, _user_data_len)  do {\
-    (p_ftl)->block_len  = (_block_len);         \
-    (p_ftl)->data_len   = (_data_len);          \
-    (p_ftl)->fixed_size_flag = (_fixed_size);   \
-    (p_ftl)->user_data_len = (_user_data_len);  \
-} while (0)
+typedef struct {
+    uint32_t start_addr;
+    uint32_t flash_size;
+    
+    uint32_t block_len;
+    uint32_t data_len;
+    uint16_t user_data_len;
+    uint8_t fixed_size_flag;
+    uint8_t block_count;
+    block_info_t* p_block;
+} flash_box_config_t;
 
 
-// @brief 数据初始化
-int32_t htd_flashbox_init(flash_box_t* p_ftlb, const flash_config_t* p_cfg, block_info_t* p_block, uint8_t block_count);
-// @brief 数据初始化
-int32_t htd_flashbox_uninit(flash_box_t* p_ftlb);
-// @brief 判断是否初始化
-bool htd_flashbox_is_inited(flash_box_t* p_ftlb);
+// @brief 创建
+flash_box_t* htd_flashbox_create(flash_box_config_t* p_config);
+// @brief 销毁
+int32_t htd_flashbox_destroy(flash_box_t* p_ftlb);
 // @brief 指定序号添加数据
 int32_t htd_flashbox_add(flash_box_t* p_ftlb, uint16_t tag, uint16_t index, const void* p_data);
 // @brief 按序添加数据

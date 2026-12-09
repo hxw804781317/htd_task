@@ -19,7 +19,6 @@ typedef struct {
 #define FLASHVAR_ALIGN_UP(n, align)     (((n) + (align) - 1) & ~((align) - 1))
 #define FLASHVAR_ALIGN(n)               FLASHVAR_ALIGN_UP(n, sizeof(flashvar_head_t))
 #define FLASHVAR_MAGIC                  0x8a
-const static uint32_t m_flashvar_init_flag = 0x3535bcbc;
 const static uint32_t m_flashvar_index_max = 0xfffffff8;
 
 
@@ -32,9 +31,8 @@ uint8_t flashvar_checksum_get(const uint8_t* p_buff, uint16_t buff_len)
 }
 
 // @brief 判断地址
-static bool flashvar_addr_assert(const flash_config_t* p_cfg, const flash_handle_t* p_flash)
+static bool flashvar_addr_assert(const flash_handle_t* p_flash)
 {
-    ASSERT(p_cfg);
     ASSERT(p_flash);
     ASSERT(p_flash->flash_erase);
     ASSERT(p_flash->flash_read);
@@ -46,17 +44,17 @@ static bool flashvar_addr_assert(const flash_config_t* p_cfg, const flash_handle
         return false;
     }
     // 必须按擦除单位来划分
-    if (! IS_ERASE_ADDR(p_cfg->start, p_flash->erase_unit)) {
-        print_error("start=0x%08x, erase_unit=%d", p_cfg->start, p_flash->erase_unit);
+    if (! IS_ERASE_ADDR(p_flash->start, p_flash->erase_unit)) {
+        print_error("start=0x%08x, erase_unit=%d", p_flash->start, p_flash->erase_unit);
         return false;
     }
-    if (! IS_ERASE_ADDR(p_cfg->end, p_flash->erase_unit)) {
-        print_error("end=0x%08x, erase_unit=%d", p_cfg->end, p_flash->erase_unit);
+    if (! IS_ERASE_ADDR(p_flash->end, p_flash->erase_unit)) {
+        print_error("end=0x%08x, erase_unit=%d", p_flash->end, p_flash->erase_unit);
         return false;
     }
     // 必须两个擦除单位
-    if (p_cfg->end - p_cfg->start < p_flash->erase_unit * 2) {
-        print_error("end-start=%u, erase_unit=%u", p_cfg->end - p_cfg->start, p_flash->erase_unit);
+    if (p_flash->end - p_flash->start < p_flash->erase_unit * 2) {
+        print_error("end-start=%u, erase_unit=%u", p_flash->end - p_flash->start, p_flash->erase_unit);
         return false;
     }
     return true;
@@ -66,13 +64,12 @@ static bool flashvar_addr_assert(const flash_config_t* p_cfg, const flash_handle
 static uint32_t flashvar_waddr_find(flashvar_t* p_var, uint32_t addr)
 {
     flashvar_head_t head;
-    const flash_handle_t* p_flash = p_var->p_flash;
-    const flash_config_t* p_cfg = p_var->p_cfg;
-    uint32_t guard = (p_cfg->end - p_cfg->start) / FLASHVAR_ALIGN(1) + 2;
+    const flash_handle_t* p_flash = &p_var->flash;
+    uint32_t guard = (p_flash->end - p_flash->start) / FLASHVAR_ALIGN(1) + 2;
     uint32_t begin;
 
-    if (addr < p_cfg->start || addr >= p_cfg->end) {
-        addr = p_cfg->start;
+    if (addr < p_flash->start || addr >= p_flash->end) {
+        addr = p_flash->start;
     }
     begin = addr;
     while (guard--) {
@@ -88,14 +85,14 @@ static uint32_t flashvar_waddr_find(flashvar_t* p_var, uint32_t addr)
         } else {
             addr += FLASHVAR_ALIGN(1);                              // 头都坏了: 按步长找
         }
-        if (addr >= p_cfg->end) {
-            addr = p_cfg->start;
+        if (addr >= p_flash->end) {
+            addr = p_flash->start;
         }
     }
     // 整片写满: 从"起点所在页"的下一页(最旧的一页)开始, set 里会擦除
     addr = ERASE_ADDR(begin, p_flash->erase_unit) + p_flash->erase_unit;
-    if (addr >= p_cfg->end) {
-        addr = p_cfg->start;
+    if (addr >= p_flash->end) {
+        addr = p_flash->start;
     }
     return addr;
 }
@@ -107,10 +104,10 @@ static void flashvar_data_check(flashvar_t* p_var)
     uint8_t data[FLASHVAR_MAX_SIZE];
 
     // 获取最新的地址
-    uint32_t addr = p_var->p_cfg->start;
     uint32_t wend = FLASHVAR_INVALID_ADDR;                  // 最新记录的末尾
-    const flash_handle_t* p_flash = p_var->p_flash;
-    while (addr + sizeof(flashvar_head_t) < p_var->p_cfg->end) {
+    const flash_handle_t* p_flash = &p_var->flash;
+    uint32_t addr = p_flash->start;
+    while (addr + sizeof(flashvar_head_t) < p_flash->end) {
         // 先读取头部
         htd_memset(&head, 0xff, sizeof(flashvar_head_t));
         htd_flash_read(p_flash, addr, &head, sizeof(flashvar_head_t));
@@ -152,10 +149,10 @@ static void flashvar_data_check(flashvar_t* p_var)
 
     // 未写入过数据
     if (p_var->var_addr == FLASHVAR_INVALID_ADDR) {
-        p_var->var_addr = p_var->p_cfg->start;
+        p_var->var_addr = p_flash->start;
         p_var->index = 0;
         p_var->var_len = 0;
-        p_var->var_waddr = p_var->p_cfg->start;
+        p_var->var_waddr = p_flash->start;
         htd_flash_erase(p_flash, p_var->var_addr);
     } else {
         // 从最新记录末尾开始找空白, 掉电残渣/已写记录整条越过(环形)
@@ -164,26 +161,43 @@ static void flashvar_data_check(flashvar_t* p_var)
 }
 
 // @brief 初始化参数
-int32_t htd_flashvar_init(flashvar_t* p_var, const flash_config_t* p_cfg)
+flashvar_t* htd_flashvar_create(uint32_t start_addr, uint32_t len)
 {
+    htd_flash_init();
+    flashvar_t* p_var = htd_malloc(sizeof(flashvar_t));
     ASSERT(p_var);
-    ASSERT(p_cfg);
     htd_memset(p_var, 0, sizeof(flashvar_t));
-    p_var->p_cfg = p_cfg;
     p_var->var_addr = FLASHVAR_INVALID_ADDR;
     
-    p_var->p_flash = htd_flash_handle_find(p_cfg->p_name);
-    if (p_var->p_flash == NULL) {
-        return ERR_FLASH_NOT_FOUND;
+    int32_t ret = htd_flash_handle_init(&p_var->flash, start_addr, len);
+    if (ret != ERR_FLASH_SUCCESS) {
+        htd_free(p_var);
+        return NULL;
     }
-    if (!flashvar_addr_assert(p_cfg, p_var->p_flash)) {
-        return ERR_FLASH_INVALID_ARG;
+    if (!flashvar_addr_assert(&p_var->flash)) {
+        htd_free(p_var);
+        return NULL;
     }
 
     flashvar_data_check(p_var);
-    p_var->init_flag = m_flashvar_init_flag;
+    p_var->lock = htd_flash_lock_create("flash-var");
+    ASSERT(p_var->lock);
     print_debug("init. var_len=%d, var_addr=%08x, waddr=%08x, index=%u",
                 p_var->var_len, p_var->var_addr, p_var->var_waddr, p_var->index);
+    return p_var;
+}
+
+// @brief 销毁
+int32_t htd_flashvar_destroy(flashvar_t* p_var)
+{
+    if (p_var) {
+        // 销毁锁
+        if (p_var->lock) {
+            htd_flash_lock_destroy(p_var->lock);
+            p_var->lock = NULL;
+        }
+        htd_free(p_var);
+    }
     return ERR_FLASH_SUCCESS;
 }
 
@@ -191,25 +205,24 @@ int32_t htd_flashvar_init(flashvar_t* p_var, const flash_config_t* p_cfg)
 int32_t htd_flashvar_set(flashvar_t* p_var, const void* p_buff, uint16_t buff_len)
 {
     ASSERT(p_var);
-    ASSERT(p_var->init_flag == m_flashvar_init_flag);
     ASSERT(p_buff);
-    if (p_buff == NULL || buff_len == 0 || buff_len + sizeof(flashvar_head_t) > FLASHVAR_MAX_SIZE) {
+    if (buff_len == 0 || buff_len + sizeof(flashvar_head_t) > FLASHVAR_MAX_SIZE) {
         return ERR_FLASH_INVALID_ARG;
     }
     
-    HTD_FLASH_MUTEX_LOCK(p_var->p_cfg);
-    const flash_handle_t* p_flash = p_var->p_flash;
+    htd_flash_lock(p_var->lock); 
+    const flash_handle_t* p_flash = &p_var->flash;
     uint32_t addr = p_var->var_waddr;
-    if (addr < p_var->p_cfg->start || addr >= p_var->p_cfg->end) {
-        addr = p_var->p_cfg->start;                        // 越界(整片写满)时从头开始
+    if (addr < p_flash->start || addr >= p_flash->end) {
+        addr = p_flash->start;                        // 越界(整片写满)时从头开始
     }
     uint16_t align_len = FLASHVAR_ALIGN(buff_len);
     // 当前页已经不够写，跳到下一页
     uint16_t remained_len = htd_flash_page_remain_len(p_flash, addr);
     if (remained_len < align_len + sizeof(flashvar_head_t)) {
         addr += remained_len;
-        if (addr >= p_var->p_cfg->end) {
-            addr = p_var->p_cfg->start;
+        if (addr >= p_flash->end) {
+            addr = p_flash->start;
         }
     }
 
@@ -229,9 +242,9 @@ int32_t htd_flashvar_set(flashvar_t* p_var, const void* p_buff, uint16_t buff_le
     htd_memcpy(&data[sizeof(flashvar_head_t)], p_buff, buff_len);
     // 写入数据
     int32_t ret = htd_flash_write(p_flash, addr, data, sizeof(flashvar_head_t) + align_len);
-    if (ret != ERR_FLASH_SUCCESS) {
+    if (ret < 0) {
         print_error("hal flash write failed. ret=%d, addr=0x%08x", ret, addr);
-        HTD_FLASH_MUTEX_UNLOCK(p_var->p_cfg);
+        htd_flash_unlock(p_var->lock);
         return ret;
     }
     p_var->index++;
@@ -239,13 +252,13 @@ int32_t htd_flashvar_set(flashvar_t* p_var, const void* p_buff, uint16_t buff_le
     p_var->var_addr = addr;
     // 下次可写地址
     addr += sizeof(flashvar_head_t) + align_len;
-    if (addr >= p_var->p_cfg->end) {
-        addr = p_var->p_cfg->start;
+    if (addr >= p_flash->end) {
+        addr = p_flash->start;
     } 
     p_var->var_waddr = addr;
     //print_debug("addr=0x%08x->0x%08x, var_len=%d, index=%u", addr, p_var->var_addr, p_var->var_len, head.index);
     
-    HTD_FLASH_MUTEX_UNLOCK(p_var->p_cfg);
+    htd_flash_unlock(p_var->lock);
     return p_var->var_len;
 }
 
@@ -253,18 +266,17 @@ int32_t htd_flashvar_set(flashvar_t* p_var, const void* p_buff, uint16_t buff_le
 int32_t htd_flashvar_get(flashvar_t* p_var, void* p_buff, uint16_t buff_size)
 {
     ASSERT(p_var);
-    ASSERT(p_var->init_flag == m_flashvar_init_flag);
     ASSERT(p_buff && buff_size > 0);
     
     // 没有数据
-    HTD_FLASH_MUTEX_LOCK(p_var->p_cfg);
+    htd_flash_lock(p_var->lock);
     if (p_var->var_len == 0) {
-        HTD_FLASH_MUTEX_UNLOCK(p_var->p_cfg);
-        print_error("flash var not find. var_len=%d, start=%08x", p_var->var_len, p_var->p_cfg->start);
+        htd_flash_unlock(p_var->lock);
+        print_error("flash var not find. var_len=%d, start=%08x", p_var->var_len, p_var->flash.start);
         return ERR_FLASH_NOT_FOUND;
     }
     if (p_var->var_len > buff_size) {
-        HTD_FLASH_MUTEX_UNLOCK(p_var->p_cfg);
+        htd_flash_unlock(p_var->lock);
         print_error("flash var buffer too small. var_len=%d->%d", p_var->var_len, buff_size);
         return ERR_FLASH_INVALID_ARG;
     }
@@ -272,7 +284,7 @@ int32_t htd_flashvar_get(flashvar_t* p_var, void* p_buff, uint16_t buff_size)
     flashvar_head_t head;
     int32_t ret = ERR_FLASH_SUCCESS;
     uint32_t addr = p_var->var_addr;
-    const flash_handle_t* p_flash = p_var->p_flash;
+    const flash_handle_t* p_flash = &p_var->flash;
     
     // 读取头部数据
     htd_flash_read(p_flash, addr, &head, sizeof(flashvar_head_t));
@@ -296,55 +308,8 @@ int32_t htd_flashvar_get(flashvar_t* p_var, void* p_buff, uint16_t buff_size)
     //print_debug("read data. addr=%08x, buff_size=%d, len=%d", addr, buff_size, head.len);
     
 Return:
-    HTD_FLASH_MUTEX_UNLOCK(p_var->p_cfg);
+    htd_flash_unlock(p_var->lock);
     return ret;
 }
-
-
-
-//////////////////////////////////////////////////////////////////////
-#if (0 && defined(DEBUG_LVL) && (DEBUG_LVL >= 4) && defined(HTD_CONSOLE_ENABLE) && defined(HTD_USING_NORFLASH))
-#include "htd_dev_norflash.h"
-#include "htd_console_process.h"
-
-// @brief 初始化
-void flashvar_test_cmd(void) 
-{
-    uint32_t var_count = 0;
-    flashvar_t m_flashvar_object;
-    flash_config_t flash_handle = {
-        .p_name = "norflash_4k",
-        .start = NORFLASH_MAP_START_ADDR,
-        .end = NORFLASH_MAP_START_ADDR + (2 * 4096),
-        .lock_handle = NULL,
-        .unlock_handle = NULL,
-    };
-    
-    
-    int32_t err_code = htd_flashvar_init(&m_flashvar_object, &flash_handle);
-    print_debug("var init. err_num=%d, var_len=%d", err_code, m_flashvar_object.var_len);
-
-    uint8_t buff[64];
-    const uint8_t buff_len = 56;
-    while (1) {
-        if (var_count >= 118) {
-            htd_memset(&m_flashvar_object, 0, sizeof(flashvar_t));
-            err_code = htd_flashvar_init(&m_flashvar_object, &flash_handle);
-            print_debug("ftl variable init. ret=%d", err_code, m_flashvar_object.var_len);
-            
-            htd_memset(buff, 0, sizeof(buff));
-            err_code = htd_flashvar_get(&m_flashvar_object, buff, sizeof(buff));
-            print_debug("ftl_variable get. ret=%d, buff=%02x%02x%02x%02x", err_code, buff[0], buff[1], buff[2], buff[4]);
-            return;
-        }
-
-        htd_memset(buff, var_count, sizeof(buff));
-        err_code = htd_flashvar_set(&m_flashvar_object, buff, buff_len);
-        print_debug("var_count=%d, ret=%d, buff=%02x%02x%02x%02x", var_count, err_code, buff[0], buff[1], buff[2], buff[4]);
-        var_count++;
-    }
-}
-CONSOLE_CMD_EXPORT(flashvar_test_cmd, flashvar_test);
-#endif
 #endif /*defined(HTD_FLASH_VAR_ENABLE)*/
 

@@ -16,22 +16,22 @@ extern "C" {
 
 typedef uint16_t key_table_t;
 typedef struct {
-    uint32_t init_flag;                         // 初始化标志
     volatile uint32_t addr;
     volatile uint32_t swap_addr;
     key_table_t* p_key_table;
     uint16_t key_count;
-    const flash_config_t* p_cfg;
-    const flash_handle_t* p_flash;
+
+    flash_handle_t flash;
+    void* lock;
 }flashkv_t;
 
 
 
 //////////////////////////////////////////////////////////////////////
-// @brief 初始化
-int32_t htd_flashkv_init(flashkv_t* p_fkv, const flash_config_t* p_cfg, key_table_t* p_key_table, uint16_t key_count);
-// @brief 去初始化
-int32_t htd_flashkv_uninit(flashkv_t* p_fkv);
+// @brief 创建一个 flashkv 对象
+flashkv_t* htd_flashkv_create(uint32_t start_addr, uint32_t len, uint16_t key_count);
+// @brief 销毁flashkv对象
+int32_t htd_flashkv_destroy(flashkv_t* p_fkv);
 // @brief 读取数值
 int32_t htd_flashkv_read(flashkv_t* p_fkv, uint16_t key, void* p_data, uint16_t dat_len);
 // @brief 读取字段存储数据长度

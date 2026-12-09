@@ -16,23 +16,24 @@ __WEAK uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_
 }
 
 // @brief 读取片内flash数据
-// @return 返回读取到的数据长度
+// @return 成功返回读取到的数据长度, 失败返回负错误码
 __WEAK int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
 {
-    return 0;
+    return ERR_INFLASH_FAILED;
 }
 
 // @brief 写入片内flash数据
-// @return 返回写入的数据长度
+// @return 成功返回写入的数据长度, 失败返回负错误码
 __WEAK int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len)
 {
-    return 0;
+    return ERR_INFLASH_FAILED;
 }
 
 // @brief 擦除片内flash
+// @return 成功返回擦除的数据长度, 失败返回负错误码
 __WEAK int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
-    return 0;
+    return ERR_INFLASH_FAILED;
 }
 
 // @brief 获取擦除单位大小
@@ -77,6 +78,34 @@ void htd_inflash_info_show(void)
     }
 #endif
 }
+
+//////////////////////////////////////////////////////////////////////
+// 将 inflash 注册到 mtd 中
+static int32_t mtd_inflash_ctrl(htd_mtd_cmd_t cmd, void* p_arg, uint32_t arg_len)
+{
+    if (cmd == HTD_MTD_CMD_BASE_ADDR) {
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_inflash_base_addr_get();
+    } else if (cmd == HTD_MTD_CMD_CAPACITY) {
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_inflash_capacity_get();
+    } else if (cmd == HTD_MTD_CMD_ERASE_UNIT) {
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_inflash_erase_unit_get(UINT32_VAL(p_arg));
+    } else if (cmd == HTD_MTD_CMD_PAGE_SIZE) {
+        // internal flash, page size equals erase unit
+        ASSERT(arg_len == sizeof(uint32_t));
+        UINT32_VAL(p_arg) = htd_inflash_erase_unit_get(UINT32_VAL(p_arg));
+    }else if (cmd == HTD_MTD_CMD_SYNC) {
+        return ERR_MTD_SUCCESS;
+    } else {
+        return ERR_MTD_INVALID_PARAM;
+    }
+    return ERR_MTD_SUCCESS;
+}
+HTD_MTD_HANDLE_REGISTER(inflash, htd_inflash_read, htd_inflash_write, htd_inflash_erase, mtd_inflash_ctrl);
+
+
 
 
 //////////////////////////////////////////////////////////////////////

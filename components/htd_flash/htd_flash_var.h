@@ -19,18 +19,20 @@ extern "C" {
 
 // 参数 flash 信息
 typedef struct {
-    uint32_t init_flag;                 // 初始化标志
     uint16_t index;
     uint16_t var_len;                   // 最后参数大小
     uint32_t var_addr;                  // 最后写入的地址
     uint32_t var_waddr;                 // 下次可写地址
-    const flash_config_t* p_cfg;
-    const flash_handle_t* p_flash;
+    flash_handle_t flash;
+    void* lock;
 }flashvar_t;
 
 
-// @brief 初始化参数
-int32_t htd_flashvar_init(flashvar_t* p_var, const flash_config_t* p_cfg);
+// @brief 创建
+flashvar_t* htd_flashvar_create(uint32_t start_addr, uint32_t len);
+// @brief 销毁
+int32_t htd_flashvar_destroy(flashvar_t* p_var);
+
 // @brief 读取变量值, 成功返回读取到的数据长度，失败返回对应的错误码(负值)
 int32_t htd_flashvar_get(flashvar_t* p_var, void* p_buff, uint16_t buff_size);
 // @brief 更新变量值, 成功返回写入的数据长度，失败返回对应的错误码(负值)
