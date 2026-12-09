@@ -8,13 +8,24 @@
 
 static nrf_atomic_flag_t m_flash_busy_flag;
 
+// @brief 获取基础地址
+uint32_t htd_inflash_base_addr_get(void)
+{
+    return 0;
+}
+
+// @brief 获取容量, 返回单位：byte
+uint32_t htd_inflash_capacity_get(void)
+{
+    return NRF_FICR->INFO.FLASH * 1024;
+}
 
 // @brief 获取flash信息，返回总共多少个
 // @param idx 第几块flash，partition_count 获取多少块内存信息
 uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_t partition_count, uint32_t idx)
 {
-    uint32_t saddr = 0;
-    uint32_t size = NRF_FICR->INFO.FLASH * 1024;
+    uint32_t saddr = htd_inflash_base_addr_get();
+    uint32_t size = htd_inflash_capacity_get();
     htd_flash_partition_t* p_start = p_info;
 
     if (idx == 0) {
@@ -31,7 +42,7 @@ uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_t parti
 
 // @brief 读取片内flash数据
 // @return 返回读取到的数据长度
-int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
+int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
 {
     ASSERT((addr & 0x03) == 0);
     ASSERT((buff_len & 0x03) == 0);
@@ -41,7 +52,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
 
 // @brief 写入片内flash数据
 // @return 返回写入的数据长度
-int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len)
+int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len)
 {
     ASSERT((addr & 0x03) == 0);
     ASSERT((buff_len & 0x03) == 0);
@@ -55,7 +66,7 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len)
 }
 
 // @brief 擦除片内flash
-int32_t htd_inflash_erase(uint32_t addr, size_t size)
+int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
     uint32_t page_size = NRF_FICR->CODEPAGESIZE;
     uint32_t page_mask = page_size - 1;

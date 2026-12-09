@@ -131,6 +131,7 @@ void htd_dev_evt_broadcast(htd_dev_evt_t evt, void* p_param, uint32_t param_len)
 #include "htd_dev_hash.h"
 #include "htd_dev_sdio.h"
 #include "htd_dev_usbd.h"
+#include "htd_dev_mtd.h"
 #include "bootuf2.h"
 
 // 外设

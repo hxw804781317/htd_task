@@ -10,12 +10,6 @@
 #define WRITE_ALIGN_LEN         (WRITE_ALIGN_MASK + 1)
 
 
-// @brief 获取Flash总大小，返回单位：byte
-static uint32_t drv_inflash_size_get(void)
-{
-    return FMC_SIZE * 1024;
-}
-
 static void fmc_flags_clear(void)
 {
     /* clear all pending flags */
@@ -24,12 +18,24 @@ static void fmc_flags_clear(void)
     fmc_flag_clear(FMC_FLAG_BANK0_PGERR);
 }
 
+// @brief 获取基础地址
+uint32_t htd_inflash_base_addr_get(void)
+{
+    return FLASH_BASE;
+}
+
+// @brief 获取容量, 返回单位：byte
+uint32_t htd_inflash_capacity_get(void)
+{
+    return FMC_SIZE * 1024;
+}
+
 // @brief 获取flash信息，返回总共多少个内存堆
 // @param idx 第几块flash，partition_count 获取多少块内存信息
 uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_t partition_count, uint32_t idx)
 {
-    uint32_t saddr = FLASH_BASE;
-    uint32_t size = drv_inflash_size_get();
+    uint32_t saddr = htd_inflash_base_addr_get();
+    uint32_t size = htd_inflash_capacity_get();
     htd_flash_partition_t* p_start = p_info;
     uint32_t block_size, erase_unit;
 
@@ -56,7 +62,7 @@ uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_t parti
 
     // 第二块，擦除单位4kb
     erase_unit = 4*1024;
-    block_size = drv_inflash_size_get() - FMC_BANK0_SIZE * 1024;
+    block_size = htd_inflash_capacity_get() - FMC_BANK0_SIZE * 1024;
     if (idx == 0) {
         if (partition_count) {
             p_info->addr = saddr;
@@ -77,21 +83,11 @@ uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_t parti
     return p_info - p_start;
 }
 
-// @brief 判断是否为内部flash块
-bool htd_inflash_bank_is(uint32_t start_addr, uint32_t end_addr)
-{
-    uint32_t flash_end_addr = FLASH_BASE + drv_inflash_size_get();
-    if (end_addr <= FLASH_BASE || start_addr >= flash_end_addr) {
-        return false;
-    }
-    return true;
-}
-
 // @brief 读取片内flash数据
 // @return 返回读取到的数据长度
-int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
+int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
 {
-    uint32_t end_addr = FLASH_BASE + drv_inflash_size_get();
+    uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     if ((addr + buff_len) > end_addr) {
         print_error("read outrange flash size! addr is (0x%p)", (void*)(addr + buff_len));
         return ERR_INFLASH_INVALID_PARAM;
@@ -125,9 +121,9 @@ static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32
 
 // @brief 写入片内flash数据
 // @return 返回写入的数据长度
-int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len)
+int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len)
 {
-    uint32_t end_addr = FLASH_BASE + drv_inflash_size_get();
+    uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     ASSERT(addr + buff_len <= end_addr);
 
     uint32_t total_len = buff_len;
@@ -148,9 +144,9 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len)
 }
 
 // @brief 擦除片内flash
-int32_t htd_inflash_erase(uint32_t addr, size_t size)
+int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
-    uint32_t end_addr = FLASH_BASE + drv_inflash_size_get();
+    uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     if ((addr + size) > end_addr) {
         print_error("ERROR: erase outrange flash size! addr is (0x%p)", (void *)(addr + size));
         return ERR_INFLASH_INVALID_PARAM;
@@ -178,7 +174,7 @@ int32_t htd_inflash_erase(uint32_t addr, size_t size)
 // @brief 获取擦除单位大小
 uint32_t htd_inflash_erase_unit_get(uint32_t addr)
 {
-    if (addr < (FLASH_BASE + FMC_BANK0_SIZE * 1024)) {
+    if (addr < (htd_inflash_base_addr_get() + FMC_BANK0_SIZE * 1024)) {
         return 2*1024;
     }
     return 4*1024;

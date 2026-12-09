@@ -15,28 +15,22 @@ __WEAK uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_
     return 0;
 }
 
-// @brief 判断是否为内部flash块
-__WEAK bool htd_inflash_bank_is(uint32_t start_addr, uint32_t end_addr)
-{
-    return false;
-}
-
 // @brief 读取片内flash数据
 // @return 返回读取到的数据长度
-__WEAK int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len)
+__WEAK int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
 {
     return 0;
 }
 
 // @brief 写入片内flash数据
 // @return 返回写入的数据长度
-__WEAK int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len)
+__WEAK int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len)
 {
     return 0;
 }
 
 // @brief 擦除片内flash
-__WEAK int32_t htd_inflash_erase(uint32_t addr, size_t size)
+__WEAK int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
 {
     return 0;
 }
@@ -47,6 +41,26 @@ __WEAK uint32_t htd_inflash_erase_unit_get(uint32_t addr)
     return 4096;
 }
 
+// @brief 获取基础地址
+__WEAK uint32_t htd_inflash_base_addr_get(void)
+{
+    return 0x8000000;
+}
+
+// @brief 获取容量
+__WEAK uint32_t htd_inflash_capacity_get(void)
+{
+    uint32_t capacity = 0;
+    uint32_t idx = 0;
+    htd_flash_partition_t partition;
+    while (1) {
+        if (htd_inflash_partition_get(&partition, 1, idx++) == 0) {
+            break;
+        }
+        capacity += partition.size;
+    }
+    return capacity;
+}
 
 // @brief 信息显示
 void htd_inflash_info_show(void)

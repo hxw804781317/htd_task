@@ -46,14 +46,18 @@ uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_t parti
 bool htd_inflash_bank_is(uint32_t start_addr, uint32_t end_addr);
 // @brief 读取片内flash数据
 // @return 返回读取到的数据长度
-int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, size_t buff_len);
+int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len);
 // @brief 写入片内flash数据
 // @return 返回写入的数据长度
-int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, size_t buff_len);
+int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len);
 // @brief 擦除片内flash
-int32_t htd_inflash_erase(uint32_t addr, size_t size);
+int32_t htd_inflash_erase(uint32_t addr, uint32_t size);
 // @brief 获取擦除单位大小
 uint32_t htd_inflash_erase_unit_get(uint32_t addr);
+// @brief 获取基础地址
+uint32_t htd_inflash_base_addr_get(void);
+// @brief 获取容量
+uint32_t htd_inflash_capacity_get(void);
 // @brief 信息显示
 void htd_inflash_info_show(void);
 
