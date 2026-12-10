@@ -314,24 +314,16 @@ bool bootloader_config_init(void)
         return true;
     }
 
-    uint32_t erase_unit;
     uint32_t start_addr = HTD_BOOTLOADER_CONFIG_ADDR;
     uint32_t end_addr = HTD_BOOTLOADER_CONFIG_ADDR + HTD_BOOTLOADER_CONFIG_SIZE;
-    const bootloader_flash_handle_t* p_flash;
-    if (start_addr == 0xffffffff) {
-        end_addr = HTD_BOOTLOADER_ADDR + HTD_BOOTLOADER_SIZE;
-        p_flash = bootloader_flash_handle_get(end_addr-1);
-        erase_unit = bootloader_flash_erase_unit_get(p_flash, end_addr-1);
-        start_addr = end_addr - erase_unit * 2;
-    } else {
-        p_flash = bootloader_flash_handle_get(start_addr);
-        erase_unit = bootloader_flash_erase_unit_get(p_flash, start_addr);
-    }
+    bootloader_config_addr_info_get(&start_addr, &end_addr);
+    const bootloader_flash_handle_t* p_flash = bootloader_flash_handle_get(start_addr);
+    uint32_t erase_unit = bootloader_flash_erase_unit_get(p_flash, start_addr);
     
     // 擦除地址必须一致
-    uint32_t offset = erase_unit;
-    while (start_addr + offset < end_addr) {
-        if (erase_unit != bootloader_flash_erase_unit_get(p_flash, start_addr+offset)) {
+    uint32_t offset = start_addr + erase_unit;
+    while (offset < end_addr) {
+        if (erase_unit != bootloader_flash_erase_unit_get(p_flash, offset)) {
             print_error("config erase unit must be consistent.");
             ASSERT(0);
         }

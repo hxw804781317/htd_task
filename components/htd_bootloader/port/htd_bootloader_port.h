@@ -8,6 +8,7 @@
 #include <stdbool.h>
 
 #include "htd_task.h"
+#include "htd_device.h"
 #include "htd_bootloader_key.h"
 
 #ifdef __cplusplus
@@ -51,35 +52,34 @@ extern "C" {
 #endif
 
 // bootloader 程序地址和大小
-#ifndef HTD_PARTITION_ENABLE
-    #ifndef HTD_BOOTLOADER_ADDR
-        #define HTD_BOOTLOADER_ADDR             0x8000000
-    #endif
-    #ifndef HTD_BOOTLOADER_SIZE
-        #define HTD_BOOTLOADER_SIZE             0x8000
-    #endif
-    // 配置信息地址和大小(至少两个擦除单位)
-    #ifndef HTD_BOOTLOADER_CONFIG_ADDR
-        #define HTD_BOOTLOADER_CONFIG_ADDR      0x8008000
-    #endif
-    #ifndef HTD_BOOTLOADER_CONFIG_SIZE
-        #define HTD_BOOTLOADER_CONFIG_SIZE      0x8000
-    #endif
-    // 主程序区地址和大小
-    #ifndef HTD_BOOTLOADER_BANKA_ADDR
-        #define HTD_BOOTLOADER_BANKA_ADDR       0x8010000
-    #endif
-    #ifndef HTD_BOOTLOADER_BANKA_SIZE
-        #define HTD_BOOTLOADER_BANKA_SIZE       0x20000
-    #endif
-    // 备份区地址和大小
-    #ifndef HTD_BOOTLOADER_BANKB_ADDR
-        #define HTD_BOOTLOADER_BANKB_ADDR       0x8030000
-    #endif
-    #ifndef HTD_BOOTLOADER_BANKB_SIZE
-        #define HTD_BOOTLOADER_BANKB_SIZE       0x20000
-    #endif
+#ifndef HTD_BOOTLOADER_ADDR
+    #define HTD_BOOTLOADER_ADDR             0x8000000
 #endif
+#ifndef HTD_BOOTLOADER_SIZE
+    #define HTD_BOOTLOADER_SIZE             0x8000
+#endif
+// 配置信息地址和大小(至少两个擦除单位)
+#ifndef HTD_BOOTLOADER_CONFIG_ADDR
+    #define HTD_BOOTLOADER_CONFIG_ADDR      0x8008000
+#endif
+#ifndef HTD_BOOTLOADER_CONFIG_SIZE
+    #define HTD_BOOTLOADER_CONFIG_SIZE      0x8000
+#endif
+// 主程序区地址和大小
+#ifndef HTD_BOOTLOADER_BANKA_ADDR
+    #define HTD_BOOTLOADER_BANKA_ADDR       0x8010000
+#endif
+#ifndef HTD_BOOTLOADER_BANKA_SIZE
+    #define HTD_BOOTLOADER_BANKA_SIZE       0x20000
+#endif
+// 备份区地址和大小
+#ifndef HTD_BOOTLOADER_BANKB_ADDR
+    #define HTD_BOOTLOADER_BANKB_ADDR       0x8030000
+#endif
+#ifndef HTD_BOOTLOADER_BANKB_SIZE
+    #define HTD_BOOTLOADER_BANKB_SIZE       0x20000
+#endif
+
 
 // 每次拷贝数据的单位，必须为bankA和bankB擦除大小的公约数
 #ifndef HTD_BOOTLOADER_OVERWRITE_UNIT
@@ -186,12 +186,13 @@ uint32_t bootloader_start_ms_get(void);
 
 
 //////////////////////////////////////////////////////////////////////
-typedef struct {
+/*typedef struct {
     int32_t (*read_handle)(uint32_t addr, uint8_t* p_data, uint32_t data_len);
     int32_t (*write_handle)(uint32_t addr, const uint8_t* p_data, uint32_t data_len);
     int32_t (*erase_handle)(uint32_t addr, size_t size);
     uint32_t (*erase_unit_get_handle)(uint32_t addr);
-}bootloader_flash_handle_t;
+}bootloader_flash_handle_t; */
+typedef htd_mtd_handle_t bootloader_flash_handle_t;
 // @brief 获取flash操作句柄
 const bootloader_flash_handle_t* bootloader_flash_handle_get(uint32_t addr);
 
@@ -204,6 +205,15 @@ int32_t bootloader_flash_write(const bootloader_flash_handle_t* p_flash, uint32_
 int32_t bootloader_flash_erase(const bootloader_flash_handle_t* p_flash, uint32_t addr, uint32_t size);
 // @brief 获取擦除单位
 uint32_t bootloader_flash_erase_unit_get(const bootloader_flash_handle_t* p_flash, uint32_t addr);
+
+
+
+// @brief 获取配置分区地址
+bool bootloader_config_addr_info_get(uint32_t* start_addr, uint32_t *end_addr);
+// @brief 获取程序地址
+bool bootloader_bankA_addr_get(uint32_t* start_addr, uint32_t *size);
+// @brief 获取程序升级区地址
+bool bootloader_bankB_addr_get(uint32_t* start_addr, uint32_t *size);
 
 
 

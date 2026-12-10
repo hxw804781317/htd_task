@@ -22,11 +22,18 @@ static uint32_t copy_onepage_b2a(bootloader_object_t* p_object)
     // B->A, A为写入，地址往前
     uint32_t addrB_end = p_object->p_env->bankB_addr + p_object->fwB_size;
     uint32_t data_len = sizeof(p_object->swap_data);
+    
+	// erase the target page once: erasing inside the loop would drop the bytes
+    // written by the previous chunk, and the erase result has to be checked here
+    // because a silent failure would leave programmed bytes under the AND write
+    int32_t erase_ret = bootloader_flash_erase(p_object->p_flash_fwA, p_object->addrB_dst, len);
+    ASSERT(erase_ret == 0);
+    (void)erase_ret;
+	
     while (total_len) {
         if (total_len < data_len) {
             data_len = total_len;
         }
-        bootloader_flash_erase(p_object->p_flash_fwA, p_object->addrB_dst, 1);
         if (p_object->addrB_src < addrB_end) {
             // 有数据需要读取
             bootloader_flash_read(p_object->p_flash_fwB, p_object->addrB_src, p_object->swap_data, data_len);
@@ -43,7 +50,7 @@ static uint32_t copy_onepage_b2a(bootloader_object_t* p_object)
 void bootloader_overwrite(bootloader_object_t* p_object)
 {
     bootloader_state_t state = bootloader_config_state_get();
-    if (state != BOOT_STATE_SWAP && state != BOOT_STATE_DOWNLOAD_FINISH) {
+    if (state != BOOTLOADER_STATE_SWAP && state != BOOTLOADER_STATE_DOWNLOAD_FINISH) {
         return;
     }
     
@@ -55,7 +62,7 @@ void bootloader_overwrite(bootloader_object_t* p_object)
     
     // 进度恢复
     uint32_t offset = bootloader_config_offset_get();
-    if (state == BOOT_STATE_SWAP) {
+    if (state == BOOTLOADER_STATE_SWAP) {
         p_object->addrB_src += offset;
         p_object->addrB_dst += offset;
         print_debug("addrB=0x%08x, addrB_dst=0x%08x", p_object->addrB_src, p_object->addrB_dst);
@@ -71,10 +78,10 @@ void bootloader_overwrite(bootloader_object_t* p_object)
             break;
         }
         offset += buff_len;
-        bootloader_config_offset_state_set(offset, BOOT_STATE_SWAP);
+        bootloader_config_offset_state_set(offset, BOOTLOADER_STATE_SWAP);
         swap_size -= buff_len;
     }
-    bootloader_config_offset_state_set(0, BOOT_STATE_SWAP_FINISH);
+    bootloader_config_offset_state_set(0, BOOTLOADER_STATE_SWAP_FINISH);
 }
 
 #endif /*defined(HTD_BOOTLOADER_OVERWRITE_COPY)*/

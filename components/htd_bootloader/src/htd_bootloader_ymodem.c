@@ -75,31 +75,31 @@ static int32_t ymodem_handshake(ymodem_ctx_t* p_ctx, uint32_t timeout_ms)
     } else if (cmd == YMODEM_CMD_STX) {
         data_sz = YMODEM_STX_PKG_LEN - 1;
     } else {
-        return YMODEM_ERR_TIMEOUT;
+        return ERR_YMODEM_TIMEOUT;
     }
 
     // 读取数据
     uint32_t recv_len = ymodem_data_read(p_ctx, p_ctx->recv_data, data_sz);
     if (recv_len != data_sz) {
         print_error("data size error.");
-        return YMODEM_ERR_DATA_SIZE;
+        return ERR_YMODEM_DATA_SIZE;
     }
     // 首包：数据检查, 包头和包头反码
     if (p_ctx->recv_data[0] != 0 || p_ctx->recv_data[1] != 0xFF) {
         print_error("seq error. %02x,%02x", p_ctx->recv_data[0], p_ctx->recv_data[1]);
-        return YMODEM_ERR_SEQ;
+        return ERR_YMODEM_SEQ;
     }
     uint16_t recv_crc = (uint16_t)(p_ctx->recv_data[data_sz-2] << 8) | p_ctx->recv_data[data_sz-1];
     if (recv_crc != htd_ymodem_crc16(&p_ctx->recv_data[2], data_sz-4)) {
         print_error("handshake crc error. 0x%04x, data_sz=%d", recv_crc, data_sz);
-        return YMODEM_ERR_CRC;
+        return ERR_YMODEM_CRC;
     }
 
     // 通知应用
     if (p_ctx->evt_notify_handle) {
         print_debug("seq: 0x%02x", p_ctx->recv_data[0]);
         if (p_ctx->evt_notify_handle(YMODEM_EVT_START, &p_ctx->recv_data[2], data_sz-4) != 0) {
-            return YMODEM_ERR_CANCEL;
+            return ERR_YMODEM_CANCEL;
         }
     }
     ymodem_write_byte(p_ctx, YMODEM_CMD_ACK);
@@ -107,7 +107,7 @@ static int32_t ymodem_handshake(ymodem_ctx_t* p_ctx, uint32_t timeout_ms)
     // 发送请求文件指令
     p_ctx->state = YMODEM_STATE_LINK;
     ymodem_write_byte(p_ctx, YMODEM_CMD_C);
-    return YMODEM_ERR_OK;
+    return ERR_YMODEM_OK;
 }
 
 // @brief 请求数据内容
@@ -118,12 +118,12 @@ static int32_t ymodem_request_data(ymodem_ctx_t *p_ctx, uint32_t data_sz, ymodem
     uint32_t recv_len = ymodem_data_read(p_ctx, p_ctx->recv_data, recv_size);
     if (recv_len != recv_size) {
         print_error("data size error.");
-        return YMODEM_ERR_DATA_SIZE;
+        return ERR_YMODEM_DATA_SIZE;
     }
 
     if (p_ctx->state == YMODEM_STATE_LINK) {
         if (p_ctx->recv_data[0] == 0x00) {
-            return YMODEM_ERR_OK;
+            return ERR_YMODEM_OK;
         }
     }
     p_ctx->state = YMODEM_STATE_TRANSLATE;
@@ -131,12 +131,12 @@ static int32_t ymodem_request_data(ymodem_ctx_t *p_ctx, uint32_t data_sz, ymodem
     // 检查数据
     if ((p_ctx->recv_data[0] + p_ctx->recv_data[1]) != 0xFF) {
         print_error("seq error. %02x,%02x", p_ctx->recv_data[0], p_ctx->recv_data[1]);
-        return YMODEM_ERR_SEQ;
+        return ERR_YMODEM_SEQ;
     }
     uint16_t recv_crc = (uint16_t)(p_ctx->recv_data[recv_size-2] << 8) | p_ctx->recv_data[recv_size-1];
     if (recv_crc != htd_ymodem_crc16(&p_ctx->recv_data[2], data_sz)) {
         print_error("crc error.");
-        return YMODEM_ERR_CRC;
+        return ERR_YMODEM_CRC;
     }
     // 通告接收到数据
     if (p_ctx->evt_notify_handle) {
@@ -149,7 +149,7 @@ static int32_t ymodem_request_data(ymodem_ctx_t *p_ctx, uint32_t data_sz, ymodem
     } else {
         *cmd = YMODEM_CMD_ACK;
     }
-    return YMODEM_ERR_OK;
+    return ERR_YMODEM_OK;
 }
 
 // @brief 传输数据
@@ -159,18 +159,18 @@ static int32_t ymodem_cmd_translate(ymodem_ctx_t *p_ctx, uint32_t timeout_ms)
     ymodem_cmd_t cmd = ymodem_cmd_read(p_ctx, timeout_ms);
     if (cmd == YMODEM_CMD_EOT) {            // 传输结束
         p_ctx->state = YMODEM_STATE_FINISHING;
-        return YMODEM_ERR_OK;
+        return ERR_YMODEM_OK;
     } else if (cmd == YMODEM_CMD_SOH) {     // 
         data_sz = 128;
     } else if (cmd == YMODEM_CMD_STX) {     // 
         data_sz = 1024;
     } else {
         print_error("cmd error.");
-        return YMODEM_ERR_CMD;           // 
+        return ERR_YMODEM_CMD;           // 
     }
     
     int32_t err = ymodem_request_data(p_ctx, data_sz, &cmd);
-    if (err != YMODEM_ERR_OK) {
+    if (err != ERR_YMODEM_OK) {
         return err;
     }
     if (cmd == YMODEM_CMD_CAN) {
@@ -180,7 +180,7 @@ static int32_t ymodem_cmd_translate(ymodem_ctx_t *p_ctx, uint32_t timeout_ms)
         }
         print_warning("cancel.");
         p_ctx->state = YMODEM_STATE_NONE;
-        return YMODEM_ERR_CANCEL;
+        return ERR_YMODEM_CANCEL;
     }
     
     ymodem_write_byte(p_ctx, YMODEM_CMD_ACK);
@@ -195,7 +195,7 @@ static int32_t ymodem_cmd_finishing(ymodem_ctx_t *p_ctx, uint32_t timeout_ms)
     ymodem_cmd_t cmd = ymodem_cmd_read(p_ctx, timeout_ms);
     if (cmd != YMODEM_CMD_EOT) {
         print_error("cmd error. cmd=0x%02x", cmd);
-        return YMODEM_ERR_CMD;
+        return ERR_YMODEM_CMD;
     }
     ymodem_write_byte(p_ctx, YMODEM_CMD_ACK);
 
@@ -205,41 +205,41 @@ static int32_t ymodem_cmd_finishing(ymodem_ctx_t *p_ctx, uint32_t timeout_ms)
     cmd = ymodem_cmd_read(p_ctx, timeout_ms);
     if (cmd != YMODEM_CMD_SOH) {
         print_error("cmd error. cmd=0x%02x", cmd);
-        return YMODEM_ERR_CMD;
+        return ERR_YMODEM_CMD;
     }
     
     data_sz = YMODEM_SOH_PKG_LEN - 1;
     uint32_t recv_len = ymodem_data_read(p_ctx, p_ctx->recv_data, data_sz);
     if (recv_len != data_sz) {
         print_error("data size error. %d->%d", data_sz, recv_len);
-        return YMODEM_ERR_DATA_SIZE;
+        return ERR_YMODEM_DATA_SIZE;
     }
     // 检查数据
     if (p_ctx->recv_data[0] != 0 || p_ctx->recv_data[1] != 0xFF) {
         print_error("seq error. 0x%02x, 0x%02x", p_ctx->recv_data[0], p_ctx->recv_data[1]);
-        return YMODEM_ERR_SEQ;
+        return ERR_YMODEM_SEQ;
     }
     uint16_t recv_crc = (uint16_t)(p_ctx->recv_data[data_sz-2] << 8) | p_ctx->recv_data[data_sz-1];
     if (recv_crc != htd_ymodem_crc16(&p_ctx->recv_data[2], data_sz-4)) {
         print_error("crc error.");
-        return YMODEM_ERR_CRC;
+        return ERR_YMODEM_CRC;
     }
     // 传送下一个文件, 此时为起始帧
     if (p_ctx->recv_data[2] != 0) {
         if (p_ctx->evt_notify_handle) {
             print_debug("seq: 0x%02x", p_ctx->recv_data[0]);
             if (p_ctx->evt_notify_handle(YMODEM_EVT_START, &p_ctx->recv_data[2], data_sz-4) != 0) {
-                return YMODEM_ERR_CANCEL;
+                return ERR_YMODEM_CANCEL;
             }
         } 
         p_ctx->state = YMODEM_STATE_TRANSLATE;
-        return YMODEM_ERR_OK;
+        return ERR_YMODEM_OK;
     }
     
     p_ctx->state = YMODEM_STATE_NONE; 
     // 发送 ACK，回话结束
     ymodem_write_byte(p_ctx, YMODEM_CMD_ACK);
-    return YMODEM_ERR_OK;
+    return ERR_YMODEM_OK;
 }
 
 // @brief 创建一个 Ymodem
@@ -261,20 +261,20 @@ bool htd_ymodem_process(ymodem_ctx_t* p_ctx, uint32_t timeout_ms)
     int32_t err_code;
     if (p_ctx->state == YMODEM_STATE_NONE) {
         err_code = ymodem_handshake(p_ctx, timeout_ms);
-        if (err_code == YMODEM_ERR_TIMEOUT || err_code == YMODEM_ERR_OK) {
+        if (err_code == ERR_YMODEM_TIMEOUT || err_code == ERR_YMODEM_OK) {
             return true;
         }
         ymodem_rx_flush(p_ctx);
         return false;
         
     } else if (p_ctx->state == YMODEM_STATE_LINK || p_ctx->state == YMODEM_STATE_TRANSLATE) {
-        if (YMODEM_ERR_OK != ymodem_cmd_translate(p_ctx, timeout_ms)) {
+        if (ERR_YMODEM_OK != ymodem_cmd_translate(p_ctx, timeout_ms)) {
             ymodem_rx_flush(p_ctx);
             return false;
         }
         
     } else if (p_ctx->state == YMODEM_STATE_FINISHING) {
-        if (YMODEM_ERR_OK != ymodem_cmd_finishing(p_ctx, timeout_ms)) {
+        if (ERR_YMODEM_OK != ymodem_cmd_finishing(p_ctx, timeout_ms)) {
             print_error("finishing failed.");
             p_ctx->state = YMODEM_STATE_NONE;
             ymodem_rx_flush(p_ctx);

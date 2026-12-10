@@ -10,15 +10,34 @@
 //////////////////////////////////////////////////////////////////////
 static const uint8_t m_bootloader_public_key[] = HTD_BOOTLOADER_SECP256R1_PUBLIC_KEY;
 static bootloader_env_t m_bootloader_env_info = {
+    .init_flag = 0,
     .bankA_addr = HTD_BOOTLOADER_BANKA_ADDR,
     .bankA_size = HTD_BOOTLOADER_BANKA_SIZE,
     .bankB_addr = HTD_BOOTLOADER_BANKB_ADDR,
     .bankB_size = HTD_BOOTLOADER_BANKB_SIZE,
 };
 
+// @brief 初始化环境
+static void htd_bootloader_env_init(void)
+{
+    if (m_bootloader_env_info.init_flag == 0) {
+        uint32_t start_addr, size;
+        if (bootloader_bankA_addr_get(&start_addr, &size)) {
+            m_bootloader_env_info.bankA_addr = start_addr;
+            m_bootloader_env_info.bankA_size = size;
+        }
+        if (bootloader_bankB_addr_get(&start_addr, &size)) {
+            m_bootloader_env_info.bankB_addr = start_addr;
+            m_bootloader_env_info.bankB_size = size;
+        }
+        m_bootloader_env_info.init_flag = 0x3344A55A;
+    }
+}
+
 // @brief 获取环境信息
 bootloader_env_t* htd_bootloader_env_info_get(void)
 {
+    htd_bootloader_env_init();
     return &m_bootloader_env_info;
 }
 
@@ -121,11 +140,16 @@ static bootloader_object_t* bootloader_object_create(void)
 }
 
 // @brief 固件验证
-static bool bootloader_image_fw_verify(bootloader_object_t* p_object, bootloader_header_t* p_hdr, const bootloader_flash_handle_t* p_flash, uint32_t image_addr)
+static bool bootloader_image_fw_verify(bootloader_object_t* p_object, bootloader_header_t* p_hdr, const bootloader_flash_handle_t* p_flash, uint32_t image_addr, uint32_t image_size)
 {
+    uint32_t verify_skip = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(p_hdr->verify_code);
+    if (p_hdr->fw_size < sizeof(bootloader_header_t) || p_hdr->fw_size > image_size) {
+        print_error("fw_size out of range. fw_size=%u, image_size=%u", p_hdr->fw_size, image_size);
+        return false;
+    }
     // 计算哈希值
-    uint32_t payload_addr = image_addr + (HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(p_hdr->verify_code));
-    uint32_t payload_len = p_hdr->fw_size - (HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(p_hdr->verify_code));
+    uint32_t payload_addr = image_addr + verify_skip;
+    uint32_t payload_len = p_hdr->fw_size - verify_skip;
     print_debug("image_addr=0x%08x, payload=0x%08x, payload_len=0x%08x, fw_size=%u", image_addr, payload_addr, payload_len, p_hdr->fw_size);
 
     uint32_t read_len;
@@ -154,7 +178,7 @@ static uint32_t bootloader_slotB_find_download_addr(bootloader_object_t *p_objec
     bootloader_header_t image_hdr;
     bootloader_env_t* p_env = p_object->p_env;
     htd_memset(&image_hdr, 0xff, sizeof(bootloader_header_t));
-    if (bootloader_config_update_type_get() == BOOT_UPDATE_TYPE_FULL) {
+    if (bootloader_config_update_type_get() == BOOTLOADER_UPDATE_TYPE_FULL) {
         bootloader_flash_read(p_object->p_flash_fwB, p_env->bankB_addr + p_object->fwB_offset, (uint8_t*)&image_hdr, sizeof(bootloader_header_t));
         if (image_hdr.magic == HTD_BOOTLOADER_MAGIC) {
             return p_env->bankB_addr + p_object->fwB_offset;
@@ -189,7 +213,7 @@ static bool bootloader_slotA_image_check(bootloader_object_t *p_object)
     }
     
     // 固件验证
-    if (!bootloader_image_fw_verify(p_object, &image_hdr, p_object->p_flash_fwA, p_env->bankA_addr)) {
+    if (!bootloader_image_fw_verify(p_object, &image_hdr, p_object->p_flash_fwA, p_env->bankA_addr, p_env->bankA_size)) {
         print_error("imageA verify failed. bankA_addr=0x%08x", p_env->bankA_addr);
         return false;
     }
@@ -214,10 +238,17 @@ static bool bootloader_slotB_image_check(bootloader_object_t *p_object)
     if (image_hdr.magic != HTD_BOOTLOADER_MAGIC || image_hdr.fw_size > p_env->bankB_size) {
         return false;
     }
+    // the image also has to fit behind the download address, otherwise the swap
+    // writes past the end of bank B
+    if ((image_hdr.fw_size + (p_object->fwB_download_addr - p_env->bankB_addr)) > p_env->bankB_size) {
+        print_error("image does not fit bank B. fw_size=%u, download=0x%08x", image_hdr.fw_size, p_object->fwB_download_addr);
+        return false;
+    }
     print_debug("fw download addr: 0x%08x", p_object->fwB_download_addr);
     
     // 固件验证
-    if (!bootloader_image_fw_verify(p_object, &image_hdr, p_object->p_flash_fwB, p_object->fwB_download_addr)) {
+    if (!bootloader_image_fw_verify(p_object, &image_hdr, p_object->p_flash_fwB, p_object->fwB_download_addr,
+                                    p_env->bankB_size - (p_object->fwB_download_addr - p_env->bankB_addr))) {
         print_error("image verify failed. fwb_download_addr=0x%08x", p_object->fwB_download_addr);
         return false;
     }
@@ -272,7 +303,7 @@ bool bootloader_image_info_reset_in_rollback(bootloader_object_t *p_object)
         return false;
     }
     // 固件验证
-    if (!bootloader_image_fw_verify(p_object, &image_hdr, p_object->p_flash_fwB, p_env->bankB_addr)) {
+    if (!bootloader_image_fw_verify(p_object, &image_hdr, p_object->p_flash_fwB, p_env->bankB_addr, p_env->bankB_size)) {
         print_error("image verify failed. bankB_addr=0x%08x", p_env->bankB_addr);
         return false;
     }
@@ -296,21 +327,21 @@ static void bootloader_image_download_finish_opt(bootloader_object_t *p_object)
     
     // 全量升级
     bootloader_update_type_t update_type = bootloader_config_update_type_get();
-    if (update_type == BOOT_UPDATE_TYPE_FULL) {
+    if (update_type == BOOTLOADER_UPDATE_TYPE_FULL) {
         bootloader_overwrite(p_object);
         return;
     } 
 
     // 压缩升级
 #if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ) || defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ)
-    if (update_type == BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ ||
-        update_type == BOOT_UPDATE_TYPE_COMPRESS_FASTLZ) {
+    if (update_type == BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ ||
+        update_type == BOOTLOADER_UPDATE_TYPE_COMPRESS_FASTLZ) {
         // 解压
-        bootloader_config_offset_state_set(0, BOOT_STATE_DECOMPRESS); 
+        bootloader_config_offset_state_set(0, BOOTLOADER_STATE_DECOMPRESS); 
         bootloader_decompress(p_object);
         // 交换
-        bootloader_config_update_type_set(BOOT_UPDATE_TYPE_FULL);
-        bootloader_config_offset_state_set(0, BOOT_STATE_DOWNLOAD_FINISH); 
+        bootloader_config_update_type_set(BOOTLOADER_UPDATE_TYPE_FULL);
+        bootloader_config_offset_state_set(0, BOOTLOADER_STATE_DOWNLOAD_FINISH); 
         if (bootloader_slotB_image_check(p_object)) {
             bootloader_overwrite(p_object);
         } else {
@@ -320,7 +351,7 @@ static void bootloader_image_download_finish_opt(bootloader_object_t *p_object)
     } 
 #endif 
 
-    bootloader_config_offset_state_set(0, BOOT_STATE_IMAGE_OK);
+    bootloader_config_offset_state_set(0, BOOTLOADER_STATE_IMAGE_OK);
     return;
 }
 
@@ -336,24 +367,24 @@ bool htd_bootloader_process(uint32_t* program_addr)
     bootloader_state_t bootloader_state = bootloader_config_state_get();
     print_warning("bootloader_state=%d", bootloader_state);
     switch (bootloader_state) {
-        case BOOT_STATE_DOWNLOAD_FINISH: {
+        case BOOTLOADER_STATE_DOWNLOAD_FINISH: {
             ret = true;
             bootloader_image_download_finish_opt(p_object);
             break;
         }
-        case BOOT_STATE_DECOMPRESS: {
+        case BOOTLOADER_STATE_DECOMPRESS: {
             // 继续解压
             if (bootloader_decompress(p_object)) {
                 // 处理交换覆盖
-                bootloader_config_update_type_set(BOOT_UPDATE_TYPE_FULL);
-                bootloader_config_offset_state_set(0, BOOT_STATE_DOWNLOAD_FINISH); 
+                bootloader_config_update_type_set(BOOTLOADER_UPDATE_TYPE_FULL);
+                bootloader_config_offset_state_set(0, BOOTLOADER_STATE_DOWNLOAD_FINISH); 
                 bootloader_image_download_finish_opt(p_object);
                 ret = true;
             }
             break;
         }
-        case BOOT_STATE_SWAP:
-        case BOOT_STATE_SWAP_A2B: {
+        case BOOTLOADER_STATE_SWAP:
+        case BOOTLOADER_STATE_SWAP_A2B: {
             // 提取 A/B 两区固件信息
             if (bootloader_image_info_reset_in_swap(p_object)) {
                 // 继续交换
@@ -363,7 +394,7 @@ bool htd_bootloader_process(uint32_t* program_addr)
             break;
         }
     #if defined(HTD_BOOTLOADER_OVERWRITE_SWAP)
-        case BOOT_STATE_ROLLBACK: {
+        case BOOTLOADER_STATE_ROLLBACK: {
             // 提取 A/B 两区固件信息
             if (bootloader_image_info_reset_in_rollback(p_object)) {
                 // 继续回滚
@@ -372,7 +403,7 @@ bool htd_bootloader_process(uint32_t* program_addr)
             }
             break;
         }
-        case BOOT_STATE_IMAGE_ERROR: {
+        case BOOTLOADER_STATE_IMAGE_ERROR: {
             // 应用层没有重置为 OK，说明新的固件有问题
             if (bootloader_config_offset_get() > 5) {
                 // 提取 A/B 两区固件信息
@@ -404,9 +435,9 @@ bool htd_bootloader_process(uint32_t* program_addr)
             // 写入固件错误标记，程序运行起来后，写入 OK 标记
             if (is_verify) {
             #if defined(HTD_BOOTLOADER_OVERWRITE_SWAP)
-                bootloader_state = (bootloader_config_state_get() == BOOT_STATE_ROLLBACK_FINISH) ? BOOT_STATE_IMAGE_OK : BOOT_STATE_IMAGE_ERROR;
+                bootloader_state = (bootloader_config_state_get() == BOOTLOADER_STATE_ROLLBACK_FINISH) ? BOOTLOADER_STATE_IMAGE_OK : BOOTLOADER_STATE_IMAGE_ERROR;
             #else
-                bootloader_state = BOOT_STATE_IMAGE_OK;
+                bootloader_state = BOOTLOADER_STATE_IMAGE_OK;
             #endif
                 bootloader_config_offset_state_set(bootloader_config_offset_get() + 1, bootloader_state);
             }
@@ -495,7 +526,7 @@ static int32_t ymodem_evt_notify(ymodem_evt_t evt, const uint8_t* p_param, uint3
             // 写到A区
             m_download_addr = p_env->bankA_addr;
             m_ymodem_flash = bootloader_flash_handle_get(m_download_addr);
-            m_ymodem_ctx->update_type = BOOT_UPDATE_TYPE_NONE;
+            m_ymodem_ctx->update_type = BOOTLOADER_UPDATE_TYPE_NONE;
             return 0;
         } 
     #endif 
@@ -508,7 +539,7 @@ static int32_t ymodem_evt_notify(ymodem_evt_t evt, const uint8_t* p_param, uint3
             m_download_addr = htd_bootloader_full_download_addr_get();
             print_warning("ota. m_download_addr=0x%08x", m_download_addr);
             m_ymodem_flash = bootloader_flash_handle_get(m_download_addr);
-            m_ymodem_ctx->update_type = BOOT_UPDATE_TYPE_FULL;
+            m_ymodem_ctx->update_type = BOOTLOADER_UPDATE_TYPE_FULL;
             return 0;
         }
         // 压缩升级，flz
@@ -519,7 +550,7 @@ static int32_t ymodem_evt_notify(ymodem_evt_t evt, const uint8_t* p_param, uint3
             m_download_addr = htd_bootloader_lz_download_addr_get(filesize);
             print_warning("ota flz. m_download_addr=0x%08x", m_download_addr);
             m_ymodem_flash = bootloader_flash_handle_get(m_download_addr);
-            m_ymodem_ctx->update_type = BOOT_UPDATE_TYPE_COMPRESS_FASTLZ;
+            m_ymodem_ctx->update_type = BOOTLOADER_UPDATE_TYPE_COMPRESS_FASTLZ;
             return 0;
         }
         // 压缩升级，qlz
@@ -530,7 +561,7 @@ static int32_t ymodem_evt_notify(ymodem_evt_t evt, const uint8_t* p_param, uint3
             m_download_addr = htd_bootloader_lz_download_addr_get(filesize);
             print_warning("ota qlz. m_download_addr=0x%08x", m_download_addr);
             m_ymodem_flash = bootloader_flash_handle_get(m_download_addr);
-            m_ymodem_ctx->update_type = BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ;
+            m_ymodem_ctx->update_type = BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ;
             return 0;
         }
         return -1;
@@ -570,8 +601,8 @@ uint32_t htd_bootloader_download_process(void)
         }
         ret = 2;
     } else {
-        if (m_ymodem_ctx->update_type != BOOT_UPDATE_TYPE_NONE) {
-            bootloader_state_update_in_application(m_ymodem_ctx->update_type, BOOT_STATE_DOWNLOAD_FINISH);
+        if (m_ymodem_ctx->update_type != BOOTLOADER_UPDATE_TYPE_NONE) {
+            bootloader_state_update_in_application(m_ymodem_ctx->update_type, BOOTLOADER_STATE_DOWNLOAD_FINISH);
         }
     }
     
@@ -686,20 +717,20 @@ void htd_bootloader_fw_compress_make(bootloader_update_type_t update_type)
     htd_memset(p_fw_data, 'A', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(bootloader_firmware_header_t));
-    fw_head->bootloader_hdr.magic = HTD_BOOTLOADER_MAGIC;
-    fw_head->bootloader_hdr.fw_hdr_size = sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
-    fw_head->bootloader_hdr.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.ver_major = 1;
+    fw_head->head.magic = HTD_BOOTLOADER_MAGIC;
+    fw_head->head.fw_hdr_size = sizeof(bootloader_firmware_header_t);
+    fw_head->head.update_type = BOOTLOADER_UPDATE_TYPE_FULL;
+    fw_head->head.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
+    fw_head->head.ver_major = 1;
     // 计算固件 sha256
     uint8_t sha256_data[32];
     void* p_ctx = bootloader_sha256_create();
-    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->bootloader_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->head.verify_code);
     bootloader_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(bootloader_firmware_header_t) - temp);
     bootloader_sha256_update(p_ctx, p_fw_data, fw_size);
     bootloader_sha256_final(p_ctx, sha256_data);
     // 填写签名验证码
-    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->bootloader_hdr.verify_code);
+    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->head.verify_code);
     // 写入
     bootloader_flash_erase(p_flash, p_env->bankA_addr, fw_size+4096);
     bootloader_flash_write(p_flash, p_env->bankA_addr, (uint8_t*)fw_head, sizeof(bootloader_firmware_header_t)+fw_size);
@@ -716,37 +747,37 @@ void htd_bootloader_fw_compress_make(bootloader_update_type_t update_type)
     htd_memset(p_fw_data, 'B', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(bootloader_firmware_header_t));
-    fw_head->bootloader_hdr.magic = HTD_BOOTLOADER_MAGIC;
-    fw_head->bootloader_hdr.fw_hdr_size = sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
-    fw_head->bootloader_hdr.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.ver_major = 2;
+    fw_head->head.magic = HTD_BOOTLOADER_MAGIC;
+    fw_head->head.fw_hdr_size = sizeof(bootloader_firmware_header_t);
+    fw_head->head.update_type = BOOTLOADER_UPDATE_TYPE_FULL;
+    fw_head->head.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
+    fw_head->head.ver_major = 2;
     // 计算固件 sha256
     p_ctx = bootloader_sha256_create();
-    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->bootloader_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->head.verify_code);
     bootloader_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(bootloader_firmware_header_t) - temp);
     bootloader_sha256_update(p_ctx, p_fw_data, fw_size);
     bootloader_sha256_final(p_ctx, sha256_data);
     // 填写签名验证码
-    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->bootloader_hdr.verify_code);
+    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->head.verify_code);
     
     // 压缩
     uint32_t compress_data_len = 0;
     uint8_t* p_compress_data;
-    if (update_type == BOOT_UPDATE_TYPE_COMPRESS_FASTLZ) {
+    if (update_type == BOOTLOADER_UPDATE_TYPE_COMPRESS_FASTLZ) {
         p_compress_data = bootloader_compress_fastlz((uint8_t*)fw_head, sizeof(bootloader_firmware_header_t)+fw_size, &compress_data_len);
     } else {
-        update_type = BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ;
+        update_type = BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ;
         p_compress_data = bootloader_compress_quicklz((uint8_t*)fw_head, sizeof(bootloader_firmware_header_t)+fw_size, &compress_data_len);
     }
     // 填充头部值
-    bootloader_header_t* p_hdr = &fw_head->bootloader_hdr;
+    bootloader_header_t* p_hdr = &fw_head->head;
     p_hdr->fw_hdr_size = sizeof(bootloader_header_t);
     p_hdr->update_type = update_type;
     p_hdr->fw_size = compress_data_len + sizeof(bootloader_header_t);
     // 计算固件 sha256
     p_ctx = bootloader_sha256_create();
-    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->bootloader_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->head.verify_code);
     bootloader_sha256_update(p_ctx, ((uint8_t*)p_hdr) + temp, sizeof(bootloader_header_t) - temp);
     bootloader_sha256_update(p_ctx, p_compress_data, compress_data_len);
     bootloader_sha256_final(p_ctx, sha256_data);
@@ -763,7 +794,7 @@ void htd_bootloader_fw_compress_make(bootloader_update_type_t update_type)
     print_debug("ImageB addr: 0x%08x. fw_size=0x%08x", p_env->bankB_addr+temp, p_hdr->fw_size);
 
     // 写配置信息
-    bootloader_state_update_in_application(update_type, BOOT_STATE_DOWNLOAD_FINISH);
+    bootloader_state_update_in_application(update_type, BOOTLOADER_STATE_DOWNLOAD_FINISH);
 }
 
 // @brief 生成完整升级固件
@@ -782,20 +813,20 @@ void htd_bootloader_fw_full_make(void)
     htd_memset(p_fw_data, 'A', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(bootloader_firmware_header_t));
-    fw_head->bootloader_hdr.magic = HTD_BOOTLOADER_MAGIC;
-    fw_head->bootloader_hdr.fw_hdr_size = sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
-    fw_head->bootloader_hdr.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.ver_major = 1;
+    fw_head->head.magic = HTD_BOOTLOADER_MAGIC;
+    fw_head->head.fw_hdr_size = sizeof(bootloader_firmware_header_t);
+    fw_head->head.update_type = BOOTLOADER_UPDATE_TYPE_FULL;
+    fw_head->head.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
+    fw_head->head.ver_major = 1;
     // 计算固件 sha256
     uint8_t sha256_data[32];
     void* p_ctx = bootloader_sha256_create();
-    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->bootloader_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->head.verify_code);
     bootloader_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(bootloader_firmware_header_t) - temp);
     bootloader_sha256_update(p_ctx, p_fw_data, fw_size);
     bootloader_sha256_final(p_ctx, sha256_data);
     // 填写签名验证码
-    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->bootloader_hdr.verify_code);
+    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->head.verify_code);
     // 写入
     bootloader_flash_erase(p_flash, p_env->bankA_addr, fw_size+4096);
     bootloader_flash_write(p_flash, p_env->bankA_addr, (uint8_t*)fw_head, sizeof(bootloader_firmware_header_t)+fw_size);
@@ -812,20 +843,20 @@ void htd_bootloader_fw_full_make(void)
     htd_memset(p_fw_data, 'B', fw_size);
     // 写入头部数据
     htd_memset(fw_head, 0, sizeof(bootloader_firmware_header_t));
-    fw_head->bootloader_hdr.magic = HTD_BOOTLOADER_MAGIC;
-    fw_head->bootloader_hdr.fw_hdr_size = sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.update_type = BOOT_UPDATE_TYPE_FULL;
-    fw_head->bootloader_hdr.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
-    fw_head->bootloader_hdr.ver_major = 2;
+    fw_head->head.magic = HTD_BOOTLOADER_MAGIC;
+    fw_head->head.fw_hdr_size = sizeof(bootloader_firmware_header_t);
+    fw_head->head.update_type = BOOTLOADER_UPDATE_TYPE_FULL;
+    fw_head->head.fw_size = fw_size + sizeof(bootloader_firmware_header_t);
+    fw_head->head.ver_major = 2;
     // 计算固件 sha256
     p_ctx = bootloader_sha256_create();
-    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->bootloader_hdr.verify_code);
+    temp = HTD_BOOTLOADER_VERIFY_CODE_OFFSET + sizeof(fw_head->head.verify_code);
     bootloader_sha256_update(p_ctx, ((uint8_t*)fw_head) + temp, sizeof(bootloader_firmware_header_t) - temp);
     bootloader_sha256_update(p_ctx, p_fw_data, fw_size);
     bootloader_sha256_final(p_ctx, sha256_data);
     print_hex("sha256_data", sha256_data, 32);
     // 填写签名验证码
-    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->bootloader_hdr.verify_code);
+    bootloader_image_ecdsa_sign(sha256_data, sizeof(sha256_data), fw_head->head.verify_code);
     // 写入数据
     temp = htd_bootloader_full_download_addr_get() - p_env->bankB_addr;
     bootloader_flash_erase(p_flash, p_env->bankB_addr, fw_size+temp+4096);
@@ -834,7 +865,7 @@ void htd_bootloader_fw_full_make(void)
     print_debug("ImageB addr: 0x%08x. fw_size=0x%08x", p_env->bankB_addr+temp, fw_size+sizeof(bootloader_firmware_header_t));
 
     // 写配置信息
-    bootloader_state_update_in_application(BOOT_UPDATE_TYPE_FULL, BOOT_STATE_DOWNLOAD_FINISH);
+    bootloader_state_update_in_application(BOOTLOADER_UPDATE_TYPE_FULL, BOOTLOADER_STATE_DOWNLOAD_FINISH);
 }
 
 // @brief 导出数据到文件
@@ -871,9 +902,9 @@ int bootloader_cmd(int argc, char **argv)
     if (0 == htd_memcmp(argv[1], "full", 5)) {
         htd_bootloader_fw_full_make();
     } else if (0 == htd_memcmp(argv[1], "quicklz", 8)) {
-        htd_bootloader_fw_compress_make(BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ);
+        htd_bootloader_fw_compress_make(BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ);
     } else if (0 == htd_memcmp(argv[1], "fastlz", 7)) {
-        htd_bootloader_fw_compress_make(BOOT_UPDATE_TYPE_COMPRESS_FASTLZ);
+        htd_bootloader_fw_compress_make(BOOTLOADER_UPDATE_TYPE_COMPRESS_FASTLZ);
     } else if (0 == htd_memcmp(argv[1], "swap", 5)) {
         htd_bootloader_process(NULL);
     } else if (0 == htd_memcmp(argv[1], "dump_a", 6)) {

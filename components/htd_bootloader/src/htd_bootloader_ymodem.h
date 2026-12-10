@@ -41,13 +41,13 @@ typedef uint8_t ymodem_state_t;
 typedef uint32_t ymodem_evt_t;
 
 // 错误码
-#define YMODEM_ERR_OK               0           // 正确
-#define YMODEM_ERR_TIMEOUT          (-0x10)     // 超时
-#define YMODEM_ERR_CMD              (-0x11)     // 指令错误
-#define YMODEM_ERR_SEQ              (-0x12)     // SEQ 错误
-#define YMODEM_ERR_CRC              (-0x13)     // 校验码错误
-#define YMODEM_ERR_DATA_SIZE        (-0x14)     // 数据大小
-#define YMODEM_ERR_CANCEL           (-0x15)     // 取消传输 Cancel
+#define ERR_YMODEM_OK               0           // 正确
+#define ERR_YMODEM_TIMEOUT          (-0x10)     // 超时
+#define ERR_YMODEM_CMD              (-0x11)     // 指令错误
+#define ERR_YMODEM_SEQ              (-0x12)     // SEQ 错误
+#define ERR_YMODEM_CRC              (-0x13)     // 校验码错误
+#define ERR_YMODEM_DATA_SIZE        (-0x14)     // 数据大小
+#define ERR_YMODEM_CANCEL           (-0x15)     // 取消传输 Cancel
 typedef int32_t ymodem_err_t;
 
 // 读数据

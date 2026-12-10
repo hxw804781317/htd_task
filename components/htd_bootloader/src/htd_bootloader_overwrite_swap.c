@@ -24,11 +24,17 @@ static uint32_t swap_onepage_b2a(bootloader_object_t* p_object, uint32_t page_le
     uint32_t total_len = page_len;
     uint32_t addrB_end = p_object->p_env->bankB_addr + p_object->fwB_offset + p_object->fwB_size;
     uint32_t data_len = sizeof(p_object->swap_data);
-    while (total_len) {
+    
+	// erase the target page once instead of once per chunk, and surface a failed
+    // erase instead of leaving programmed bytes under the AND write
+    int32_t erase_ret = bootloader_flash_erase(p_object->p_flash_fwA, p_object->addrB_dst, page_len);
+    ASSERT(erase_ret == 0);
+    (void)erase_ret;
+    
+	while (total_len) {
         if (total_len < data_len) {
             data_len = total_len;
         }
-        bootloader_flash_erase(p_object->p_flash_fwA, p_object->addrB_dst, 1);
         if (p_object->addrB_src < addrB_end) {
             // 有数据需要读取
             bootloader_flash_read(p_object->p_flash_fwB, p_object->addrB_src, p_object->swap_data, data_len);
@@ -48,12 +54,17 @@ static uint32_t swap_onepage_a2b(bootloader_object_t* p_object, uint32_t page_le
     uint32_t total_len = page_len;
     uint32_t addrA_end = p_object->p_env->bankA_addr + p_object->fwA_size;
     uint32_t data_len = sizeof(p_object->swap_data);
-    while (total_len) {
+    
+	// the page follows bank A, so one erase covers the whole target range of bank B
+    int32_t erase_ret = bootloader_flash_erase(p_object->p_flash_fwB, p_object->addrA_dst, page_len);
+    ASSERT(erase_ret == 0);
+    (void)erase_ret;
+    
+	while (total_len) {
         if (total_len < data_len) {
             data_len = total_len;
         }
         
-        bootloader_flash_erase(p_object->p_flash_fwB, p_object->addrA_dst, 1);
         if (p_object->addrA_src < addrA_end) {
             // 有数据需要读取
             bootloader_flash_read(p_object->p_flash_fwA, p_object->addrA_src, p_object->swap_data, data_len);
@@ -85,7 +96,7 @@ static uint32_t swap_one_page(bootloader_object_t * p_object, uint32_t offset)
     // A->B
     print_debug("A->B: 0x%08x->0x%08x", p_object->addrA_src, p_object->addrA_dst);
     swap_onepage_a2b(p_object, page_len);
-    bootloader_config_offset_state_set(offset, BOOT_STATE_SWAP_A2B);
+    bootloader_config_offset_state_set(offset, BOOTLOADER_STATE_SWAP_A2B);
     // B->A
     print_debug("B->A: 0x%08x->0x%08x", p_object->addrB_src, p_object->addrB_dst);
     return swap_onepage_b2a(p_object, page_len);
@@ -95,9 +106,9 @@ static uint32_t swap_one_page(bootloader_object_t * p_object, uint32_t offset)
 void bootloader_overwrite(bootloader_object_t* p_object)
 {
     bootloader_state_t state = bootloader_config_state_get();
-    if (state != BOOT_STATE_SWAP && 
-        state != BOOT_STATE_SWAP_A2B && 
-        state != BOOT_STATE_DOWNLOAD_FINISH) {
+    if (state != BOOTLOADER_STATE_SWAP && 
+        state != BOOTLOADER_STATE_SWAP_A2B && 
+        state != BOOTLOADER_STATE_DOWNLOAD_FINISH) {
         return;
     }
     
@@ -110,15 +121,15 @@ void bootloader_overwrite(bootloader_object_t* p_object)
     // 进度恢复
     uint32_t swap_size = MAX(p_object->fwA_size, p_object->fwB_size);
     uint32_t offset = bootloader_config_offset_get();
-    if (state == BOOT_STATE_SWAP || state == BOOT_STATE_SWAP_A2B) {
+    if (state == BOOTLOADER_STATE_SWAP || state == BOOTLOADER_STATE_SWAP_A2B) {
         p_object->addrA_src += offset;
         p_object->addrB_src += offset;
         p_object->addrA_dst += offset;
         p_object->addrB_dst += offset;
         print_debug("addrA=0x%08x, addrB=0x%08x", p_object->addrA_src, p_object->addrB_src);
-        if (state == BOOT_STATE_SWAP_A2B) {
+        if (state == BOOTLOADER_STATE_SWAP_A2B) {
             offset += swap_progress_recover(p_object);
-            bootloader_config_offset_state_set(offset, BOOT_STATE_SWAP);
+            bootloader_config_offset_state_set(offset, BOOTLOADER_STATE_SWAP);
         }
         swap_size -= offset;
     } else {
@@ -134,17 +145,17 @@ void bootloader_overwrite(bootloader_object_t* p_object)
             break;
         }
         offset += buff_len;
-        bootloader_config_offset_state_set(offset, BOOT_STATE_SWAP);
+        bootloader_config_offset_state_set(offset, BOOTLOADER_STATE_SWAP);
         swap_size -= buff_len;
     }
-    bootloader_config_offset_state_set(0, BOOT_STATE_SWAP_FINISH);
+    bootloader_config_offset_state_set(0, BOOTLOADER_STATE_SWAP_FINISH);
 }
 
 // @brief 数据回滚，回滚都是从 B->A 搬数据
 void bootloader_rollback(bootloader_object_t* p_object)
 {
     bootloader_state_t state = bootloader_config_state_get();
-    if (state != BOOT_STATE_IMAGE_ERROR && state != BOOT_STATE_ROLLBACK) {
+    if (state != BOOTLOADER_STATE_IMAGE_ERROR && state != BOOTLOADER_STATE_ROLLBACK) {
         return;
     }
 
@@ -156,7 +167,7 @@ void bootloader_rollback(bootloader_object_t* p_object)
     // 进度恢复
     uint32_t swap_size = p_object->fwB_size;
     uint32_t offset = bootloader_config_offset_get();
-    if (state == BOOT_STATE_ROLLBACK) {
+    if (state == BOOTLOADER_STATE_ROLLBACK) {
         p_object->addrB_src += offset;
         p_object->addrB_dst += offset;
         swap_size -= offset;
@@ -175,10 +186,10 @@ void bootloader_rollback(bootloader_object_t* p_object)
             break;
         }
         offset += buff_len;
-        bootloader_config_offset_state_set(offset, BOOT_STATE_ROLLBACK);
+        bootloader_config_offset_state_set(offset, BOOTLOADER_STATE_ROLLBACK);
         swap_size -= buff_len;
     }
-    bootloader_config_offset_state_set(0, BOOT_STATE_ROLLBACK_FINISH);
+    bootloader_config_offset_state_set(0, BOOTLOADER_STATE_ROLLBACK_FINISH);
 }
 
 #endif /*defined(HTD_BOOTLOADER_OVERWRITE_SWAP)*/

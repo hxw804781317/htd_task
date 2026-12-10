@@ -78,44 +78,12 @@ uint32_t bootloader_start_ms_get(void)
 
 
 //////////////////////////////////////////////////////////////////////
-#if defined(HTD_USING_NORFLASH)
-// @brief 擦除单位
-uint32_t bootloader_norflash_erase_unit_get(uint32_t addr)
-{
-    return htd_dev_norflash_erase_unit_get();
-}
-#endif
-
 // @brief 打开
 const bootloader_flash_handle_t* bootloader_flash_handle_get(uint32_t addr)
 {
-    // 内部 flash
-    if (htd_inflash_bank_is(addr, addr+1)) {
-        const static bootloader_flash_handle_t m_inflash_handle = {
-            .read_handle = htd_inflash_read,
-            .write_handle = htd_inflash_write,
-            .erase_handle = htd_inflash_erase,
-            .erase_unit_get_handle = htd_inflash_erase_unit_get,
-        };
-        return &m_inflash_handle;
-    }
-
-    // norflash
-#if defined(HTD_USING_NORFLASH)
-    if (htd_dev_norflash_addr_is(addr)) {
-        const static bootloader_flash_handle_t m_norflash_handle = {
-            .read_handle = htd_dev_norflash_read,
-            .write_handle = htd_dev_norflash_write,
-            .erase_handle = htd_dev_norflash_erase,
-            .erase_unit_get_handle = bootloader_norflash_erase_unit_get,
-        };
-        return &m_norflash_handle;
-    }
-#endif 
-
-    print_error("addr=0x%08x", addr);
-    ASSERT(0);
-    return NULL;
+    const htd_mtd_handle_t* p_mtd = htd_dev_mtd_find(addr, 1);
+    ASSERT(p_mtd);
+    return p_mtd;
 }
 
 // @brief 从 flash 中读取数据, 返回读取到的数据长度
@@ -123,7 +91,9 @@ int32_t bootloader_flash_read(const bootloader_flash_handle_t* p_flash, uint32_t
 {
     ASSERT(p_flash);
     ASSERT(p_data && data_len > 0);
-    return p_flash->read_handle(addr, p_data, data_len);
+    int32_t ret = p_flash->read_handle(addr, p_data, data_len);
+    ASSERT(((uint32_t)ret) == data_len);
+    return ret;
 }
 
 // @brief 写数据到flash中，返回写入的数据长度
@@ -131,28 +101,94 @@ int32_t bootloader_flash_write(const bootloader_flash_handle_t* p_flash, uint32_
 {
     ASSERT(p_flash);
     ASSERT(p_data && data_len > 0);
-    return p_flash->write_handle(addr, p_data, data_len);
+    int32_t ret = p_flash->write_handle(addr, p_data, data_len);
+    ASSERT(((uint32_t)ret) == data_len);
+    return ret;
 }
 
 // @brief 擦除一页数据, 成功返回0，失败返回对应的错误码
 int32_t bootloader_flash_erase(const bootloader_flash_handle_t* p_flash, uint32_t addr, uint32_t size)
 {
-    ASSERT(p_flash);
-    uint32_t erase_unit = p_flash->erase_unit_get_handle(addr);
+    uint32_t erase_unit = bootloader_flash_erase_unit_get(p_flash, addr);
     ASSERT(erase_unit);
+    // 这个不可以去掉
     if (IS_ERASE_ADDR(addr, erase_unit) == false) {
         return -ERROR_CODE_INVALID_ADDR;
     }
+    
     size = ALIGN_UP(size, erase_unit);
-    return p_flash->erase_handle(addr, size);
+    int32_t ret = p_flash->erase_handle(addr, size);
+    ASSERT(ret >= 0);
+    // the driver reports the erased byte count on success, the contract above is
+    // 0 on success, so normalise here and keep the negative code
+    return (ret < 0) ? ret : 0;
 }
 
 // @brief 获取擦除单位
 uint32_t bootloader_flash_erase_unit_get(const bootloader_flash_handle_t* p_flash, uint32_t addr)
 {
     ASSERT(p_flash);
-    return p_flash->erase_unit_get_handle(addr);
+    return htd_dev_mtd_erase_unit_get((const htd_mtd_handle_t*)p_flash, addr);
 }
+
+
+// @brief 获取配置分区地址
+bool bootloader_config_addr_info_get(uint32_t* start_addr, uint32_t *end_addr)
+{
+#if defined(HTD_PARTITION_ENABLE)
+    htd_partition_item_t partition;
+    int32_t ret = htd_partition_get(&partition, "bootloader_data", HTD_PARTITION_TYPE_DATA, PARTITION_SUBTYPE_DATA_FLASH_VAR);
+    ASSERT(ret == PARTITION_ERR_SUCCESS);
+    if (start_addr) {
+        *start_addr = partition.address;
+    }
+    if (end_addr) {
+        *end_addr = partition.address + partition.size;
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
+// @brief 获取程序地址
+bool bootloader_bankA_addr_get(uint32_t* start_addr, uint32_t *size)
+{
+#if defined(HTD_PARTITION_ENABLE)
+    htd_partition_item_t partition;
+    int32_t ret = htd_partition_get(&partition, "app", HTD_PARTITION_TYPE_CODE, PARTITION_SUBTYPE_CODE_APP);
+    ASSERT(ret == PARTITION_ERR_SUCCESS);
+    if (start_addr) {
+        *start_addr = partition.address;
+    }
+    if (size) {
+        *size = partition.size;
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
+// @brief 获取程序升级区地址
+bool bootloader_bankB_addr_get(uint32_t* start_addr, uint32_t *size)
+{
+#if defined(HTD_PARTITION_ENABLE)
+    htd_partition_item_t partition;
+    int32_t ret = htd_partition_get(&partition, "app_ota", HTD_PARTITION_TYPE_CODE, PARTITION_SUBTYPE_CODE_APP_OTA);
+    ASSERT(ret == PARTITION_ERR_SUCCESS);
+    if (start_addr) {
+        *start_addr = partition.address;
+    }
+    if (size) {
+        *size = partition.size;
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
 
 
 //////////////////////////////////////////////////////////////////////

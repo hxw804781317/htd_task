@@ -31,12 +31,12 @@ typedef struct {
     uint8_t ver_reserve;            // 保留版本号
 }bootloader_header_t;
 #define HTD_BOOTLOADER_MAGIC              0xae667182
-#define HTD_BOOTLOADER_VERIFY_CODE_OFFSET (uint32_t)(&((bootloader_header_t*)0)->verify_code)
+#define HTD_BOOTLOADER_VERIFY_CODE_OFFSET ((uint32_t)((const uint8_t*)&((bootloader_header_t*)0)->verify_code - (const uint8_t*)0))
 
 
 // 固件头部信息, 该结构体大小必须为512字节
 typedef struct {
-    bootloader_header_t boot_hdr;
+    bootloader_header_t head;
     uint32_t fw_run_addr;           // 固件运行地址, 在内存中启动时需要用到
     
     // 固件端保持 512 字节对齐
@@ -46,6 +46,7 @@ typedef struct {
 
 // 环境信息
 typedef struct {
+    uint32_t init_flag;
     uint32_t bankA_addr;            // 固件A区的地址
     uint32_t bankA_size;
     uint32_t bankB_addr;            // 固件B区的地址

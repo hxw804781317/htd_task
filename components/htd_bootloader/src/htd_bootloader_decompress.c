@@ -16,7 +16,7 @@ static int32_t bootloader_config_decompress_progress_set(bootloader_object_t* p_
     bootloader_config_get(&bootloader_config);
     bootloader_config.offset = rd_offset;
     bootloader_config.offset1 = wr_offset;
-    bootloader_config.state = BOOT_STATE_DECOMPRESS;
+    bootloader_config.state = BOOTLOADER_STATE_DECOMPRESS;
     bootloader_config.start_addr = p_object->fwB_download_addr;
     bootloader_config.size = p_object->fwB_size;
     return bootloader_config_set(&bootloader_config);
@@ -32,7 +32,7 @@ static int32_t bootloader_config_decompress_progress_set(bootloader_object_t* p_
 bool bootloader_decompress_quicklz(bootloader_object_t* p_object)
 {
     bootloader_state_t state = bootloader_config_state_get();
-    if (state != BOOT_STATE_DECOMPRESS && state != BOOT_STATE_DOWNLOAD_FINISH) {
+    if (state != BOOTLOADER_STATE_DECOMPRESS && state != BOOTLOADER_STATE_DOWNLOAD_FINISH) {
         return false;
     }
 
@@ -109,7 +109,7 @@ bool bootloader_decompress_quicklz(bootloader_object_t* p_object)
 bool bootloader_decompress_fastlz(bootloader_object_t* p_object)
 {
     bootloader_state_t state = bootloader_config_state_get();
-    if (state != BOOT_STATE_DECOMPRESS && state != BOOT_STATE_DOWNLOAD_FINISH) {
+    if (state != BOOTLOADER_STATE_DECOMPRESS && state != BOOTLOADER_STATE_DOWNLOAD_FINISH) {
         return false;
     }
 
@@ -177,12 +177,12 @@ bool bootloader_decompress_fastlz(bootloader_object_t* p_object)
 bool bootloader_decompress(bootloader_object_t* p_object)
 {
 #if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ)
-    if (bootloader_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_FASTLZ) {
+    if (bootloader_config_update_type_get() == BOOTLOADER_UPDATE_TYPE_COMPRESS_FASTLZ) {
         return bootloader_decompress_fastlz(p_object);
     }
 #endif
 #if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ)
-    if (bootloader_config_update_type_get() == BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ) {
+    if (bootloader_config_update_type_get() == BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ) {
         return bootloader_decompress_quicklz(p_object);
     }
 #endif /*defined(HTD_BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ)*/

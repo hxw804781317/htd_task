@@ -10,26 +10,35 @@ extern "C" {
 #endif /*__cplusplus*/
 
 
+//////////////////////////////////////////////////////////////////////
+// 错误码
+#define ERR_BOOTLOADER_SUCCESS                  0
+#define ERR_BOOTLOADER_FAILED                   (-0x20)
+#define ERR_BOOTLOADER_INVALID_PARAM            (-0x21)
+#define ERR_BOOTLOADER_INVALID_STATE            (-0x22)
+#define ERR_BOOTLOADER_TIMEOUT                  (-0x23)
+#define ERR_BOOTLOADER_BUSY                     (-0x24)
+
 // 状态
-#define BOOT_STATE_NONE                     0
-#define BOOT_STATE_DOWNLOAD_ING             1       // 正在下载固件
-#define BOOT_STATE_DOWNLOAD_FINISH          2       // 已经完成下载固件
-#define BOOT_STATE_SWAP_A2B                 3       // 交换数据状态
-#define BOOT_STATE_SWAP                     4       // 交换数据
-#define BOOT_STATE_SWAP_FINISH              5       // 交换数据完成
-#define BOOT_STATE_IMAGE_OK                 6       // 固件正常
-#define BOOT_STATE_IMAGE_ERROR              7       // 固件错误
-#define BOOT_STATE_ROLLBACK                 8       // 固件正在回滚
-#define BOOT_STATE_ROLLBACK_FINISH          9       // 固件回滚完成
-#define BOOT_STATE_DECOMPRESS               10      // 解压
+#define BOOTLOADER_STATE_NONE                   0
+#define BOOTLOADER_STATE_DOWNLOAD_ING           1       // 正在下载固件
+#define BOOTLOADER_STATE_DOWNLOAD_FINISH        2       // 已经完成下载固件
+#define BOOTLOADER_STATE_SWAP_A2B               3       // 交换数据状态
+#define BOOTLOADER_STATE_SWAP                   4       // 交换数据
+#define BOOTLOADER_STATE_SWAP_FINISH            5       // 交换数据完成
+#define BOOTLOADER_STATE_IMAGE_OK               6       // 固件正常
+#define BOOTLOADER_STATE_IMAGE_ERROR            7       // 固件错误
+#define BOOTLOADER_STATE_ROLLBACK               8       // 固件正在回滚
+#define BOOTLOADER_STATE_ROLLBACK_FINISH        9       // 固件回滚完成
+#define BOOTLOADER_STATE_DECOMPRESS             10      // 解压
 typedef uint8_t bootloader_state_t;
 
 // 升级方式
-#define BOOT_UPDATE_TYPE_NONE               0
-#define BOOT_UPDATE_TYPE_FULL               1       // 全量升级，A/B两个区，可以回滚
-#define BOOT_UPDATE_TYPE_DIFF               2       // 差分升级，A/B两个区，一大一小，不可以回滚
-#define BOOT_UPDATE_TYPE_COMPRESS_QUICKLZ   3       // 使用 quicklz 压缩
-#define BOOT_UPDATE_TYPE_COMPRESS_FASTLZ    4       // 使用 fastlz 压缩
+#define BOOTLOADER_UPDATE_TYPE_NONE             0
+#define BOOTLOADER_UPDATE_TYPE_FULL             1       // 全量升级，A/B两个区，可以回滚
+#define BOOTLOADER_UPDATE_TYPE_DIFF             2       // 差分升级，A/B两个区，一大一小，不可以回滚
+#define BOOTLOADER_UPDATE_TYPE_COMPRESS_QUICKLZ 3       // 使用 quicklz 压缩
+#define BOOTLOADER_UPDATE_TYPE_COMPRESS_FASTLZ  4       // 使用 fastlz 压缩
 typedef uint8_t bootloader_update_type_t;
 
 
