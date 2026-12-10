@@ -241,12 +241,7 @@ int32_t htd_flashvar_set(flashvar_t* p_var, const void* p_buff, uint16_t buff_le
     p_head->index = p_var->index + 1;
     htd_memcpy(&data[sizeof(flashvar_head_t)], p_buff, buff_len);
     // 写入数据
-    int32_t ret = htd_flash_write(p_flash, addr, data, sizeof(flashvar_head_t) + align_len);
-    if (ret < 0) {
-        print_error("hal flash write failed. ret=%d, addr=0x%08x", ret, addr);
-        htd_flash_unlock(p_var->lock);
-        return ret;
-    }
+    htd_flash_write(p_flash, addr, data, sizeof(flashvar_head_t) + align_len);
     p_var->index++;
     p_var->var_len = buff_len;
     p_var->var_addr = addr;

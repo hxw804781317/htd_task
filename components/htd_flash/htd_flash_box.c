@@ -1310,11 +1310,7 @@ int32_t htd_flashbox_get_lots(flash_box_t* p_fbx, uint16_t tag, uint16_t index, 
             break;
         }
         if (index >= p_block->sidx) {
-            ret = htd_flash_read(&p_fbx->flash, raddr, buff, p_fbx->data_len);
-            if (ret < 0) {
-                print_error("ftl data read failed. ret=%d, raddr=%08x", ret, raddr);
-                break;
-            }
+            htd_flash_read(&p_fbx->flash, raddr, buff, p_fbx->data_len);
             //TODO: 这里可以进行解密
         }
         htd_memcpy(p_data, &buff[pos], len);

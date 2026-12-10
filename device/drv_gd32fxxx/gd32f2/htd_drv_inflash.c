@@ -97,7 +97,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
 }
 
 // @brief 最小编程单位 WRITE_ALIGN_LEN
-// @return 成功返回写入的数据长度
+// @return 成功返回写入的数据长度, 失败返回负错误码
 static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32_t data_len)
 {
     uint32_t remain_len;
@@ -116,16 +116,20 @@ static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32
         htd_memcpy(&data[pos], p_data, data_len);
         p_data = data;
     }
-    fmc_word_program(addr, *(uint32_t*)p_data);
+    // fmc_state_enum: FMC_READY means the program completed
+    if (FMC_READY != fmc_word_program(addr, *(uint32_t*)p_data)) {
+        ASSERT(0);
+        fmc_flags_clear();
+        return ERR_INFLASH_FAILED;
+    }
     fmc_flags_clear();
     return data_len;
 }
 
 // @brief 写入片内flash数据
-// @return 返回写入的数据长度
+// @return 成功返回写入的数据长度, 失败返回负错误码
 int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len)
 {
-    uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();
     ASSERT(addr + buff_len <= htd_inflash_base_addr_get() + htd_inflash_capacity_get());
 
     uint32_t total_len = buff_len;
@@ -157,7 +161,12 @@ int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
     
     fmc_unlock();
     while (size) {
-        fmc_page_erase(addr);
+        if (FMC_READY != fmc_page_erase(addr)) {
+            // stop on the first failed sector and report it to the caller
+            print_error("inflash erase failed. addr=0x%08x", addr);
+            fmc_lock();
+            return ERR_INFLASH_FAILED;
+        }
         addr += erase_unit;
         if (size > erase_unit) {
             size -= erase_unit;

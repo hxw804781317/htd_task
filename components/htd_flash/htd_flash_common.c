@@ -23,14 +23,12 @@ static bool htd_flash_window_is(const flash_handle_t* p_flash, uint32_t addr, ui
 }
 
 // @brief 写入flash 数据
-// @return 成功返回实际写入的数据长度, 失败返回负错误码
+// @return 写入的数据长度
 static int32_t htd_flash_write_without_erase(const flash_handle_t* p_flash, uint32_t addr, const void* p_src, uint32_t len)
 {
     uint32_t offset = 0;
     uint32_t page_remained;
     uint32_t w_len;
-    int32_t ret;
-    int32_t total = 0;
     
     // 地址和长度是否按照4字节对齐
     if ((addr & 3) || (len & 3)) {
@@ -40,14 +38,11 @@ static int32_t htd_flash_write_without_erase(const flash_handle_t* p_flash, uint
     
     page_remained = p_flash->page_size - (addr & (p_flash->page_size - 1));
     if (len <= page_remained) {
-        return p_flash->flash_write(p_flash, addr, (const uint8_t*)p_src, len);
+        p_flash->flash_write(p_flash, addr, (const uint8_t*)p_src, len);
+        return (int32_t)len;
     }
 
-    ret = p_flash->flash_write(p_flash, addr+offset, (const uint8_t*)p_src+offset, page_remained);
-    if (ret < 0) {
-        return ret;
-    }
-    total += ret;
+    p_flash->flash_write(p_flash, addr, (const uint8_t*)p_src, page_remained);
     offset += page_remained;
     len -= page_remained;
 
@@ -56,15 +51,11 @@ static int32_t htd_flash_write_without_erase(const flash_handle_t* p_flash, uint
         if (len < p_flash->page_size) {
             w_len = len;
         }
-        ret = p_flash->flash_write(p_flash, addr+offset, (const uint8_t*)p_src+offset, w_len);
-        if (ret < 0) {
-            return ret;
-        }
-        total += ret;
+        p_flash->flash_write(p_flash, addr+offset, (const uint8_t*)p_src+offset, w_len);
         offset += w_len;
         len -= w_len;
     }
-    return total;
+    return (int32_t)offset;
 }
 
 // @brief 通过数据擦除 flash，擦除 [addr, addr + data_len) 覆盖的所有擦除单位
@@ -85,15 +76,13 @@ bool flash_erase_by_data(const flash_handle_t* p_flash, uint32_t addr, uint16_t 
         return false;
     }
     for (cur = first; cur <= last; cur += p_flash->erase_unit) {
-        if (p_flash->flash_erase(p_flash, cur, p_flash->erase_unit) < 0) {
-            return false;
-        }
+        p_flash->flash_erase(p_flash, cur, p_flash->erase_unit);
     }
     return true;
 }
 
 // @brief 擦除内部 flash 数据 
-// @return 成功返回擦除的数据长度, 失败返回负错误码
+// @return 擦除的数据长度
 int32_t htd_flash_erase(const flash_handle_t* p_flash, uint32_t page_addr)
 {
     int32_t ret;
@@ -107,7 +96,7 @@ int32_t htd_flash_erase(const flash_handle_t* p_flash, uint32_t page_addr)
 }
 
 // @brief 读取 flash 数据，支持跨页读取
-// @return 成功返回实际读取的数据长度, 失败返回负错误码
+// @return 读取的数据长度, 参数错误返回负错误码
 int32_t htd_flash_read(const flash_handle_t* p_flash, uint32_t addr, void* p_dst, uint32_t len)
 {
     uint32_t offset = 0;
@@ -116,10 +105,11 @@ int32_t htd_flash_read(const flash_handle_t* p_flash, uint32_t addr, void* p_dst
     int32_t ret;
     int32_t total = 0;
 
+    ASSERT(p_dst);
     ASSERT(p_flash);
 
     // 地址和长度是否按照4字节对齐
-    if ((addr & 3) || (len & 3) || (NULL == p_dst)) {
+    if ((addr & 3) || (len & 3)) {
         print_warning("ftl read failed. addr=%08x, len=%08x, p_dst=%p", addr, len, p_dst);
         return ERR_FLASH_INVALID_ARG;
     }
@@ -136,12 +126,8 @@ int32_t htd_flash_read(const flash_handle_t* p_flash, uint32_t addr, void* p_dst
         return ret;
     }
 
-    ret = p_flash->flash_read(p_flash, addr+offset, ((uint8_t*)p_dst)+offset, page_remained);
-    if (ret < 0) {
-        htd_flash_unlock(m_flash_lock);
-        return ret;
-    }
-    total += ret;
+    p_flash->flash_read(p_flash, addr, ((uint8_t*)p_dst), page_remained);
+    total += page_remained;
     offset += page_remained;
     len -= page_remained;
 
@@ -150,12 +136,8 @@ int32_t htd_flash_read(const flash_handle_t* p_flash, uint32_t addr, void* p_dst
         if (len < rlen) {
             rlen = len;
         }
-        ret = p_flash->flash_read(p_flash, addr+offset, ((uint8_t*)p_dst)+offset, rlen);
-        if (ret < 0) {
-            htd_flash_unlock(m_flash_lock);
-            return ret;
-        }
-        total += ret;
+        p_flash->flash_read(p_flash, addr+offset, ((uint8_t*)p_dst)+offset, rlen);
+        total += rlen;
         offset += rlen;
         len -= rlen;
     }
@@ -169,6 +151,7 @@ int32_t htd_flash_write(const flash_handle_t* p_flash, uint32_t addr, const void
     int32_t ret;
 
     ASSERT(p_flash);
+    ASSERT(p_data);
     
     if (!htd_flash_window_is(p_flash, addr, data_len)) {
         print_warning("ftl write out of window. addr=%08x, len=%08x", addr, data_len);
@@ -193,10 +176,9 @@ void htd_flash_sync(const flash_handle_t* p_flash)
 }
 
 // @brief 在指定范围内擦除
-// @return 成功返回擦除的数据总长度, 失败返回负错误码
+// @return 擦除的数据总长度
 int32_t htd_flash_range_erase(const flash_handle_t* p_flash, uint32_t page_addr, uint32_t page_count)
 {
-    int32_t ret;
     int32_t total = 0;
     ASSERT(p_flash);
     ASSERT(page_addr < p_flash->end);
@@ -205,12 +187,8 @@ int32_t htd_flash_range_erase(const flash_handle_t* p_flash, uint32_t page_addr,
     print_warning("erase: addr=%08x, page_count=%d", page_addr, page_count);
     htd_flash_lock(m_flash_lock);
     while (page_count--) {
-        ret = p_flash->flash_erase(p_flash, page_addr, p_flash->erase_unit);
-        if (ret < 0) {
-            htd_flash_unlock(m_flash_lock);
-            return ret;
-        }
-        total += ret;
+        total += (int32_t)p_flash->erase_unit;
+        p_flash->flash_erase(p_flash, page_addr, p_flash->erase_unit);
         page_addr += p_flash->erase_unit;
         if (page_addr >= p_flash->end) {
             page_addr = p_flash->start;

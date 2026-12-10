@@ -5,28 +5,40 @@
 #include "htd_flash_common.h"
 #include "htd_dev_mtd.h"
 
+//////////////////////////////////////////////////////////////////
+// 这里是与驱动对接的唯一一层，也是唯一检查驱动返回值的地方。
+// 驱动不能完成请求就是驱动坏了，就地停住；上层调用不再判断错误码。
+
 // @brief 写入
 static int32_t _flash_write(const flash_handle_t* p_fhandle, uint32_t addr, const uint8_t* p_buff, uint32_t buff_len)
 {
-    return htd_dev_mtd_write((htd_mtd_handle_t*)p_fhandle->p_user_data, addr, buff_len, p_buff);
+    int32_t ret = htd_dev_mtd_write((htd_mtd_handle_t*)p_fhandle->p_user_data, addr, buff_len, p_buff);
+    ASSERT(ret == (int32_t)buff_len);
+    return ret;
 }
 
 // @brief 读取
 static int32_t _flash_read(const flash_handle_t* p_fhandle, uint32_t addr, uint8_t* p_buff, uint32_t buff_len)
 {
-    return htd_dev_mtd_read((htd_mtd_handle_t*)p_fhandle->p_user_data, addr, buff_len, p_buff);
+    int32_t ret = htd_dev_mtd_read((htd_mtd_handle_t*)p_fhandle->p_user_data, addr, buff_len, p_buff);
+    ASSERT(ret == (int32_t)buff_len);
+    return ret;
 }
 
 // @brief 擦除
 static int32_t _flash_erase(const flash_handle_t* p_fhandle, uint32_t addr, uint32_t size)
 {
-    return htd_dev_mtd_erase((htd_mtd_handle_t*)p_fhandle->p_user_data, addr, size);
+    int32_t ret = htd_dev_mtd_erase((htd_mtd_handle_t*)p_fhandle->p_user_data, addr, size);
+    ASSERT(ret == (int32_t)size);
+    return ret;
 }
 
 // @brief 同步
 static int32_t _flash_sync(const flash_handle_t* p_fhandle)
 {
-    return htd_dev_mtd_sync((htd_mtd_handle_t*)p_fhandle->p_user_data);
+    int32_t ret = htd_dev_mtd_sync((htd_mtd_handle_t*)p_fhandle->p_user_data);
+    ASSERT(ret == ERR_MTD_SUCCESS);
+    return ret;
 }
 
 // @brief 初始化 flash_handle_t
@@ -34,6 +46,7 @@ int32_t htd_flash_handle_init(flash_handle_t* p_flash_handle, uint32_t start_add
 {
     const htd_mtd_handle_t* p_mtd = htd_dev_mtd_find(start_addr, len);
     if (p_mtd == NULL) {
+        print_error("no mtd device covers addr=0x%08x, len=0x%08x", start_addr, len);
         return ERR_FLASH_NOT_FOUND;
     }
     
@@ -52,5 +65,4 @@ int32_t htd_flash_handle_init(flash_handle_t* p_flash_handle, uint32_t start_add
     ASSERT(p_flash_handle->page_size <= p_flash_handle->erase_unit);
     return ERR_FLASH_SUCCESS;
 }
-
 

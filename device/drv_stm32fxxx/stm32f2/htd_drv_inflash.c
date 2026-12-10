@@ -135,13 +135,13 @@ static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32
     htd_memcpy(&data[pos], p_data, data_len);
     if (HAL_OK != HAL_FLASH_Program(FLASH_TYPEPROGRAM_WORD, addr, *(uint32_t *)data)) {
         ASSERT(0);
-        return 0;
+        return ERR_INFLASH_FAILED;
     }
     return data_len;
 }
 
 // @brief 写入片内flash数据
-// @return 返回写入的数据长度
+// @return 成功返回写入的数据长度, 失败返回负错误码
 int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len)
 {
     uint32_t end_addr = htd_inflash_base_addr_get() + htd_inflash_capacity_get();

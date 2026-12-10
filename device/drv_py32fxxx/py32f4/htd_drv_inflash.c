@@ -54,6 +54,12 @@ uint32_t htd_inflash_capacity_get(void)
     return LL_GetFlashSize();
 }
 
+// @brief 获取擦除单位大小
+uint32_t htd_inflash_erase_unit_get(uint32_t addr)
+{
+    return FLASH_SECTOR_SIZE;
+}
+
 // @brief 获取flash信息，返回总共多少个
 // @param idx 第几块flash，partition_count 获取多少块内存信息
 uint32_t htd_inflash_partition_get(htd_flash_partition_t* p_info, uint32_t partition_count, uint32_t idx)
@@ -107,20 +113,31 @@ static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32
     htd_memcpy(&data[pos], p_data, data_len);
     LL_FLASH_PageProgram(FLASH, addr, (uint32_t*)data);
     
-    drv_inflash_wait_for_ready();
-    drv_inflash_wait_for_eop();
+    if (!drv_inflash_wait_for_ready()) {
+        ASSERT(0);
+        return ERR_INFLASH_TIMEOUT;
+    }
+    if (LL_FLASH_IsActiveFlag_WRPERR(FLASH)) {
+        LL_FLASH_ClearFlag_WRPERR(FLASH);
+        ASSERT(0);
+        return ERR_INFLASH_INVALID_STATE;
+    }
+    if (!drv_inflash_wait_for_eop()) {
+        ASSERT(0);
+        return ERR_INFLASH_FAILED;
+    }
     return data_len;
 }
 
 // @brief 写入片内flash数据
-// @return 返回写入的数据长度
+// @return 成功返回写入的数据长度, 失败返回负错误码
 int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_len)
 {
     ASSERT(addr + buff_len <= htd_inflash_base_addr_get() + htd_inflash_capacity_get());
 
     const uint8_t *p_start = p_buff;
     uint32_t write_len;
-    
+
     LL_FLASH_Unlock(FLASH);
     // 清除标记位
     drv_inflash_clear_all_flags();
@@ -142,10 +159,6 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_le
     
     LL_FLASH_DisableIT_EOP(FLASH);              // 禁用 EOP 中断使能
     LL_FLASH_DisablePageProgram(FLASH);
-    if (LL_FLASH_IsActiveFlag_WRPERR(FLASH)) {
-        LL_FLASH_Lock(FLASH);
-        return ERR_INFLASH_FAILED;
-    }
     LL_FLASH_Lock(FLASH);
     return p_buff - p_start;
 }
@@ -220,10 +233,5 @@ int32_t htd_inflash_erase(uint32_t addr, uint32_t size)
     return (ret < 0) ? ret : (int32_t)erase_len;
 }
 
-// @brief 获取擦除单位大小
-uint32_t htd_inflash_erase_unit_get(uint32_t addr)
-{
-    return FLASH_SECTOR_SIZE;
-}
 
 

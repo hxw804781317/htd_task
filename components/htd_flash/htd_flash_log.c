@@ -422,6 +422,7 @@ void htd_flashlog_clear(flashlog_t* p_flog)
 }
 
 // @brief 写入数据
+// @return 成功返回 ERR_FLASH_SUCCESS
 int32_t htd_flashlog_write(flashlog_t* p_flog, const uint8_t* p_buff, uint32_t buff_len)
 {
     ASSERT(p_flog);

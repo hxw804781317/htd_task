@@ -59,8 +59,7 @@ __STATIC_INLINE uint32_t flashkv_page_remain_len_get(const flash_handle_t* p_fla
 static uint32_t flashkv_addr_find(flashkv_t* p_fkv, uint16_t key, flashkv_head_t* p_hdr)
 {
     uint32_t addr;
-    int32_t ret = ERR_FLASH_SUCCESS;
-    
+
     if (key >= p_fkv->key_count) {
         return 0xffffffff;
     }
@@ -69,10 +68,7 @@ static uint32_t flashkv_addr_find(flashkv_t* p_fkv, uint16_t key, flashkv_head_t
     }
     addr = flashkv_addr_decode(p_fkv->flash.start, p_fkv->p_key_table[key]); 
     if (p_hdr) {
-        ret = htd_flash_read(&p_fkv->flash, addr, p_hdr, sizeof(flashkv_head_t));
-        if (ret < 0) {
-            print_error("flash read failed. ret=%d, addr=%08x, key=%d", ret, addr, key);
-        }
+        htd_flash_read(&p_fkv->flash, addr, p_hdr, sizeof(flashkv_head_t));
     }
     return addr;
 }
@@ -107,7 +103,6 @@ uint32_t flashkv_index_get(flashkv_t* p_fkv, uint16_t key)
 static int32_t htd_flashkv_write_data(flashkv_t* p_fkv, uint32_t addr, uint16_t key, const uint8_t* p_data, uint16_t data_len)
 {
     flashkv_head_t* p_hdr;
-    int32_t ret;
     uint8_t* p_buff = NULL;
     int32_t buff_len;
 
@@ -127,13 +122,11 @@ static int32_t htd_flashkv_write_data(flashkv_t* p_fkv, uint32_t addr, uint16_t 
         buff_len += FLASHKV_ALIGN(data_len);
     }
     // 写入数据
-    ret = htd_flash_write(&p_fkv->flash, addr, p_buff, buff_len);
-    if (ret > 0) {
-        // 记录新的地址
-        p_fkv->p_key_table[key] = flashkv_addr_encode(p_fkv->flash.start, addr);
-    }
+    htd_flash_write(&p_fkv->flash, addr, p_buff, buff_len);
+    // 记录新的地址
+    p_fkv->p_key_table[key] = flashkv_addr_encode(p_fkv->flash.start, addr);
     htd_free(p_buff);
-    return ret;
+    return buff_len;
 }
 
 // @brief 写入交换页标志
@@ -570,11 +563,7 @@ int32_t htd_flashkv_read(flashkv_t* p_fkv, uint16_t key, void* p_data, uint16_t 
     }
 
     // 读取数据
-    ret = htd_flash_read(&p_fkv->flash, addr, p_buff, align_len);
-    if (ret < 0) {
-        print_error("flash read failed. ret=%d, addr=0x%08x, rkey=%d, len=%d", ret, addr, hdr.key, hdr.len);
-        goto Return;
-    }
+    htd_flash_read(&p_fkv->flash, addr, p_buff, align_len);
 
     // 校验数据
     checksum = flashkv_checksum_get(p_buff, hdr.len);
@@ -785,10 +774,7 @@ int32_t htd_flashkv_read_direct(flashkv_t* p_fkv, uint16_t key, void* p_data, ui
     }
     // 读取数据
     addr += sizeof(flashkv_head_t);
-    if (htd_flash_read(&p_fkv->flash, addr, p_data, data_len) < 0) {
-        print_error("flash read failed. addr=0x%08x, rkey=%d, len=%d", addr, hdr.key, hdr.len);
-        return ERR_FLASH_FAILED;
-    }
+    htd_flash_read(&p_fkv->flash, addr, p_data, data_len);
     return data_len;
 }
 
