@@ -80,7 +80,7 @@ extern "C" {
 
 //////////////////////////////////////////////////////////////////////
 //NO_SYS==1:不使用操作系统
-#if defined(BSP_USING_NONOS)
+#if defined(HTD_TASK_NONOS)
     #define NO_SYS                      1
     // 用于保护内存堆（Heap）分配和释放操作的“轻量级锁”开关
     #define SYS_LIGHTWEIGHT_PROT        0

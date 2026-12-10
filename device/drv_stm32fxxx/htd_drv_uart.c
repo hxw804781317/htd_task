@@ -88,7 +88,8 @@ typedef struct {
 }uart_object_t;
 static uart_object_t m_uart_object[UART_ENABLE_COUNT] = {0};
 
-// @brief 是否为 BDMA
+// @brief 是否为 BDMA; 仅 DMA 初始化使用，DMA 未使能时不需要
+#if defined(BSP_USING_UART_DMA)
 static bool uart_is_bdma(USART_TypeDef *Instance)
 {
 #ifdef LPUART1
@@ -98,10 +99,12 @@ static bool uart_is_bdma(USART_TypeDef *Instance)
 #endif
     return false;
 }
+#endif /* BSP_USING_UART_DMA */
 
 // @brief 初始化 DMA
 static void stm32_uart_dma_init(uart_object_t *p_object)
 {
+#if defined(BSP_USING_UART_DMA)
     stm_uart_dma_info_t* p_dma_info;
     stm_uart_info_t* p_info = p_object->p_info;
     if (p_object->uart_config->dma_rx_handle != NULL) {
@@ -178,11 +181,13 @@ static void stm32_uart_dma_init(uart_object_t *p_object)
         p_info->dma_tx_info = p_dma_info;
         print_debug("dma tx init finish.");
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 // @brief 去初始化DMA
 static void stm32_uart_dma_uninit(uart_object_t *p_object)
 {
+#if defined(BSP_USING_UART_DMA)
     stm_uart_dma_info_t* p_dma_info;
     stm_uart_info_t* p_info = p_object->p_info;
     if (p_object->uart_config->dma_rx_handle != NULL) {
@@ -219,6 +224,7 @@ static void stm32_uart_dma_uninit(uart_object_t *p_object)
         p_info->dma_rx_info = NULL;
         p_info->rx_cache = NULL;
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 // @brief 
@@ -400,9 +406,11 @@ static int32_t uart_open_handle(htd_serial_handle_t* p_handle)
     if (p_object->uart_config->dma_rx_handle == NULL) { 
         __HAL_UART_ENABLE_IT(&p_object->handle, UART_IT_RXNE);
     } else {
+#if defined(BSP_USING_UART_DMA)
         if (HAL_OK != HAL_UARTEx_ReceiveToIdle_DMA(&p_object->handle, p_info->rx_cache, p_info->rx_cache_size)) {
             ASSERT(0);
         }
+#endif /* BSP_USING_UART_DMA */
     }
     return 0;
 }
@@ -444,7 +452,7 @@ static int32_t uart_close_handle(htd_serial_handle_t* p_handle)
 // @brief DMA 发送
 static int32_t stm32_uart_write(uart_object_t *p_object)
 {
-    int32_t data_len;
+    int32_t data_len = 0;
     stm_uart_info_t* p_info = p_object->p_info;
 
     if (p_object->handle.gState != HAL_UART_STATE_READY) {
@@ -460,6 +468,7 @@ static int32_t stm32_uart_write(uart_object_t *p_object)
             print_debug("uart tx it. data_len=%d", data_len);
         }
     } else {
+#if defined(BSP_USING_UART_DMA)
         // 使用DMA发送
         HAL_DMA_StateTypeDef state = HAL_DMA_GetState(&p_info->dma_tx_info->dma_handle);
         if (state == HAL_DMA_STATE_BUSY) {
@@ -473,6 +482,7 @@ static int32_t stm32_uart_write(uart_object_t *p_object)
             HAL_UART_Transmit_DMA(&p_object->handle, p_info->tx_cache, data_len);
             print_debug("uart tx dma. data_len=%d", data_len);
         }
+#endif /* BSP_USING_UART_DMA */
     }
     return data_len;
 }
@@ -559,6 +569,7 @@ static int32_t uart_ctrl_handle(void* handle, uint32_t cmd, void* p_param, uint3
 // @brief dma接收数据
 static void uart_dma_rx_int_handle(uart_object_t *p_object, uint16_t recv_size)
 {
+#if defined(BSP_USING_UART_DMA)
     stm_uart_info_t* p_info = p_object->p_info;
     uint8_t* p_addr = &p_info->rx_cache[recv_size];
     if (p_addr > p_info->rx_cache + p_info->rx_cache_size) {
@@ -595,6 +606,7 @@ static void uart_dma_rx_int_handle(uart_object_t *p_object, uint16_t recv_size)
     if (p_object->who->p_user_config->evt_notify_func) {
         p_object->who->p_user_config->evt_notify_func(p_object->who, HTD_SERIAL_EVT_RX, NULL, 0, true);
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 #if 0
@@ -644,6 +656,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
             ret = HAL_UART_Transmit_IT(&p_object->handle, p_info->tx_cache, data_len);
         }
     } else {
+#if defined(BSP_USING_UART_DMA)
         size_t trans_total_index = __HAL_DMA_GET_COUNTER(&p_info->dma_tx_info->dma_handle);
         if (trans_total_index == 0) {
             // 读取数据, 使用 DMA 发送
@@ -652,6 +665,7 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
                 ret = HAL_UART_Transmit_DMA(&p_object->handle, p_info->tx_cache, data_len);
             }
         }
+#endif /* BSP_USING_UART_DMA */
     }
     if (ret != 0) {
         print_error("transmit failed. ret=%d, data_len=%d", ret, data_len);

@@ -200,6 +200,7 @@ static uart_object_t m_uart_object[UART_ENABLE_COUNT] = {0};
 // @brief 初始化 DMA
 static void gd32_uart_dma_init(uart_object_t *p_object)
 {
+#if defined(BSP_USING_UART_DMA)
     gd32_uart_dma_info_t* p_dma;
     if (p_object->uart_config->dma_tx_handle != NULL) {
         p_dma = (gd32_uart_dma_info_t*)htd_drv_malloc(sizeof(gd32_uart_dma_info_t) + UART_TX_DMA_CACHE_SIZE);
@@ -255,11 +256,13 @@ static void gd32_uart_dma_init(uart_object_t *p_object)
         p_object->p_info->dma_rx_info = p_dma;
         print_debug("dma rx init finish.");
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 // @brief 去初始化DMA
 static void gd32_uart_dma_uninit(uart_object_t *p_object)
 {
+#if defined(BSP_USING_UART_DMA)
     gd32_uart_dma_info_t* p_dma;
     gd32_uart_info_t* p_info = p_object->p_info;
     if (p_object->uart_config->dma_rx_handle != NULL) {
@@ -287,6 +290,7 @@ static void gd32_uart_dma_uninit(uart_object_t *p_object)
         htd_drv_free(p_info->dma_rx_info);
         p_info->dma_rx_info = NULL;
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 // @brief 获取数据位长度
@@ -436,6 +440,7 @@ static int32_t gd32_uart_write_start(uart_object_t *p_object)
             p_object->p_info->tx_start_flag = true;
         }
     } else {
+	#if defined(BSP_USING_UART_DMA)
         gd32_uart_dma_info_t* p_dma = p_object->p_info->dma_tx_info;
         if (!p_object->p_info->tx_start_flag) {
             data_len = htd_fifo_read(&p_object->p_info->write_fifo, p_dma->tx_cache, p_dma->tx_cache_size);
@@ -447,6 +452,7 @@ static int32_t gd32_uart_write_start(uart_object_t *p_object)
                 print_debug("uart tx dma. data_len=%d", data_len);
             } 
         } 
+	#endif
     }
     return data_len;
 }
@@ -563,6 +569,7 @@ static void uart_int_tx_empty_handle(uart_object_t* p_object)
 // @brief dma接收数据
 static void uart_dma_rx_int_handle(uart_object_t *p_object)
 {
+#if defined(BSP_USING_UART_DMA)
     gd32_uart_dma_info_t* p_dma = p_object->p_info->dma_rx_info;
     uint32_t recv_size = p_dma->rx_cache_size - dma_transfer_number_get(p_dma->dma_ch.instance, p_dma->dma_ch.ch);
     uint8_t* p_addr = &p_dma->rx_cache[recv_size];
@@ -600,12 +607,14 @@ static void uart_dma_rx_int_handle(uart_object_t *p_object)
     if (p_object->who->p_user_config->evt_notify_func) {
         p_object->who->p_user_config->evt_notify_func(p_object->who, HTD_SERIAL_EVT_RX, NULL, 0, true);
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 
 // @brief DMA RX 中断
 void gd32_uart_rx_dma_int_handle(uart_object_t *p_object)
 {
+#if defined(BSP_USING_UART_DMA)
     gd32_uart_dma_info_t* p_dma = p_object->p_info->dma_rx_info;
     if (p_dma == NULL) {
         return;
@@ -619,11 +628,13 @@ void gd32_uart_rx_dma_int_handle(uart_object_t *p_object)
         dma_interrupt_flag_clear(p_dma->dma_ch.instance, p_dma->dma_ch.ch, DMA_INT_FLAG_FTF);
         uart_dma_rx_int_handle(p_object);
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 // @brief DMA TX 中断
 void gd32_uart_tx_dma_int_handle(uart_object_t *p_object)
 {
+#if defined(BSP_USING_UART_DMA)
     uint32_t data_len = 0;
     gd32_uart_dma_info_t* p_dma = p_object->p_info->dma_tx_info;
     if (dma_interrupt_flag_get(p_dma->dma_ch.instance, p_dma->dma_ch.ch, DMA_INT_FLAG_FTF)) {
@@ -641,6 +652,7 @@ void gd32_uart_tx_dma_int_handle(uart_object_t *p_object)
             dma_channel_disable(p_dma->dma_ch.instance, p_dma->dma_ch.ch);
         }
     }
+#endif /* BSP_USING_UART_DMA */
 }
 
 // @brief 中断句柄

@@ -94,7 +94,7 @@ int32_t htd_inflash_read(uint32_t addr, uint8_t *p_buff, uint32_t buff_len)
 
 // @brief 最小编程单位一页(FLASH_PAGE_SIZE)
 // @return 成功返回写入的数据长度
-static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32_t data_len)
+static int32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32_t data_len)
 {
     // 本页最长写入数据长度
     uint32_t remain_len;
@@ -126,7 +126,7 @@ static uint32_t drv_inflash_program(uint32_t addr, const uint8_t* p_data, uint32
         ASSERT(0);
         return ERR_INFLASH_FAILED;
     }
-    return data_len;
+    return (int32_t)data_len;
 }
 
 // @brief 写入片内flash数据
@@ -151,7 +151,7 @@ int32_t htd_inflash_write(uint32_t addr, const uint8_t *p_buff, uint32_t buff_le
     // 按页写入数据
     while (buff_len) {
         print_debug("addr=0x%08x, buff_len=%d, %p", addr, buff_len, p_buff);
-        write_len = drv_inflash_program(addr, p_buff, buff_len);
+        write_len = (uint32_t)drv_inflash_program(addr, p_buff, buff_len);
         p_buff += write_len;
         buff_len -= write_len;
         addr += write_len;

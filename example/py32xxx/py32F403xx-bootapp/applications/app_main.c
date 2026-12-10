@@ -69,7 +69,7 @@ int main(void)
 #if 1
     uint32_t err_code;
     while (1) {
-        err_code = htd_boot_download_process();
+        err_code = htd_bootloader_download_process();
         if (0 == err_code) {
             continue;
         } else if (1 == err_code) {

@@ -334,7 +334,7 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls />
-              <Define>USE_FULL_LL_DRIVER, PY32F403xD, PY32F403, USE_HAL_DRIVER</Define>
+              <Define>PY32F403xD, PY32F403, USE_HAL_DRIVER, USE_FULL_LL_DRIVER</Define>
               <Undefine />
               <IncludePath>.;applications;..\..\..\components\htd_bootloader;..\..\..\components\htd_bootloader\src;..\..\..\components\htd_bootloader\port;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\boot_uf2;..\..\..\device\drv_py32fxxx;..\..\..\device\drv_py32fxxx\py32f4;..\..\..\external;..\..\..\external\FastLZ;..\..\..\external\micro-ecc;..\..\..\external\segger_rtt;..\..\..\peripherals;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\mcu_sdk\py32fxxx;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\PY32F403_HAL_Driver\Inc;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Device\PUYA\PY32F403\Include;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Include;board</IncludePath>
             </VariousControls>
@@ -391,27 +391,6 @@
           <GroupName>htd-boot</GroupName>
           <Files>
             <File>
-              <FileName>htd_bootloader_overwrite_swap.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_swap.c</FilePath>
-            </File>
-          </Files>
-          <Files>
-            <File>
-              <FileName>htd_bootloader_port.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\port\htd_bootloader_port.c</FilePath>
-            </File>
-          </Files>
-          <Files>
-            <File>
-              <FileName>htd_bootloader_config.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_config.c</FilePath>
-            </File>
-          </Files>
-          <Files>
-            <File>
               <FileName>htd_bootloader_decompress.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_decompress.c</FilePath>
@@ -438,6 +417,27 @@
               <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_process.c</FilePath>
             </File>
           </Files>
+          <Files>
+            <File>
+              <FileName>htd_bootloader_config.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_config.c</FilePath>
+            </File>
+          </Files>
+          <Files>
+            <File>
+              <FileName>htd_bootloader_overwrite_swap.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_swap.c</FilePath>
+            </File>
+          </Files>
+          <Files>
+            <File>
+              <FileName>htd_bootloader_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_bootloader\port\htd_bootloader_port.c</FilePath>
+            </File>
+          </Files>
         </Group>
         <Group>
           <GroupName>htd_console</GroupName>
@@ -446,13 +446,6 @@
               <FileName>htd_console_port.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
-            </File>
-          </Files>
-          <Files>
-            <File>
-              <FileName>htd_console_history.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
             </File>
           </Files>
           <Files>
@@ -467,6 +460,13 @@
               <FileName>htd_console_process.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_process.c</FilePath>
+            </File>
+          </Files>
+          <Files>
+            <File>
+              <FileName>htd_console_history.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -687,6 +687,13 @@
               <FileName>htd_dev_info.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\htd_dev_info.c</FilePath>
+            </File>
+          </Files>
+          <Files>
+            <File>
+              <FileName>htd_dev_mtd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\htd_dev_mtd.c</FilePath>
             </File>
           </Files>
           <Files>
@@ -1361,16 +1368,9 @@
           <GroupName>py32f403xx</GroupName>
           <Files>
             <File>
-              <FileName>startup_py32f403xx.s</FileName>
-              <FileType>2</FileType>
-              <FilePath>board\startup_py32f403xx.s</FilePath>
-            </File>
-          </Files>
-          <Files>
-            <File>
-              <FileName>system_py32f403.c</FileName>
+              <FileName>app_board.c</FileName>
               <FileType>1</FileType>
-              <FilePath>board\system_py32f403.c</FilePath>
+              <FilePath>board\app_board.c</FilePath>
             </File>
           </Files>
           <Files>
@@ -1389,9 +1389,16 @@
           </Files>
           <Files>
             <File>
-              <FileName>app_board.c</FileName>
+              <FileName>startup_py32f403xx.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>board\startup_py32f403xx.s</FilePath>
+            </File>
+          </Files>
+          <Files>
+            <File>
+              <FileName>system_py32f403.c</FileName>
               <FileType>1</FileType>
-              <FilePath>board\app_board.c</FilePath>
+              <FilePath>board\system_py32f403.c</FilePath>
             </File>
           </Files>
         </Group>

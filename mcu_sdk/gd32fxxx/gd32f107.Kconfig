@@ -7,6 +7,12 @@ config BSP_USING_PWM
 config BSP_USING_OCC
     bool 
     default n
+
+config BSP_USING_UART_DMA
+    bool 
+    default n   
+    
+    
 menu "On-chip Peripheral Drivers"
     menuconfig BSP_USING_UART
         bool "Enable UART"
@@ -18,10 +24,12 @@ menu "On-chip Peripheral Drivers"
             config BSP_UART0_RX_USING_DMA
                 bool "Enable UART0 RX DMA"
                 depends on BSP_USING_UART0
+                select BSP_USING_UART_DMA
                 default n
             config BSP_UART0_TX_USING_DMA
                 bool "Enable UART0 TX DMA"
                 depends on BSP_USING_UART0
+                select BSP_USING_UART_DMA
                 default n
         
             config BSP_USING_UART1
@@ -30,10 +38,12 @@ menu "On-chip Peripheral Drivers"
             config BSP_UART1_RX_USING_DMA
                 bool "Enable UART1 RX DMA"
                 depends on BSP_USING_UART1
+                select BSP_USING_UART_DMA
                 default n
             config BSP_UART1_TX_USING_DMA
                 bool "Enable UART1 TX DMA"
                 depends on BSP_USING_UART1
+                select BSP_USING_UART_DMA
                 default n
 
             config BSP_USING_UART2
@@ -42,10 +52,12 @@ menu "On-chip Peripheral Drivers"
             config BSP_UART2_RX_USING_DMA
                 bool "Enable UART2 RX DMA"
                 depends on BSP_USING_UART2
+                select BSP_USING_UART_DMA
                 default n
             config BSP_UART2_TX_USING_DMA
                 bool "Enable UART2 TX DMA"
                 depends on BSP_USING_UART2
+                select BSP_USING_UART_DMA
                 default n
 
             config BSP_USING_UART3
@@ -54,10 +66,12 @@ menu "On-chip Peripheral Drivers"
             config BSP_UART3_RX_USING_DMA
                 bool "Enable UART3 RX DMA"
                 depends on BSP_USING_UART3
+                select BSP_USING_UART_DMA
                 default n
             config BSP_UART3_TX_USING_DMA
                 bool "Enable UART3 TX DMA"
                 depends on BSP_USING_UART3
+                select BSP_USING_UART_DMA
                 default n
         endif
         

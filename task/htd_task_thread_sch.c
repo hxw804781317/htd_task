@@ -545,5 +545,5 @@ void htd_os_sch_uninit(void* p_object)
 {
     htd_os_msg_send_handle(p_object, 0xffff, NULL, NULL, 0);
 }
-#endif /*!defined(BSP_USING_NONOS)*/
+#endif /*!defined(HTD_TASK_NONOS)*/
 

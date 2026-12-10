@@ -7,7 +7,7 @@
 
 
 //////////////////////////////////////////////////////////////////////
-#if defined(BSP_USING_NONOS)
+#if defined(HTD_TASK_NONOS)
 // @brief 获取系统时间，单位毫秒
 uint32_t htd_time_ms_get(void)
 {
@@ -16,14 +16,14 @@ uint32_t htd_time_ms_get(void)
 #endif /*defined(HTD_USING_NONOS)*/
 
 
-#if defined(HTD_BOOT_ENABLE) && 1
-HTD_SECTION(".firmware_header") const boot_firmware_header_t m_header = {
-    .boot_hdr = {
-        .magic = HTD_BOOT_MAGIC,
+#if defined(HTD_BOOTLOADER_ENABLE) && 1
+HTD_SECTION(".firmware_header") const bootloader_firmware_header_t m_header = {
+    .head = {
+        .magic = HTD_BOOTLOADER_MAGIC,
         .verify_code = {0},                                         // 需要脚本修改
-        .fw_size = sizeof(boot_firmware_header_t) + 1024*1024,      // 需要脚本修改
-        .fw_hdr_size = sizeof(boot_firmware_header_t),
-        .update_type = BOOT_UPDATE_TYPE_FULL,
+        .fw_size = sizeof(bootloader_firmware_header_t) + 1024*1024,      // 需要脚本修改
+        .fw_hdr_size = sizeof(bootloader_firmware_header_t),
+        .update_type = BOOTLOADER_UPDATE_TYPE_FULL,
         .ver_major = VERSION_MAJOR,
         .ver_minor = VERSION_MINOR,
         .ver_revision = VERSION_REVISION,
@@ -141,12 +141,15 @@ void app_board_init(void)
     //htd_task_sch_init(5);
     // 初始化设备
     htd_dev_init();
+    // 初始化分区表
+    htd_partition_init();
     // 控制台开始接收数据
     //app_console_read_start();
 #endif
+    
 
-#if defined(HTD_BOOT_ENABLE)
-    //boot_state_update_in_application(BOOT_UPDATE_TYPE_NONE, BOOT_STATE_IMAGE_OK);
+#if defined(HTD_BOOTLOADER_ENABLE)
+    //bootloader_state_update_in_application(BOOTLOADER_UPDATE_TYPE_NONE, BOOTLOADER_STATE_IMAGE_OK);
 #endif /*#if defined(HTD_BOOT_ENABLE)*/
 }
 

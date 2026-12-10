@@ -11,7 +11,7 @@ extern "C" {
 
 
 typedef uint32_t sys_prot_t;
-#ifndef BSP_USING_NONOS
+#ifndef HTD_TASK_NONOS
     typedef htd_sem_t* sys_sem_t;
     typedef htd_mutex_lock_t* sys_mutex_t;
     typedef htd_mq_t  sys_mbox_t;

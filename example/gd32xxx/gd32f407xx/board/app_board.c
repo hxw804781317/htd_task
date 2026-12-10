@@ -7,7 +7,7 @@
 
 
 //////////////////////////////////////////////////////////////////////
-#if defined(BSP_USING_NONOS)
+#if defined(HTD_TASK_NONOS)
 // @brief 获取系统时间，单位毫秒
 uint32_t htd_time_ms_get(void)
 {
