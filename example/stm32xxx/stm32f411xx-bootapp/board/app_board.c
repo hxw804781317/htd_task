@@ -144,5 +144,7 @@ void app_board_init(void)
     // 控制台开始接收数据
     app_console_read_start();
 #endif
+    // 初始化分区信息
+    htd_partition_init();
 }
 

@@ -106,6 +106,8 @@ void app_board_init(void)
     //htd_wdt_init();
     // 初始化设备
     htd_dev_init();
+    // 初始化分区
+    htd_partition_init();
     // 控制台开始接收数据
     //htd_console_read_start();
 }

@@ -339,7 +339,7 @@
               <MiscControls></MiscControls>
               <Define>STM32F411xE, USE_HAL_DRIVER, USE_FULL_LL_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>.;applications;..\..\..\components\htd_bootloader;..\..\..\components\htd_bootloader\src;..\..\..\components\htd_bootloader\port;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f4;..\..\..\external;..\..\..\external\FastLZ;..\..\..\external\micro-ecc;..\..\..\external\segger_rtt;..\..\..\peripherals;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Device\ST\stm32f4xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\STM32F4xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Include;board</IncludePath>
+              <IncludePath>.;applications;..\..\..\components\htd_bootloader;..\..\..\components\htd_bootloader\src;..\..\..\components\htd_bootloader\port;..\..\..\components;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\boot_uf2;..\..\..\device\drv_stm32fxxx;..\..\..\device\drv_stm32fxxx\stm32f4;..\..\..\external;..\..\..\external\FastLZ;..\..\..\external\micro-ecc;..\..\..\external\segger_rtt;..\..\..\peripherals;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\mcu_sdk\stm32fxxx;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Device\ST\stm32f4xx\Include;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\STM32F4xx_HAL_Driver\Inc;..\..\..\mcu_sdk\stm32fxxx\STM32F4xx_HAL\CMSIS\Include;board</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -394,9 +394,9 @@
           <GroupName>htd-boot</GroupName>
           <Files>
             <File>
-              <FileName>htd_bootloader_process.c</FileName>
+              <FileName>htd_bootloader_overwrite_swap.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_process.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_swap.c</FilePath>
             </File>
             <File>
               <FileName>htd_bootloader_config.c</FileName>
@@ -404,19 +404,9 @@
               <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_config.c</FilePath>
             </File>
             <File>
-              <FileName>htd_bootloader_overwrite_copy.c</FileName>
+              <FileName>htd_bootloader_port.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_copy.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_bootloader_decompress.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_decompress.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_bootloader_overwrite_swap.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_swap.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\port\htd_bootloader_port.c</FilePath>
             </File>
             <File>
               <FileName>htd_bootloader_ymodem.c</FileName>
@@ -424,15 +414,35 @@
               <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_ymodem.c</FilePath>
             </File>
             <File>
-              <FileName>htd_bootloader_port.c</FileName>
+              <FileName>htd_bootloader_decompress.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_bootloader\port\htd_bootloader_port.c</FilePath>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_decompress.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_bootloader_overwrite_copy.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_overwrite_copy.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_bootloader_process.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_process.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_bootloader_download.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_bootloader\src\htd_bootloader_download.c</FilePath>
             </File>
           </Files>
         </Group>
         <Group>
           <GroupName>htd_console</GroupName>
           <Files>
+            <File>
+              <FileName>htd_console_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
+            </File>
             <File>
               <FileName>htd_console_history.c</FileName>
               <FileType>1</FileType>
@@ -448,16 +458,16 @@
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
             </File>
-            <File>
-              <FileName>htd_console_port.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
-            </File>
           </Files>
         </Group>
         <Group>
           <GroupName>htd_device</GroupName>
           <Files>
+            <File>
+              <FileName>bootuf2.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\boot_uf2\bootuf2.c</FilePath>
+            </File>
             <File>
               <FileName>htd_drv_adc.c</FileName>
               <FileType>1</FileType>
@@ -617,6 +627,11 @@
               <FileName>htd_dev_info.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\htd_dev_info.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_dev_mtd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\htd_dev_mtd.c</FilePath>
             </File>
             <File>
               <FileName>htd_dev_pm.c</FileName>
@@ -1324,14 +1339,14 @@
               <FilePath>board\app_board.c</FilePath>
             </File>
             <File>
-              <FileName>startup_stm32f411xe.s</FileName>
-              <FileType>2</FileType>
-              <FilePath>board\startup_stm32f411xe.s</FilePath>
-            </File>
-            <File>
               <FileName>stm32f4xx_it.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\stm32f4xx_it.c</FilePath>
+            </File>
+            <File>
+              <FileName>startup_stm32f411xe.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>board\startup_stm32f411xe.s</FilePath>
             </File>
             <File>
               <FileName>stm32f4xx_hal_msp.c</FileName>

@@ -38,7 +38,7 @@
       "name": "partition",
       "partition": "partition",
       "file": "partition.bin",
-      "enabled": false,
+      "enabled": true,
       "optional": false,
       "note": "分区表(不使用)"
     },

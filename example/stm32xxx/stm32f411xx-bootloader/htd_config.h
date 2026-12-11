@@ -28,26 +28,10 @@
 /* components config */
 #define HTD_BOOTLOADER_ENABLE 1
 #define HTD_BOOTLOADER_IN_BOOTLOADER 1
-/* HTD_BOOTLOADER_USE_PARTITION is not set */
-#define HTD_BOOTLOADER_ADDR 0x8000000
-#define HTD_BOOTLOADER_SIZE 0x8000
-#define HTD_BOOTLOADER_BANKA_ADDR 0x8010000
-#define HTD_BOOTLOADER_BANKA_SIZE 0x30000
-#define HTD_BOOTLOADER_BANKB_ADDR 0x8040000
-#define HTD_BOOTLOADER_BANKB_SIZE 0x40000
-#define HTD_BOOTLOADER_CONFIG_ADDR 0x8008000
-#define HTD_BOOTLOADER_CONFIG_SIZE 0x8000
+#define HTD_BOOTLOADER_USE_PARTITION 1
 #define HTD_BOOTLOADER_OVERWRITE_COPY 1
 /* HTD_BOOTLOADER_OVERWRITE_SWAP is not set */
-/* HTD_BOOTLOADER_SUPPORT_UPDATE_DIFF is not set */
-/* HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ is not set */
-#define HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ 1
-#define HTD_BOOTLOADER_SUPPORT_SERIAL 1
-#define HTD_BOOTLOADER_SERIAL_NAME "uart1"
-#define HTD_BOOTLOADER_SERIAL_TX_PINNUM 0x09
-#define HTD_BOOTLOADER_SERIAL_RX_PINNUM 0x0A
-#define HTD_BOOTLOADER_SERIAL_BAUDRATE 115200
-#define HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM 1
+#define HTD_BOOTLOADER_MINI 1
 #define HTD_CONSOLE_ENABLE 1
 #define HTD_CONSOLE_NAME "htd"
 /* HTD_CONSOLE_SUPPORT_CMD is not set */
@@ -85,15 +69,7 @@
 /* end of external config */
 
 /* On-chip Peripheral Drivers */
-#define BSP_USING_UART 1
-#define BSP_USING_UART1 1
-/* BSP_UART1_RX_USING_DMA is not set */
-/* BSP_UART1_TX_USING_DMA is not set */
-/* BSP_USING_UART2 is not set */
-/* BSP_USING_UART3 is not set */
-/* BSP_USING_UART4 is not set */
-/* BSP_USING_UART5 is not set */
-/* BSP_USING_UART6 is not set */
+/* BSP_USING_UART is not set */
 /* BSP_USING_SPIM is not set */
 /* BSP_USING_I2CM is not set */
 /* BSP_USING_SDIO is not set */
@@ -106,6 +82,8 @@
 /* BSP_USING_USB_HOST is not set */
 /* BSP_USING_TIM_PWM_OCC is not set */
 /* end of On-chip Peripheral Drivers */
+
+#include "htd_partition_table.h"
 
 #include "version.h"
 

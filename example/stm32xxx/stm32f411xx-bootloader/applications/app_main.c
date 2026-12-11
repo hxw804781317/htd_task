@@ -107,6 +107,7 @@ int main(void)
     } 
 #endif
 
+#if 0
     uint32_t err_code;
     while (1) {
         err_code = htd_bootloader_download_process();
@@ -118,7 +119,7 @@ int main(void)
             break;
         }
     }
-
+#endif
     // 进入休眠
     while (1) {
         htd_delay_ms(1000);
