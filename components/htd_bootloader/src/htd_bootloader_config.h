@@ -18,6 +18,9 @@ extern "C" {
 #define ERR_BOOTLOADER_INVALID_STATE            (-0x22)
 #define ERR_BOOTLOADER_TIMEOUT                  (-0x23)
 #define ERR_BOOTLOADER_BUSY                     (-0x24)
+#define ERR_BOOTLOADER_NOT_FOUND                (-0x25)
+#define ERR_BOOTLOADER_INVALID_DATA             (-0x26)
+#define ERR_BOOTLOADER_INVALID_ADDR             (-0x27)
 
 // 状态
 #define BOOTLOADER_STATE_NONE                   0

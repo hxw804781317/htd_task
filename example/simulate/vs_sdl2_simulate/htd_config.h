@@ -6,6 +6,8 @@
 
 /* HTD-TASK */
 #define HTD_TASK_ENABLE 1
+#define HTD_TLV_ENABLE 1
+#define HTD_PARTITION_ENABLE 1
 #define HTD_TASK_WIN32_SDL2 1
 #define HTD_TASK_THREAD_PRIORITY 28
 #define HTD_TASK_THREAD_STACK_SIZE 4096
@@ -18,7 +20,7 @@
 /* end of HTD-TASK */
 
 /* components config */
-/* HTD_BOOT_ENABLE is not set */
+/* HTD_BOOTLOADER_ENABLE is not set */
 #define HTD_CONSOLE_ENABLE 1
 #define HTD_CONSOLE_NAME "htd"
 #define HTD_CONSOLE_SUPPORT_CMD 1

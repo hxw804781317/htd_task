@@ -390,3 +390,4 @@ void drv_clock_timer_enable(void* p_instance, bool is_enable)
     if (p_instance == TIM14) { if (is_enable) { __HAL_RCC_TIM14_CLK_ENABLE(); } else { __HAL_RCC_TIM14_CLK_DISABLE(); } return; }
 #endif
 }
+

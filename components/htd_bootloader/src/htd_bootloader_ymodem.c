@@ -104,8 +104,11 @@ static int32_t ymodem_handshake(ymodem_ctx_t* p_ctx, uint32_t timeout_ms)
     }
     ymodem_write_byte(p_ctx, YMODEM_CMD_ACK);
     
-    // 发送请求文件指令
+    // 发送请求文件指令, 首包之后的第一个数据包序号为 1
     p_ctx->state = YMODEM_STATE_LINK;
+    p_ctx->expect_seq = 1;
+    p_ctx->retry_cnt = 0;
+    p_ctx->timeout_cnt = 0;
     ymodem_write_byte(p_ctx, YMODEM_CMD_C);
     return ERR_YMODEM_OK;
 }
@@ -121,26 +124,41 @@ static int32_t ymodem_request_data(ymodem_ctx_t *p_ctx, uint32_t data_sz, ymodem
         return ERR_YMODEM_DATA_SIZE;
     }
 
-    if (p_ctx->state == YMODEM_STATE_LINK) {
-        if (p_ctx->recv_data[0] == 0x00) {
-            return ERR_YMODEM_OK;
-        }
-    }
-    p_ctx->state = YMODEM_STATE_TRANSLATE;
-
-    // 检查数据
-    if ((p_ctx->recv_data[0] + p_ctx->recv_data[1]) != 0xFF) {
+    // 包头和包头反码
+    if ((uint8_t)(p_ctx->recv_data[0] + p_ctx->recv_data[1]) != 0xFF) {
         print_error("seq error. %02x,%02x", p_ctx->recv_data[0], p_ctx->recv_data[1]);
         return ERR_YMODEM_SEQ;
     }
+	
+    uint8_t seq = p_ctx->recv_data[0];
+    if (p_ctx->state == YMODEM_STATE_LINK) {
+        if (seq == 0x00) {
+            // 首包的重复包, 直接应答不再投递
+            return ERR_YMODEM_DUPLICATE;
+        }
+        p_ctx->state = YMODEM_STATE_TRANSLATE;
+    }
+
+    // 序号必须是期望值: 收到上一包说明上位机没收到 ACK, 丢弃并重新应答即可,
+    // 收到别的序号说明丢包, 交给上层回 NAK 请求重传
+    if (seq != p_ctx->expect_seq) {
+        if (seq == (uint8_t)(p_ctx->expect_seq - 1)) {
+            print_warning("dup pkg. %02x exp %02x", seq, p_ctx->expect_seq);
+            return ERR_YMODEM_DUPLICATE;
+        } else {
+            print_error("seq err. %02x exp %02x", seq, p_ctx->expect_seq);
+            return ERR_YMODEM_SEQ;
+        }
+    }
+
     uint16_t recv_crc = (uint16_t)(p_ctx->recv_data[recv_size-2] << 8) | p_ctx->recv_data[recv_size-1];
     if (recv_crc != htd_ymodem_crc16(&p_ctx->recv_data[2], data_sz)) {
-        print_error("crc error.");
+        print_error("crc err. 0x%02x", seq);
         return ERR_YMODEM_CRC;
     }
     // 通告接收到数据
     if (p_ctx->evt_notify_handle) {
-        print_debug("seq: 0x%02x", p_ctx->recv_data[0]);
+        print_debug("seq: 0x%02x", seq);
         if (0 == p_ctx->evt_notify_handle(YMODEM_EVT_RECV_DATA, &p_ctx->recv_data[2], data_sz)) {
             *cmd = YMODEM_CMD_ACK;
         } else {
@@ -149,6 +167,10 @@ static int32_t ymodem_request_data(ymodem_ctx_t *p_ctx, uint32_t data_sz, ymodem
     } else {
         *cmd = YMODEM_CMD_ACK;
     }
+    // 只有真正投递出去的包才推进接收窗口
+    p_ctx->expect_seq = seq + 1;
+    p_ctx->retry_cnt = 0;
+    p_ctx->timeout_cnt = 0;
     return ERR_YMODEM_OK;
 }
 
@@ -164,13 +186,20 @@ static int32_t ymodem_cmd_translate(ymodem_ctx_t *p_ctx, uint32_t timeout_ms)
         data_sz = 128;
     } else if (cmd == YMODEM_CMD_STX) {     // 
         data_sz = 1024;
+    } else if (cmd == YMODEM_CMD_NONE) {    // 还没有收到包起始符, 交给上层决定超时
+        return ERR_YMODEM_TIMEOUT;
     } else {
-        print_error("cmd error.");
+        print_error("cmd err. 0x%02x", cmd);
         return ERR_YMODEM_CMD;           // 
     }
     
     int32_t err = ymodem_request_data(p_ctx, data_sz, &cmd);
     if (err != ERR_YMODEM_OK) {
+        if (err == ERR_YMODEM_DUPLICATE) {
+            // 重传包已在 request_data 里丢弃, 这里补一个 ACK 让上位机继续发下一包, 序号窗口不推进
+            ymodem_write_byte(p_ctx, YMODEM_CMD_ACK);
+            return ERR_YMODEM_OK;
+        }	    
         return err;
     }
     if (cmd == YMODEM_CMD_CAN) {
@@ -233,6 +262,9 @@ static int32_t ymodem_cmd_finishing(ymodem_ctx_t *p_ctx, uint32_t timeout_ms)
             }
         } 
         p_ctx->state = YMODEM_STATE_TRANSLATE;
+        p_ctx->expect_seq = 1;
+        p_ctx->retry_cnt = 0;
+        p_ctx->timeout_cnt = 0;
         return ERR_YMODEM_OK;
     }
     
@@ -268,10 +300,34 @@ bool htd_ymodem_process(ymodem_ctx_t* p_ctx, uint32_t timeout_ms)
         return false;
         
     } else if (p_ctx->state == YMODEM_STATE_LINK || p_ctx->state == YMODEM_STATE_TRANSLATE) {
-        if (ERR_YMODEM_OK != ymodem_cmd_translate(p_ctx, timeout_ms)) {
+        err_code = ymodem_cmd_translate(p_ctx, timeout_ms);
+        if (err_code == ERR_YMODEM_OK) {
+            return true;
+        }
+        if (err_code == ERR_YMODEM_CANCEL) {
             ymodem_rx_flush(p_ctx);
             return false;
         }
+        if (err_code == ERR_YMODEM_TIMEOUT) {
+            // 每隔空闲轮数补一次 NAK 提示上位机重传, 空闲本身不算失败,
+            // 整体超时由下载流程(调用方)负责
+            if (++p_ctx->timeout_cnt >= YMODEM_IDLE_NAK_TICKS) {
+                p_ctx->timeout_cnt = 0;
+                ymodem_write_byte(p_ctx, YMODEM_CMD_NAK);
+            }
+            return true;
+        }
+        // 校验错/序号错/长度错: 原来出错即放弃; 改为回 NAK 请求重传当前包, 累计超过重试上限才中止整次传输
+        if (++p_ctx->retry_cnt > YMODEM_PKG_RETRY_MAX) {
+            print_error("retry exceeded. %d", err_code);
+            p_ctx->state = YMODEM_STATE_NONE;
+            ymodem_rx_flush(p_ctx);
+            return false;
+        }
+        print_warning("retry pkg. %d", err_code);
+        ymodem_rx_flush(p_ctx);
+        ymodem_write_byte(p_ctx, YMODEM_CMD_NAK);
+        return true;
         
     } else if (p_ctx->state == YMODEM_STATE_FINISHING) {
         if (ERR_YMODEM_OK != ymodem_cmd_finishing(p_ctx, timeout_ms)) {
@@ -314,6 +370,11 @@ const char* htd_ymodem_fileinfo_get(const uint8_t* p_param, uint32_t param_len, 
     while (p_param[0]) {
         if (p_param[0] < '0' || p_param[0] > '9') {
             break;
+        }
+        // 保证 size 不溢出
+        if (size > ((0xffffffffUL - (uint32_t)(p_param[0] - '0')) / 10)) {
+            print_error("size overflow.");
+            return NULL;
         }
         size *= 10;
         size += p_param[0] - '0';

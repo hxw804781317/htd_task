@@ -48,7 +48,17 @@ typedef uint32_t ymodem_evt_t;
 #define ERR_YMODEM_CRC              (-0x13)     // 校验码错误
 #define ERR_YMODEM_DATA_SIZE        (-0x14)     // 数据大小
 #define ERR_YMODEM_CANCEL           (-0x15)     // 取消传输 Cancel
+#define ERR_YMODEM_DUPLICATE        (-0x16)     // 重复包(上位机重传), 数据已丢弃
 typedef int32_t ymodem_err_t;
+
+// 单个数据包的最大重试次数, 超过后放弃本次传输
+#ifndef YMODEM_PKG_RETRY_MAX
+    #define YMODEM_PKG_RETRY_MAX    10
+#endif
+// 线路空闲多少轮补发一次 NAK
+#ifndef YMODEM_IDLE_NAK_TICKS
+    #define YMODEM_IDLE_NAK_TICKS   10
+#endif
 
 // 读数据
 typedef int32_t (*ymodem_serial_read_func_t)(uint8_t* p_data, int32_t data_len, uint32_t timeout_ms);
@@ -64,6 +74,9 @@ typedef struct {
     ymodem_evt_notify_t evt_notify_handle;
     uint8_t recv_data[1024+5];
     ymodem_state_t state;
+    uint8_t expect_seq;             // 期望收到的下一个包序号, 用于识别重传包和乱序包
+    uint8_t retry_cnt;              // 当前包连续出错次数, 达到重试上限才结束
+    uint16_t timeout_cnt;           // 连续空闲轮数, 达到阈值补一次 NAK
     bootloader_update_type_t update_type;
     void* p_dev;
 } ymodem_ctx_t;

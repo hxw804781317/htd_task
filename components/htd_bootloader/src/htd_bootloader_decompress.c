@@ -8,7 +8,13 @@
 
 
 //////////////////////////////////////////////////////////////////////
-#if defined(HTD_BOOTLOADER_IN_BOOTLOADER)
+// 解压缩配置，不要修改
+#define BOOT_DECOMPRESS_BUFFER_SIZE         4096
+#define BOOT_COMPRESS_BUFFER_SIZE           4096
+#define BOOT_COMPRESS_BUFFER_PADDING        400
+
+
+#if defined(HTD_BOOTLOADER_IN_BOOTLOADER) && (defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ) || defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ))
 // @brief 保存解压进度
 static int32_t bootloader_config_decompress_progress_set(bootloader_object_t* p_object, uint32_t rd_offset, uint32_t wr_offset)
 {
@@ -90,7 +96,7 @@ bool bootloader_decompress_quicklz(bootloader_object_t* p_object)
         bootloader_flash_write(p_flash, p_object->addrB_dst, de_buff, opt_size);
         wr_offset += opt_size;
         p_object->addrB_dst += opt_size;
-        // 保存解压进度
+        // 解压进度恢复以压缩单位为颗粒，压缩单位必须是擦除单位的约数
         bootloader_config_decompress_progress_set(p_object, rd_offset, wr_offset);
     }
 
@@ -101,6 +107,7 @@ bool bootloader_decompress_quicklz(bootloader_object_t* p_object)
     return true;
 }
 #endif
+
 #if defined(HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ)
 //////////////////////////////////////////////////////////////////////
 #include "fastlz.h"

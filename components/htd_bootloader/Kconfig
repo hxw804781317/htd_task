@@ -53,22 +53,34 @@ if HTD_BOOTLOADER_ENABLE
             bool "overwrite method: swap"
     endchoice 
 
-    config HTD_BOOTLOADER_SUPPORT_UPDATE_DIFF
+    config HTD_BOOTLOADER_MINI
         depends on HTD_BOOTLOADER_IN_BOOTLOADER
-        bool "Update method: diff"
+        depends on HTD_BOOTLOADER_OVERWRITE_COPY
+        bool "Mini mode: crc32 verify + copy only"
         default n
+        help
+          Minimal bootloader, no signature / diff / compress.
+          On boot: if the version in bank B is newer than bank A, the whole
+          image of bank B is copied to bank A; then bank A is verified by
+          crc32 and jumped to.
+          The image header carries a crc32 field filled by
+          "htd_bootloader_head_make.py -m 1 / -m 2"; the signature in the same
+          header is ignored in mini mode. It must be used with
+          HTD_BOOTLOADER_OVERWRITE_COPY.
+
     config HTD_BOOTLOADER_SUPPORT_COMPRESS_QUICKLZ
         select HTD_LIB_USE_QUICKLZ
-        depends on HTD_BOOTLOADER_IN_BOOTLOADER
+        depends on (HTD_BOOTLOADER_IN_BOOTLOADER && (!HTD_BOOTLOADER_MINI))
         bool "Update method: compress quicklz"
         default n
     config HTD_BOOTLOADER_SUPPORT_COMPRESS_FASTLZ
         select HTD_LIB_USE_FASTLZ
-        depends on HTD_BOOTLOADER_IN_BOOTLOADER
+        depends on (HTD_BOOTLOADER_IN_BOOTLOADER && (!HTD_BOOTLOADER_MINI))
         bool "Update method: compress fastlz"
         default n
         
     config HTD_BOOTLOADER_SUPPORT_SERIAL
+        depends on !HTD_BOOTLOADER_MINI
         bool "Support Serial"
         default n
     config HTD_BOOTLOADER_SERIAL_NAME

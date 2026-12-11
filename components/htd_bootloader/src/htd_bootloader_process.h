@@ -9,18 +9,20 @@
 #include "htd_bootloader_port.h"
 #include "htd_bootloader_config.h"
 #include "htd_bootloader_ymodem.h"
+#include "htd_bootloader_download.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif /*__cplusplus*/
 
 
-// boot 头部信息, 80字节
+// boot 头部信息, 84字节
 typedef struct {
     uint32_t magic;                 // 魔数，固件和boot必须一致
     uint8_t verify_code[64];        // 使用私钥对sha256的值做签名，使用公钥验证
-    uint32_t fw_size;               // 固件大小，单位字节，包含所有头部数据
+    uint32_t crc32;                 // 固件 crc32, 范围与签名的覆盖范围一致(见 HTD_BOOTLOADER_VERIFY_SKIP)
 
+    uint32_t fw_size;               // 固件大小，单位字节，包含所有头部数据
     uint16_t fw_hdr_size;           // 固件头部大小，sizeof(bootloader_firmware_header_t)
     bootloader_update_type_t update_type; // 升级方式, 固件类型
     uint8_t reserve0;
@@ -32,6 +34,10 @@ typedef struct {
 }bootloader_header_t;
 #define HTD_BOOTLOADER_MAGIC              0xae667182
 #define HTD_BOOTLOADER_VERIFY_CODE_OFFSET ((uint32_t)((const uint8_t*)&((bootloader_header_t*)0)->verify_code - (const uint8_t*)0))
+#define HTD_BOOTLOADER_CRC32_OFFSET       ((uint32_t)((const uint8_t*)&((bootloader_header_t*)0)->crc32 - (const uint8_t*)0))
+// 签名和 crc32 的覆盖起点: 从 fw_size 字段开始到固件结尾。
+// 它前面的头部字段(含 verify_code 和 crc32 自己)都不参与, 所以先算校验值再写头部不会自相矛盾
+#define HTD_BOOTLOADER_VERIFY_SKIP        ((uint32_t)((const uint8_t*)&((bootloader_header_t*)0)->fw_size - (const uint8_t*)0))
 
 
 // 固件头部信息, 该结构体大小必须为512字节
@@ -72,16 +78,17 @@ typedef struct {
     uint8_t swap_data[HTD_BOOTLOADER_OVERWRITE_UNIT];
 }bootloader_object_t;
 
+
+
 // @brief 获取环境信息
 bootloader_env_t* htd_bootloader_env_info_get(void);
-// @brief boot 主流程
-bool htd_bootloader_process(uint32_t* program_addr);
 // @brief 获取全量升级下载地址
 uint32_t htd_bootloader_full_download_addr_get(void);
 // @brief 获取压缩升级下载地址
 uint32_t htd_bootloader_lz_download_addr_get(uint32_t filesize);
-// @brief 下载固件流程, while 循环不断调用，返回1则代表下载完成
-uint32_t htd_bootloader_download_process(void);
+// @brief boot 主流程
+bool htd_bootloader_process(uint32_t* program_addr);
+
 
 
 #ifdef __cplusplus

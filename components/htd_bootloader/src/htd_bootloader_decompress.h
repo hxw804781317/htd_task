@@ -13,11 +13,6 @@
 extern "C" {
 #endif /*__cplusplus*/
 
-// 解压缩配置
-#define BOOT_DECOMPRESS_BUFFER_SIZE         4096
-#define BOOT_COMPRESS_BUFFER_SIZE           4096
-#define BOOT_COMPRESS_BUFFER_PADDING        400
-
 
 // @brief quicklz 解压
 bool bootloader_decompress_quicklz(bootloader_object_t* p_object);

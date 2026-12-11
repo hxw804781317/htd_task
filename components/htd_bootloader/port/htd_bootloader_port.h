@@ -31,6 +31,20 @@ extern "C" {
 // 是否支持 YModem 通信协议
 //#define HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM      1
 
+// 极简模式: 只做 crc32 校验 + copy 升级
+// 打开后启动流程变成: B 区版本比 A 区新就整块拷到 A 区, 然后校验 A 区的 crc32, 通过就跳转 A 区。
+// 不参与交换/回滚/解压/签名验证, 也不看配置区的状态机; 需要同时打开 HTD_BOOTLOADER_OVERWRITE_COPY。
+// crc32 存放在头部的 crc32 字段(覆盖 [fw_size 字段起始, fw_size)), 和签名模式共用同一份头部布局,
+// 打包用 htd_bootloader_head_make.py -m 1 / -m 2 就会填好, 极简模式不看签名。
+//#define HTD_BOOTLOADER_MINI                       1
+
+// 极简模式没有下载链路: 串口和 YModem 一律裁掉, 配置里残留打开也不生效。
+// 升级只能靠外部把固件写到 bankB(烧写器/产线工具), 然后复位由 B 区版本号触发拷贝。
+#if defined(HTD_BOOTLOADER_MINI)
+    #undef HTD_BOOTLOADER_SUPPORT_SERIAL
+    #undef HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM
+#endif
+
 
 #ifdef HTD_BOOTLOADER_SUPPORT_SERIAL
     // 串口设备名字
@@ -109,6 +123,9 @@ extern "C" {
 #ifndef htd_strlen
     #define htd_strlen(str)                 strlen(str)
 #endif
+#ifndef htd_strcmp
+    #define htd_strcmp(v1, v2)              strcmp(v1, v2)
+#endif
 #ifndef htd_malloc
     #define htd_malloc(s)                   malloc(s)
 #endif
@@ -175,7 +192,10 @@ void bootloader_sha256_final(void *p_ctx, uint8_t output[32]);
 
 
 // @brief 通过私钥 p_skey 对 p_data 数值进行 ECDSA 签名
+//        只在 PC 侧(生成固件、测试台)编译; 设备端不签名, 也不引用 htd_rng
+#if defined(_WIN32)
 bool bootloader_secp256r1_sign(const uint8_t* p_skey, uint8_t const * p_data, uint32_t data_len, uint8_t* p_out_signa);
+#endif
 // @brief 通过公钥 p_pkey 校验 ECDSA 签名
 bool bootloader_secp256r1_verify(uint8_t const *p_pkey, uint8_t const * p_data, uint32_t data_len, uint8_t const *p_signa);
 

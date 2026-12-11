@@ -21,8 +21,11 @@ extern "C" {
 
 // 是否支持命令输入
 //#define HTD_CONSOLE_SUPPORT_CMD                 1
+
 // 是否支持命令存储
-//define HTD_CONSOLE_SUPPORT_CMD_HISTORY          1
+#ifdef HTD_CONSOLE_SUPPORT_CMD
+    //define HTD_CONSOLE_SUPPORT_CMD_HISTORY    1
+#endif
 
 // 命令行长度(可输入字符长度)
 #ifndef HTD_CONSOLE_CMD_SIZE
@@ -30,7 +33,11 @@ extern "C" {
 #endif
 // 保存的命令行行数
 #ifndef HTD_CONSOLE_HISTORY_LINES
-    #define HTD_CONSOLE_HISTORY_LINES           5
+    #ifdef HTD_CONSOLE_SUPPORT_CMD_HISTORY
+        #define HTD_CONSOLE_HISTORY_LINES       5
+    #else
+        #define HTD_CONSOLE_HISTORY_LINES       0
+    #endif
 #endif
 // 命令行参数个数
 #ifndef HTD_CONSOLE_ARG_MAX

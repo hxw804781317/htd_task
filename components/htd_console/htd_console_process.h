@@ -40,7 +40,7 @@ typedef struct {
 
 
 typedef struct {
-#if HTD_CONSOLE_HISTORY_LINES > 0
+#if defined(HTD_CONSOLE_SUPPORT_CMD_HISTORY) && (HTD_CONSOLE_HISTORY_LINES > 0)
     htd_slist_node_t history_head;
     history_cmd_t* history_current;
     uint8_t history_count;

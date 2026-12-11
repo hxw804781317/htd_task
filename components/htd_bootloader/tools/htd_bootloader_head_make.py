@@ -11,12 +11,13 @@ from binascii import unhexlify
 from pathlib import Path
 
 import hashlib
+import zlib
 from cryptography.hazmat.primitives.asymmetric import ec, utils
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.backends import default_backend
 from cryptography.exceptions import InvalidSignature
-
 import read_macro
+
 HTD_BOOTLOADER_MAGIC = 0xae667182
 
 
@@ -130,23 +131,27 @@ def uecc_verify(public_key: bytes, data: bytes, signature: bytes) -> bool:
         return False
 
 """
-修改文件bootloader包头
+修改文件bootloader包头(头部 84 字节, 与 htd_bootloader_process.h 的 bootloader_header_t 一致)
 typedef struct {
-    uint32_t magic;                 // 魔数，固件和boot必须一致
-    uint8_t verify_code[64];        // 使用私钥对sha256的值做签名，使用公钥验证
-    uint32_t fw_size;               // 固件大小，单位字节，包含所有头部数据
-    
-    uint16_t fw_hdr_size;           // 固件头部大小，sizeof(boot_firmware_header_t)
-    uint8_t update_type;            // 升级方式, 固件类型
-    uint8_t reserve0;
-    
-    uint8_t ver_major;              // 主版本号
-    uint8_t ver_minor;              // 次版本号
-    uint8_t ver_revision;           // 修订版本
-    uint8_t ver_reserve;            // 保留版本号
+    uint32_t magic;                 // 0..3    魔数，固件和boot必须一致
+    uint8_t verify_code[64];        // 4..67   使用私钥对sha256的值做签名，使用公钥验证
+    uint32_t crc32;                 // 68..71  固件 crc32, 覆盖 [fw_size 字段起始, fw_size)
+    uint32_t fw_size;               // 72..75  固件大小，单位字节，包含所有头部数据
+    uint16_t fw_hdr_size;           // 76..77  固件头部大小，sizeof(bootloader_firmware_header_t)
+    uint8_t update_type;            // 78      升级方式, 固件类型
+    uint8_t reserve0;               // 79
+    uint8_t ver_major;              // 80      主版本号
+    uint8_t ver_minor;              // 81      次版本号
+    uint8_t ver_revision;           // 82      修订版本
+    uint8_t ver_reserve;            // 83      保留版本号
 }bootloader_header_t;
 #define HTD_BOOTLOADER_MAGIC              0xae667182
 """
+HTD_BOOTLOADER_HDR_SIZE = 84
+HTD_BOOTLOADER_VERIFY_SKIP = 72     # 签名/crc32 的覆盖起点 = offsetof(fw_size)
+HTD_BOOTLOADER_CRC32_OFFSET = 68
+
+
 def boot_head_change(file_data, out_file, private_key):
     # 校验魔数
     magic = struct.unpack_from('<I', file_data, 0)[0]
@@ -156,12 +161,15 @@ def boot_head_change(file_data, out_file, private_key):
     total_size = len(file_data);
     if total_size <= 512:
         raise ValueError(f"file size is small. %d", total_size);
-    struct.pack_into('<I', file_data, 68, total_size);
+    struct.pack_into('<I', file_data, HTD_BOOTLOADER_VERIFY_SKIP, total_size);
+    # crc32 覆盖 [72, fw_size), 与签名的覆盖范围一致; 所有模式都填, 保证包头布局统一
+    crc = zlib.crc32(file_data[HTD_BOOTLOADER_VERIFY_SKIP:]) & 0xFFFFFFFF
+    struct.pack_into('<I', file_data, HTD_BOOTLOADER_CRC32_OFFSET, crc)
     # sha256
-    data_sha256 = hashlib.sha256(file_data[68:]).digest();
+    data_sha256 = hashlib.sha256(file_data[HTD_BOOTLOADER_VERIFY_SKIP:]).digest();
     # 签名
     signature = uecc_sign(private_key, data_sha256);
-    file_data[4:68] = signature;
+    file_data[4:HTD_BOOTLOADER_CRC32_OFFSET] = signature;
     with open(out_file, 'wb') as f:
         f.write(file_data)
 
@@ -188,15 +196,16 @@ def boot_head_make(ver_file, update_type):
     ver_minor = read_macro_int(ver_file, 'VERSION_MINOR');
     ver_revision = read_macro_int(ver_file, 'VERSION_REVISION');
     ver_reserve = read_macro_int(ver_file, 'VERSION_BUILDNUM');
-    buf = bytearray(80);
+    buf = bytearray(HTD_BOOTLOADER_HDR_SIZE);
     struct.pack_into('<I', buf, 0, HTD_BOOTLOADER_MAGIC);
-    struct.pack_into('<I', buf, 68, 0);
-    struct.pack_into('<H', buf, 72, 80);
-    buf[74] = update_type & 0xFF;
-    buf[76] = ver_major;
-    buf[77] = ver_minor;
-    buf[78] = ver_revision;
-    buf[79] = ver_reserve;
+    struct.pack_into('<I', buf, HTD_BOOTLOADER_CRC32_OFFSET, 0);
+    struct.pack_into('<I', buf, HTD_BOOTLOADER_VERIFY_SKIP, 0);
+    struct.pack_into('<H', buf, 76, HTD_BOOTLOADER_HDR_SIZE);
+    buf[78] = update_type & 0xFF;
+    buf[80] = ver_major;
+    buf[81] = ver_minor;
+    buf[82] = ver_revision;
+    buf[83] = ver_reserve;
     print("ver: %02x.%02x.%02x.%02x" % (ver_major, ver_minor, ver_revision, ver_reserve));
     return buf;
     
@@ -226,7 +235,7 @@ if __name__ == '__main__':
     # 导入文件
     with open(FLAGS.input, 'rb') as f:
         file_data = bytearray(f.read());
-    if FLAGS.make != 1:
+    if FLAGS.make == 2:      # 只有模式 2 才在前面加包头, 模式 1 是就地改头
         head_data = boot_head_make(FLAGS.ver, FLAGS.type);
         head_data += file_data;
         file_data = head_data;
