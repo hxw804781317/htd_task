@@ -337,7 +337,7 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_HAL_DRIVER, PY32F403xD, USE_FULL_LL_DRIVER, LFS_CONFIG=vfs_lfs_config.h, PY32F403</Define>
+              <Define>PY32F403, PY32F403xD, USE_HAL_DRIVER, LFS_CONFIG=vfs_lfs_config.h, USE_FULL_LL_DRIVER</Define>
               <Undefine></Undefine>
               <IncludePath>.;applications;..\..\..\components;..\..\..\components\htd_button;..\..\..\components\htd_console;..\..\..\device;..\..\..\device\boot_uf2;..\..\..\device\drv_py32fxxx;..\..\..\device\drv_py32fxxx\py32f4;..\..\..\external;..\..\..\external\segger_rtt;..\..\..\components\htd_led;..\..\..\peripherals;..\..\..\peripherals\eeprom;..\..\..\peripherals\eeprom\dev;..\..\..\peripherals\norflash;..\..\..\peripherals\norflash\dev;..\..\..\peripherals\pixel_led;..\..\..\peripherals\pixel_led\dev;..\..\..\peripherals\sdcard;..\..\..\peripherals\sdcard\dev;..\..\..;..\..\..\task;..\..\..\task\common;..\..\..\task\memheap;..\..\..\task\partition;..\..\..\components\htd_vfs;..\..\..\components\htd_vfs\filesystem\fs_win32_simulator;..\..\..\components\htd_vfs\filesystem\romfs;..\..\..\components\htd_vfs\lib;..\..\..\components\htd_vfs\filesystem\elm_fatfs;..\..\..\components\htd_vfs\lib\fatfs_elm;..\..\..\components\htd_vfs\filesystem\littlefs;..\..\..\components\htd_vfs\lib\littlefs-2.11.1;..\..\..\peripherals\imu_6axis;..\..\..\peripherals\imu_6axis\dev;..\..\..\mcu_sdk\py32fxxx;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\PY32F403_HAL_Driver\Inc;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Device\PUYA\PY32F403\Include;..\..\..\mcu_sdk\py32fxxx\PY32F403_Firmware_V1.4.8\CMSIS\Include;board</IncludePath>
             </VariousControls>
@@ -404,24 +404,24 @@
           <GroupName>htd_button</GroupName>
           <Files>
             <File>
-              <FileName>htd_button_port.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_button\htd_button_port.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_button_charlie.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_button\htd_button_charlie.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_button_gpio.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_button\htd_button_gpio.c</FilePath>
             </File>
             <File>
+              <FileName>htd_button_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_button\htd_button_port.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_button_matrix.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_button\htd_button_matrix.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_button_charlie.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_button\htd_button_charlie.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -429,24 +429,24 @@
           <GroupName>htd_console</GroupName>
           <Files>
             <File>
-              <FileName>htd_console_port.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
-            </File>
-            <File>
-              <FileName>htd_console_printf_fmt.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_console_history.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_history.c</FilePath>
             </File>
             <File>
+              <FileName>htd_console_port.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_port.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_console_process.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_console\htd_console_process.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_console_printf_fmt.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_console\htd_console_printf_fmt.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -609,6 +609,11 @@
               <FilePath>..\..\..\device\htd_dev_info.c</FilePath>
             </File>
             <File>
+              <FileName>htd_dev_mtd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\device\htd_dev_mtd.c</FilePath>
+            </File>
+            <File>
               <FileName>htd_dev_pm.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\device\htd_dev_pm.c</FilePath>
@@ -729,14 +734,14 @@
           <GroupName>htd_led</GroupName>
           <Files>
             <File>
-              <FileName>htd_led_charlie.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\components\htd_led\htd_led_charlie.c</FilePath>
-            </File>
-            <File>
               <FileName>htd_led_port.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\components\htd_led\htd_led_port.c</FilePath>
+            </File>
+            <File>
+              <FileName>htd_led_charlie.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\components\htd_led\htd_led_charlie.c</FilePath>
             </File>
             <File>
               <FileName>htd_led_blink.c</FileName>
@@ -1314,9 +1319,9 @@
           <GroupName>py32f403xx</GroupName>
           <Files>
             <File>
-              <FileName>py32f403_hal_msp.c</FileName>
+              <FileName>py32f403_it.c</FileName>
               <FileType>1</FileType>
-              <FilePath>board\py32f403_hal_msp.c</FilePath>
+              <FilePath>board\py32f403_it.c</FilePath>
             </File>
             <File>
               <FileName>system_py32f403.c</FileName>
@@ -1324,19 +1329,19 @@
               <FilePath>board\system_py32f403.c</FilePath>
             </File>
             <File>
-              <FileName>py32f403_it.c</FileName>
+              <FileName>startup_py32f403xx.s</FileName>
+              <FileType>2</FileType>
+              <FilePath>board\startup_py32f403xx.s</FilePath>
+            </File>
+            <File>
+              <FileName>py32f403_hal_msp.c</FileName>
               <FileType>1</FileType>
-              <FilePath>board\py32f403_it.c</FilePath>
+              <FilePath>board\py32f403_hal_msp.c</FilePath>
             </File>
             <File>
               <FileName>app_board.c</FileName>
               <FileType>1</FileType>
               <FilePath>board\app_board.c</FilePath>
-            </File>
-            <File>
-              <FileName>startup_py32f403xx.s</FileName>
-              <FileType>2</FileType>
-              <FilePath>board\startup_py32f403xx.s</FilePath>
             </File>
           </Files>
         </Group>

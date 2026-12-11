@@ -281,7 +281,7 @@ int32_t bootloader_flashvar_set(bootloader_flashvar_t* p_var, const void* p_buff
     ASSERT(p_var);
     ASSERT(p_var->init_flag == m_flashvar_init_flag);
     ASSERT(p_buff);
-	ASSERT(buff_len);
+    ASSERT(buff_len);
     if (buff_len + sizeof(flashvar_head_t) > BOOT_FLASHVAR_MAX_SIZE) {
         return ERR_BOOTLOADER_INVALID_PARAM;
     }

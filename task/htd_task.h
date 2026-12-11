@@ -284,6 +284,42 @@ __STATIC_INLINE int __abs(int x)
 }
 
 
+//////////////////////////////////////////////////////////////////////
+// 大端(网络序)序列化小工具
+// put 系列: 把数值按大端写进缓冲区, 返回写完之后的位置, 便于链式写
+//           p = htd_put_be16(p, seq); p = htd_put_be32(p, addr);
+// get 系列: 从缓冲区按大端读出数值
+// 全部用逐字节移位实现: 不要求缓冲区对齐, 不违反 strict aliasing;
+// armclang -O2 会把移位组合成 REV/REV16 指令, 不需要再写 __REV 特例
+// @brief 16 位数值按大端写入缓冲区, 返回写入后的指针
+__STATIC_INLINE uint8_t* htd_put_be16(uint8_t* p_buff, uint16_t val)
+{
+    p_buff[0] = (uint8_t)(val >> 8);
+    p_buff[1] = (uint8_t)(val);
+    return p_buff + sizeof(uint16_t);
+}
+// @brief 从缓冲区按大端读出 16 位数值
+__STATIC_INLINE uint16_t htd_get_be16(const uint8_t* p_buff)
+{
+    return (uint16_t)(((uint16_t)p_buff[0] << 8) | (uint16_t)p_buff[1]);
+}
+// @brief 32 位数值按大端写入缓冲区, 返回写入后的指针
+__STATIC_INLINE uint8_t* htd_put_be32(uint8_t* p_buff, uint32_t val)
+{
+    p_buff[0] = (uint8_t)(val >> 24);
+    p_buff[1] = (uint8_t)(val >> 16);
+    p_buff[2] = (uint8_t)(val >> 8);
+    p_buff[3] = (uint8_t)(val);
+    return p_buff + sizeof(uint32_t);
+}
+// @brief 从缓冲区按大端读出 32 位数值
+__STATIC_INLINE uint32_t htd_get_be32(const uint8_t* p_buff)
+{
+    return (((uint32_t)p_buff[0] << 24) | ((uint32_t)p_buff[1] << 16) |
+            ((uint32_t)p_buff[2] << 8) | ((uint32_t)p_buff[3]));
+}
+
+
 
 
 

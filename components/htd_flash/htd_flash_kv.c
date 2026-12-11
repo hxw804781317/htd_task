@@ -114,6 +114,9 @@ static int32_t htd_flashkv_write_data(flashkv_t* p_fkv, uint32_t addr, uint16_t 
     p_hdr->len = data_len;
     p_hdr->checksum = 0;
     p_hdr->index = flashkv_index_get(p_fkv, key) + 1;
+    if (p_hdr->index > m_flashkv_index_max) {
+        p_hdr->index = 1;
+    }
     buff_len = sizeof(flashkv_head_t);
     print_debug("write addr: %08x, key=%d, checksum=%02x, index=%d", addr, p_hdr->key, p_hdr->checksum, p_hdr->index);
     if (p_data && data_len > 0) {
@@ -469,7 +472,8 @@ flashkv_t* htd_flashkv_create(uint32_t start_addr, uint32_t len, uint16_t key_co
             // 记录内存地址
             if (hdr.key < p_fkv->key_count) {
                 print_debug("key=%03d, len=%3d, addr=%08x, index=%d->%d", hdr.key, hdr.len, start, hdr.index, index_table[hdr.key]);
-                if (index_table[hdr.key] < hdr.index) {
+                // 这里必须考虑回绕问题
+                if (index_table[hdr.key] == 0 || ((index_table[hdr.key] != hdr.index) && (hdr.index - index_table[hdr.key] < m_flashkv_index_max/2))) {
                     p_fkv->p_key_table[hdr.key] = flashkv_addr_encode(p_fkv->flash.start, start);
                     index_table[hdr.key] = hdr.index;
                 }

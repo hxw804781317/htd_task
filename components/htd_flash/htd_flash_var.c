@@ -137,8 +137,8 @@ static void flashvar_data_check(flashvar_t* p_var)
             addr += sizeof(flashvar_head_t) + FLASHVAR_ALIGN(head.len);
             continue;
         }
-        // 判断序列号是否更大
-        if (head.index > p_var->index) {
+        // 判断序列号是否更新, 用"无符号差值是否小于半程"来比较, 避免回绕后误判
+        if (p_var->index == 0 || ((head.index != p_var->index) && ((head.index - p_var->index) < m_flashvar_index_max/2))) {
             p_var->index = head.index;
             p_var->var_addr = addr;
             p_var->var_len = head.len;
@@ -150,13 +150,17 @@ static void flashvar_data_check(flashvar_t* p_var)
     // 未写入过数据
     if (p_var->var_addr == FLASHVAR_INVALID_ADDR) {
         p_var->var_addr = p_flash->start;
-        p_var->index = 0;
+        p_var->index = 1;
         p_var->var_len = 0;
         p_var->var_waddr = p_flash->start;
         htd_flash_erase(p_flash, p_var->var_addr);
     } else {
         // 从最新记录末尾开始找空白, 掉电残渣/已写记录整条越过(环形)
         p_var->var_waddr = flashvar_waddr_find(p_var, wend);
+        // 序列号到顶就在初始化时回绕, 保证 set 里 index+1 永远不越过上限
+        if (p_var->index >= m_flashvar_index_max) {
+            p_var->index = 1;
+        }
     }
 }
 
@@ -243,6 +247,9 @@ int32_t htd_flashvar_set(flashvar_t* p_var, const void* p_buff, uint16_t buff_le
     // 写入数据
     htd_flash_write(p_flash, addr, data, sizeof(flashvar_head_t) + align_len);
     p_var->index++;
+    if (p_var->index >= m_flashvar_index_max) {
+        p_var->index = 1;                       // 到顶回绕, 下一笔从 1 开始重新递增
+    }
     p_var->var_len = buff_len;
     p_var->var_addr = addr;
     // 下次可写地址

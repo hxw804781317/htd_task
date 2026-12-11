@@ -19,7 +19,7 @@ extern "C" {
 
 // 参数 flash 信息
 typedef struct {
-    uint16_t index;
+    uint32_t index;                     // 最后写入的序列号(回绕上限见 FLASHVAR_INDEX_MAX)
     uint16_t var_len;                   // 最后参数大小
     uint32_t var_addr;                  // 最后写入的地址
     uint32_t var_waddr;                 // 下次可写地址

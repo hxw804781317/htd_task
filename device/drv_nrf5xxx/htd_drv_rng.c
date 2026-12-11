@@ -28,7 +28,7 @@ uint32_t htd_rng_seed_get(void)
     // 去初始化随机值生成模块
     nrf_drv_rng_uninit();
     // 设置软件随机种子
-    return decode_uint32(buff);
+    return htd_get_be32(buff);
 }
 #endif /*BSP_USING_RNG*/
 

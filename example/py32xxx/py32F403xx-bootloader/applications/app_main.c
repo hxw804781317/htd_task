@@ -122,7 +122,7 @@ int main(void)
     } 
 #endif
 
-#if 1
+#if defined(HTD_BOOTLOADER_SUPPORT_SERIAL) && defined(HTD_BOOTLOADER_SUPPORT_SERIAL_YMODEM)
     uint32_t err_code;
     while (1) {
         err_code = htd_bootloader_download_process();

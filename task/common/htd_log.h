@@ -51,7 +51,7 @@ extern "C" {
     #define print_error(fmt, ...)
 #endif
 
-#if (defined(DEBUG_LVL) && (DEBUG_LVL >= HTD_LOG_LVL_W))
+#if (defined(DEBUG_LVL) && (DEBUG_LVL >= HTD_LOG_LVL_D) && !defined(HTD_VER_RELEASE))
     #define gui_warning(fmt, ...)    do {   \
         gui_kprint("\033[0;36m%s(%d):"fmt"\r\n\033[0;0m", DEBUG_TAG, __LINE__, ##__VA_ARGS__);  \
     }while(0)

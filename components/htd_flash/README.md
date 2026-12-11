@@ -1,262 +1,561 @@
-# htd_flash Flash 存储
+# htd_flash
 
-把一片 NOR/NAND Flash 抽象成 `flash_handle_t`，再在其上提供四种存储形态：kv、box、log、var。四种形态共用 `flash_config_t`（起止地址 + 锁回调），区别只在数据组织方式。
+建立在 MTD 之上的 NOR Flash 存储工具集。一个公共层（地址换算 + 跨页读写 + 窗口保护）加四个开箱即用的数据组织方式。
 
-## 1. 物理 Flash 句柄
+- 四件套：**flashbox**（分块存记录，块可整块淘汰）、**flashkv**（key-value）、**flashlog**（环形日志）、**flashvar**（单条最新值）
+- 地址模型统一：一段 `[start, end)` 的窗口 + 擦除单位，所有跨页、回绕由 common 层处理，上层只写"逻辑地址"
+- 掉电语义明确：box 靠**槽尾提交字**、kv 靠**头部 checksum + index**、log 靠**页头 crc**、var 靠**记录头 crc8 + index**，都做到"写一半的那条自动作废、不影响其它数据"
+- 驱动失败只有一个出口：`htd_flash_port.c` 里三个函数各一句 `ASSERT`，模块内部不散落"擦除失败/写入失败"分支
+- 句柄不自建：`htd_flash_handle_init()` 按 `[start, len)` 去 MTD 设备表里找设备，找不到返回错误
+- 纯 C99、无 OS 依赖（锁通过 port 层弱宏映射到信号量），主机侧可全量回归（含掉电注入）
 
-```c
-typedef struct {
-    uint32_t magic;
-    const char* p_name;
-    uint32_t page_size;                        // 页大小（读/写粒度）
-    uint32_t erase_unit;                       // 擦除单位（扇区大小）
-    void (*flash_write)(uint32_t addr, const uint8_t* p_buff, uint32_t buff_len);
-    void (*flash_read)(uint32_t addr, uint8_t* p_buff, uint32_t buff_len);
-    void (*flash_erase)(uint32_t addr, uint32_t size);
-    void (*flash_sync)(void);
-} flash_handle_t;
+---
 
-HTD_FLASH_HANDLE_REGISTER(name, page_size, erase_unit, read, write, erase, sync);
+## 1. 目录结构
+
+```
+components/htd_flash/
+├── Kconfig                      menuconfig 选项（总开关 + 四个子开关）
+├── SConscript                   scons 构建入口
+├── htd_flash_port.h             ★ 对外总头：错误码、弱依赖宏、四个功能开关
+├── htd_flash_port.c             ★ 平台对接：flash 三个接口 + sync，句柄初始化
+├── htd_flash_common.h/.c        地址换算、跨页读写、range 系列、锁、crc8 包装
+├── htd_flash_section.h          section/region 宏（编译期常量表用，与存储逻辑无关）
+├── htd_flash_box.h/.c           flashbox：分块 + 记录 + 提交字
+├── htd_flash_kv.h/.c            flashkv：key-value + 页交换 + 局部 GC
+├── htd_flash_log.h/.c           flashlog：环形页日志
+└── htd_flash_var.h/.c           flashvar：单条最新值
 ```
 
-句柄自动注册到 `htd_flash_handle` 段，`flash_config_t.p_name` 按名字引用：
+依赖方向是单向的：`box/kv/log/var` → `common` → `port` → `htd_dev_mtd`。四件套之间互不依赖，可以只编其中一个。
+
+---
+
+## 2. 四个模块怎么选
+
+|          | flashbox                     | flashkv                       | flashlog           | flashvar                     |
+| -------- | ---------------------------- | ----------------------------- | ------------------ | ---------------------------- |
+| 数据形态 | 多条等长记录，按 tag 分块    | key → 变长值                  | 不定长字节流       | 单条最新值                   |
+| 容量上限 | 由分区和块表决定             | 单条 2032 B                   | 只受分区大小限制   | 单条 248 B                   |
+| 旧数据   | 块写满/块表满时整块淘汰      | 同 key 覆盖，旧记录变垃圾回收 | 环绕覆盖最旧页     | 只保留最后一条               |
+| 掉电粒度 | 一条记录（槽尾提交字）       | 一条记录（头 checksum）       | 一页（页头 crc）   | 一条记录（crc8 + index）     |
+| 最小分区 | 1 个擦除单位 × 块数          | 3 个擦除单位                  | 2 个擦除单位       | 2 个擦除单位                 |
+| 典型用途 | 采集数据按天分块、按序号回读 | 设备参数、标定值              | 运行日志、崩溃现场 | 升级进度、状态机、断电续传点 |
+
+一句话选型：
+
+- 要"按时间/序号取某一条"→ **flashbox**
+- 要"给我 key 就还我值，断电不丢"→ **flashkv**
+- 要"一直往里写，读最近 N 字节"→ **flashlog**
+- 只要"最后一个值"（进度、状态）→ **flashvar**
+
+---
+
+## 3. 快速上手
+
+### 3.1 前置：先有 MTD 设备
+
+`htd_flash` 不碰寄存器，它通过 `htd_dev_mtd_find(start, len)` 找一个**覆盖该区间**的 MTD 设备，然后从设备上取 `page_size` / `erase_unit`。所以使用前必须已经把 flash 注册进 MTD（内 flash、NOR、SPI NAND 的驱动都会向 MTD 注册设备）。
 
 ```c
-static const flash_config_t m_cfg = {
-    .p_name = "norflash_4k",
-    .start = NORFLASH_MAP_START_ADDR,       // 仅控制台调试用；生产代码请改用 htd_partition 查询到的地址
-    .end = NORFLASH_MAP_START_ADDR + (64 * 1024),
-    .lock_handle = my_lock,          // 可为 NULL
-    .unlock_handle = my_unlock,
+// 注册由驱动完成，应用侧只需要给出分区地址
+flash_handle_t flash;
+int32_t ret = htd_flash_handle_init(&flash, 0x08040000, 64 * 1024);
+if (ret != ERR_FLASH_SUCCESS) {
+    // ERR_FLASH_NOT_FOUND：这段地址没有设备覆盖（分区表/驱动没配对）
+}
+```
+
+四个模块的 `create()` 内部都会自己调一次 `htd_flash_handle_init`，一般不需要手动建句柄。
+
+### 3.2 flashbox
+
+```c
+static const flashbox_config_t cfg = {
+    .start_addr      = 0x08040000,
+    .flash_size      = 7 * 64 * 1024,
+    .block_len       = 64 * 1024,   // 一天一块：64KB
+    .data_len        = 60,          // 一条记录 60 字节（4 的倍数，<= 64）
+    .user_data_len   = 32,          // 每块预存 32 字节自定义头
+    .fixed_size_flag = 1,           // 块大小固定，支持按 index 跳号写
+    .block_count     = 7,           // 最多 7 块（7 天）
+};
+
+htd_flashbox_t* p_box = htd_flashbox_create(&cfg);
+ASSERT(p_box);
+
+// tag = 天（timestamps / 86400），index = 当天第几条（从 0 开始）
+htd_flashbox_add(p_box, day_tag, minute_index, &sample);   // 指定序号写（可跳号）
+htd_flashbox_append(p_box, day_tag, &sample);              // 顺序写（写在 eidx 处）
+
+uint8_t buf[60];
+htd_flashbox_get(p_box, day_tag, minute_index, buf);       // 按序号读
+htd_flashbox_last_get(p_box, day_tag, buf);                // 读最后一条
+```
+
+### 3.3 flashkv
+
+```c
+flashkv_t* p_kv = htd_flashkv_create(0x08060000, 64 * 1024, 8);  // 8 个 key
+ASSERT(p_kv);
+
+uint32_t baud = 115200;
+htd_flashkv_write(p_kv, 0, &baud, sizeof(baud));      // key 0
+
+int32_t len = htd_flashkv_read(p_kv, 0, &baud, sizeof(baud));
+if (len < 0) { /* ERR_FLASH_NOT_FOUND：这个 key 从没写过 */ }
+```
+
+### 3.4 flashlog
+
+```c
+flashlog_t* p_log = htd_flashlog_create(0x08070000, 64 * 1024);
+ASSERT(p_log);
+
+htd_flashlog_line_print(p_log, "boot, reason=%d", 3);  // 带换行的格式化写
+uint8_t buf[256];
+uint32_t total = htd_flashlog_data_len(p_log);         // 当前有效字节数
+int32_t n = htd_flashlog_read(p_log, total - 100, buf, 100);  // 读最近 100 字节
+```
+
+### 3.5 flashvar
+
+```c
+flashvar_t* p_var = htd_flashvar_create(0x08080000, 8 * 1024);
+ASSERT(p_var);
+
+uint32_t offset = 0x1234;
+htd_flashvar_set(p_var, &offset, sizeof(offset));       // 覆盖式更新
+
+uint32_t back = 0;
+if (htd_flashvar_get(p_var, &back, sizeof(back)) < 0) { /* ERR_FLASH_NOT_FOUND */ }
+```
+
+---
+
+## 4. 配置选项
+
+### 4.1 Kconfig
+
+| 选项                           | 默认 | 说明                                                            |
+| ------------------------------ | ---- | --------------------------------------------------------------- |
+| `HTD_FLASH_UTILITY_BOX_ENABLE` | n    | 总开关，`SConscript` 的 `depend` 就是它；关掉整个组件不参与编译 |
+| `HTD_FLASH_BOX_ENABLE`         | n    | 编入 `htd_flash_box.c`                                          |
+| `HTD_FLASH_KV_ENABLE`          | n    | 编入 `htd_flash_kv.c`                                           |
+| `HTD_FLASH_LOG_ENABLE`         | n    | 编入 `htd_flash_log.c`                                          |
+| `HTD_FLASH_VAR_ENABLE`         | n    | 编入 `htd_flash_var.c`                                          |
+
+总开关只决定"这个 components 目录参不参与构建"，具体哪个 .c 有没有内容由子开关决定。
+
+### 4.2 编译期宏
+
+| 宏                      | 默认       | 说明                                                                       |
+| ----------------------- | ---------- | -------------------------------------------------------------------------- |
+| `FLASHBOX_DATA_MAX_LEN` | 60         | 一条记录的用户数据上限（`htd_flash_box.h`）。改它会同时抬高 RAM 里的槽缓冲 |
+| `FLASHKV_VAL_MAX_LEN`   | 2032       | kv 单条值上限（`2048 - 16`，`htd_flash_kv.h`）                             |
+| `FLASHVAR_MAX_SIZE`     | 256        | var 单字节数（含 8 字节头，可用 248），`htd_flash_var.h`                   |
+| `DEBUG_LVL`             | 各 .c 内 4 | 每个 .c 顶部单独定义；`print_debug` 随 `htd_task.h` 的 `DEBUG_LVL` 开关    |
+
+### 4.3 弱依赖（`htd_flash_port.h` 顶部，工程里定义了就用工程的）
+
+`ASSERT`、`htd_memset/memcpy/memmove/memcmp/strlen/strcmp`、`htd_malloc/free`、`print_debug/print_warning/print_error`、`htd_snprintf/htd_vsnprintf`。
+
+port.h 自带的 `ASSERT` 默认是**空宏**，目的是让组件能独立编译；实际工程里由 `htd_task.h` 提供真正的 `ASSERT`（DEBUG 版本下生效）。**调试期务必打开**——模块把所有"不可能发生"的情况都收敛到 ASSERT 上了。
+
+---
+
+## 5. 配置注意事项（违反就是编译过但跑飞 / 静默丢数据）
+
+1. **`erase_unit` 必须是 2 的幂，`start` / `end` 必须落在擦除单位边界上**。`handle_init` 与各模块的 `param_assert` 都会检查，不满足直接返回 `ERR_FLASH_INVALID_ARG`（`create` 返回 NULL）。
+2. **`page_size <= erase_unit`**。`handle_init` 里 ASSERT。common 层按 `page_size` 切分单次写，按 `erase_unit` 做擦除与地址编码。
+3. **所有 `htd_flash_read/write` 的地址和长度必须 4 字节对齐**，不满足直接返回 `ERR_FLASH_INVALID_ARG`（写路径还会打 warning）。上层结构体都是 4/8 字节倍长，正常使用不会踩；自己算偏移时注意。
+4. **`htd_flash_write` 只写不擦**。名字里的"跨页"只是把一次写按 `page_size` 切成多次调用，**不会**替你擦目标页。往没擦的区域写，NOR 是 1→0 叠加，数据看起来"写进去了"其实是脏的。
+5. **`htd_flash_erase` 一次只擦一个擦除单位**，地址必须是擦除单位对齐；跨页/回绕用 `htd_flash_range_erase(p_flash, page_addr, page_count)`，它会环绕到 `start`。
+6. **`htd_flash_write/read` 不做窗口回绕**，`[addr, addr+len)` 必须完整落在 `[start, end)` 内；需要环绕用 `htd_flash_range_write/range_read`。
+7. **flashbox 的 `data_len` 取值 4..64 且 4 字节对齐**。它是 `uint8_t data_len:7` 位域，超过 127 会回绕；因此 `create` 里用**配置原值**做 `> FLASHBOX_DATA_MAX_LEN` 拦截，别把这个判断改到位域上（132 会静默变成 4 并通过所有检查）。
+8. **flashbox 的 `block_len` 必须是擦除单位整数倍**，且 `block_len / erase_unit < 32`（`user_flag` 只有 32 位，一页一位）。`user_data_len` 会向上对齐到 4。
+9. **flashbox 的 tag 只能用 `0x0000..0xffef`**。`0xfff0..0xffff` 是保留段（`0xffff` = 空槽，写进 flash 的 tag 落在这段说明头部没写完，扫描整块丢弃）。业务传保留 tag 会 ASSERT。
+10. **flashbox 的 `flash_size` 至少 `erase_unit * block_count`**；`fixed_size_flag=1` 时还要满足 `flash_size >= block_len * block_count`。
+11. **flashkv 分区不能超过 256 KB**。key 表是一张 `uint16` 数组，存的是 `(addr - start) >> 2`，16 位 × 4 字节粒度 = 256 KB 上限，超了地址编码会截断。
+12. **flashkv 的 `key_count` 必须 1..4094**，key 取值 `0..key_count-1`；`0xfff` 是无效 key 标记。分区至少 3 个擦除单位（1 个数据页 + 1 个交换页 + 1 个转动余量）。
+13. **`FLASHVAR_MAX_SIZE` 改了要重刷**。var 读取时按 `head.len` 校验上限，改小后老记录会被判成非法整条跳过。
+14. **四个 .c 用的是 `#if defined(HTD_FLASH_XXX_ENABLE)`**，只要宏被定义就参与编译——`#define HTD_FLASH_KV_ENABLE 0` 依然会把这个模块编进来。不想用就**不要定义**。
+15. **别把 flashbox 的提交字搬到数据前面**。整套撕裂判定依赖"槽尾 4 字节是最后落地的"这一个物理事实（NOR 编程从低地址往高地址推进），换位置等于换语义。
+
+---
+
+## 6. 结构与流程
+
+### 6.1 common 层：窗口 + 环形地址
+
+所有模块共用同一个 `flash_handle_t`：
+
+```c
+struct flash_handle_s {
+    uint32_t start;         // 窗口起点（擦除单位对齐）
+    uint32_t end;           // 窗口终点（擦除单位对齐，不含）
+    uint32_t page_size;     // 编程页大小，单次写按它切分
+    uint32_t erase_unit;    // 擦除单位，也是地址编码粒度
+    int32_t (*flash_write)(...);   // 全部由 port.c 填充
+    int32_t (*flash_read)(...);
+    int32_t (*flash_erase)(...);   // 成功返回擦除字节数
+    int32_t (*flash_sync)(...);
+    void*   p_user_data;    // 指向 htd_mtd_handle_t
 };
 ```
 
-公共约定：
+两层地址换算，语义不同，别混：
 
-- 区域至少 **2 个擦除单位**，`start / end` 按擦除单位对齐；
-- `page_size`、`erase_unit` 必须是 2 的幂（内部用掩码做地址运算）；
-- 写接口要求 **地址和长度都 4 字节对齐**；不对齐时底层返回 `ERR_FLASH_INVALID_ARG`，但 `htd_flash_write()` 仍会返回 `ERR_FLASH_SUCCESS`（返回值被吞），调用方必须自己保证对齐；
-- **回调是 `void` 返回值**：驱动错误无法上传，`htd_flash_write / erase` 永远返回 `ERR_FLASH_SUCCESS`，需要对结果负责时自己在驱动里做读回校验；
-- 并发保护用 `flash_config_t.lock_handle / unlock_handle`，多任务/中断同时访问时必须配；`htd_flash_init(lock, unlock)` 可设置全局锁（只生效一次，后传的会被忽略）。
-- 组件自带的控制台调试命令（`flashkv_test` / `flashvar_test` / `flashbox_test`）在固定的 `NORFLASH_MAP_START_ADDR` 窗口上自检，**不经过 `htd_partition`**，由 `HTD_FLASH_DEBUG_ENABLE` 控制，生产构建必须保持关闭；应用层请通过 `htd_partition_get()` 取到分区地址后再初始化，不要照抄调试段里的地址。
+| 函数                                         | 越界行为                 | 用途                                  |
+| -------------------------------------------- | ------------------------ | ------------------------------------- |
+| `htd_flash_next_page_addr_get`               | 到头**回到 start**       | 页级环形遍历（log、kv、box 地址推进） |
+| `htd_flash_next_addr_get(p, addr, distance)` | 到头**回到 start**       | 字节级环形前进（box 槽地址计算）      |
+| `htd_flash_read/write`                       | 越界**返回错误**，不回绕 | 普通读写                              |
+| `htd_flash_range_read/write`                 | 越界**自动绕回 start**   | log 数据流、box 跨块拷贝              |
 
-## 2. 公共接口
+### 6.2 flashbox：块布局
 
-| 原型 | 返回 | 说明 |
-| ---- | ---- | ---- |
-| `void htd_flash_init(void (*lock)(void), void (*unlock)(void))` | — | 设置全局锁，只能设一次 |
-| `const flash_handle_t* htd_flash_handle_find(const char* p_name)` | 句柄 / `NULL` | 按注册名查找 |
-| `int32_t htd_flash_erase(const flash_handle_t* p_flash, uint32_t page_addr)` | 恒 `ERR_FLASH_SUCCESS` | 擦一个 `erase_unit`；`page_addr` 需按擦除单位对齐，否则擦错扇区 |
-| `int32_t htd_flash_read(const flash_handle_t* p_flash, uint32_t addr, void* p_dst, uint32_t len)` | `ERR_FLASH_SUCCESS` / `ERR_FLASH_INVALID_ARG` | 自动按 `page_size` 拆分跨页读 |
-| `int32_t htd_flash_write(const flash_handle_t* p_flash, uint32_t addr, const void* p_data, uint32_t data_len)` | 恒 `ERR_FLASH_SUCCESS` | 按 `page_size` 拆分跨页写；**不擦除、不做读改写**，写前目标区必须已擦干净；`addr/len` 需 4 字节对齐 |
-| `void htd_flash_sync(const flash_handle_t* p_flash)` | — | 调驱动的 `flash_sync`（可为 NULL） |
-| `int32_t htd_flash_range_erase(const flash_config_t* cfg, const flash_handle_t* p_flash, uint32_t page_addr, uint32_t page_count)` | `ERR_FLASH_SUCCESS` | 从 `page_addr` 起擦 `page_count` 个擦除单位，到 `cfg->end` 后回绕到 `cfg->start` |
-| `void htd_flash_range_read(const flash_config_t* cfg, const flash_handle_t* p_flash, uint32_t addr, void* p_data, uint16_t data_len)` | — | 在 `[start,end)` 内读，越界自动回绕 |
-| `void htd_flash_range_write(const flash_config_t* cfg, const flash_handle_t* p_flash, uint32_t addr, const void* p_data, uint32_t data_len)` | — | 在 `[start,end)` 内写，越界自动回绕 |
-| `uint32_t htd_flash_prev_page_addr_get(cfg, p_flash, addr)` | 上一页地址 | 跨过 `start` 回到 `end - erase_unit` |
-| `uint32_t htd_flash_next_page_addr_get(cfg, p_flash, addr)` | 下一页地址 | 跨过 `end` 回到 `start` |
-| `uint32_t htd_flash_addr_distance(cfg, pos1, pos2)` | 环形距离 | 同地址返回 0 |
-| `bool htd_flash_addr_in_range(cfg, start, end, addr)` | 是否在区间 | 处理回绕 |
-| `uint32_t htd_flash_next_addr_get(cfg, addr, distance)` | 环形加偏移后的地址 | — |
-| `bool htd_flash_mem_allof(const uint8_t* dst, uint8_t val, uint16_t n)` | 全等于 `val` 返回 true | 用于判断“空白/已擦除” |
-
-内联辅助（`htd_flash_common.h`）：`htd_flash_is_erase_addr`、`htd_flash_erase_addr`、`htd_flash_next_page_addr`、`htd_flash_page_remain_len`、`htd_flash_page_position_get`、`htd_flash_is_same_page`，参数都是 `flash_handle_t*` + 地址。
-
-错误码（`htd_flash_port.h`）：
-
-| 宏 | 值 | 含义 |
-| ---- | ---- | ---- |
-| `ERR_FLASH_SUCCESS` | 0 | 成功 |
-| `ERR_FLASH_FAILED` | -0x8001 | 通用失败 |
-| `ERR_FLASH_NO_MEM` | -0x8002 | 空间不足 |
-| `ERR_FLASH_INVALID_ARG` | -0x8003 | 参数错误 |
-| `ERR_FLASH_NOT_FOUND` | -0x8004 | 未找到 |
-| `ERR_FLASH_INVALID_DATA` | -0x8005 | 数据非法 |
-| `ERR_FLASH_BUSY` | -0x8006 | 忙 |
-| `ERR_FLASH_NOT_SUPPORTED` | -0x8007 | 不支持 |
-| `ERR_FLASH_CHECKSUM_FAILED` | -0x8008 | 校验失败 |
-
-## 3. htd_flash_kv 键值对存储
-
-把区域当成“小型配置数据库”：key 为 `0 ~ key_count-1` 的序号，`key_count` 必须小于 4095（`0xFFF` 是内部“无效 key”保留值），值长度可变、最长 2032 字节（`FLASHKV_VAL_MAX_LEN = 2048-16`）。开关 `HTD_FLASH_KV_ENABLE`。
-
-```c
-typedef struct {
-    uint32_t init_flag;
-    volatile uint32_t addr;             // 当前写入地址
-    volatile uint32_t swap_addr;        // 交换区写入地址
-    key_table_t* p_key_table;           // RAM 索引表，key_table_t 为 uint16_t
-    uint16_t key_count;
-    const flash_config_t* p_cfg;
-    const flash_handle_t* p_flash;
-} flashkv_t;
+```
+分区起始（擦除单位对齐）
+┌─ block（block_len 字节，固定/不固定两种模式）
+│ +0   magic      u32   0xa7b85d5a
+│ +4   serials    u32   块序号，全表单调递增（新建块 = last_serials + 1）
+│ +8   user_flag  u32   位图：bit N = 第 N 页还没用过（写头时按已占页数清 0，每擦一页清一位）
+│ +12  tag        u16   片区标签
+│ +14  addr       u16   本块起始地址（按擦除单位编码），放最后与物理地址互验
+├─
+│ +16  user_data  user_data_len 字节（4 字节向上对齐），每块预存一段自定义数据
+├─
+│ slot 0: data[data_len] + commit(4B = 0x00000000)
+│ slot 1: data[data_len] + commit(4B = 0x00000000)
+│ ...
+│ 条数 data_count = (block_len - 16 - user_data_len) / (data_len + 4)
+└──────────────────────────────────────────────────────────────
 ```
 
-| 原型 | 返回 | 说明 |
-| ---- | ---- | ---- |
-| `int32_t htd_flashkv_init(flashkv_t* p_fkv, const flash_config_t* p_cfg, key_table_t* p_key_table, uint16_t key_count)` | `ERR_FLASH_SUCCESS` / 负错误码 | 扫描区域重建 RAM 索引表；`p_key_table` 由调用方提供，常驻 RAM（每 key 2 字节） |
-| `int32_t htd_flashkv_uninit(flashkv_t* p_fkv)` | `0` | 只清 RAM 侧状态 |
-| `int32_t htd_flashkv_write(flashkv_t* p_fkv, uint16_t key, const void* p_data, uint16_t data_len)` | 写入长度 `data_len` | `data_len=0` 等价删除该 key；空间不足时自动做页交换/GC |
-| `int32_t htd_flashkv_read(flashkv_t* p_fkv, uint16_t key, void* p_data, uint16_t data_len)` | 数据长度 / 负错误码 | 带 crc8 校验；未初始化返回 **0**（不是错误码）；`dat_len` 小于实际长度返回 `ERR_FLASH_INVALID_ARG` |
-| `int32_t htd_flashkv_data_len_read(flashkv_t* p_fkv, uint16_t key)` | 数据长度 / `ERR_FLASH_NOT_FOUND` | 只取长度，不读内容 |
-| `int32_t htd_flashkv_read_direct(flashkv_t* p_fkv, uint16_t key, void* p_data, uint16_t data_len)` | 实读长度 / 负错误码 | 只读前 `data_len` 字节，**不做 crc 校验**；请求超过记录长度时按对齐后的记录长度截断 |
-| `void* htd_flashkv_data_addr_get(flashkv_t* p_fkv, uint16_t key)` | 数据区地址 / `NULL` | 返回的是 flash 内部地址（`addr + sizeof(head)`），能否直接解引用取决于该地址是否在 CPU 映射区 |
-| `void htd_flashkv_delete(flashkv_t* p_fkv, uint16_t key)` | — | 内部写一条空记录作废 |
-| `void htd_flashkv_clear(flashkv_t* p_fkv)` | — | 清空所有 key |
+`serials` 决定"哪块更新"：同一个 tag 出现两块时（trunc 拷完、删旧块之前掉电），`flashbox_block_find` 取 `serials` 大的那块。
 
-使用要点：
+块是**从分区头往下顺序排**的：新块地址 = 上一块地址 + 上一块实际占用长度（固定尺寸模式就是 `+ block_len`）。块表满了就淘汰最老的一块（`tag` 置 `0xffff`）并复用它的槽位。
 
-- 写满自动做页交换，没有单独的 gc 接口；
-- 掉电语义（逐字节掉电注入验证，39466 项检查 0 失败）：只允许“正在写的那条”丢或回退成旧值，其它 key 不受影响，也不会永久写不进去；
-- 8 位 crc8 对“写到一半被掉电撕裂”的记录有 1/256 概率漏判成新值，属已知限制（未为此改 on-flash 格式）。
+### 6.3 flashbox：记录槽与撕裂判定
 
-```c
-static flashkv_t m_kv;
-static key_table_t m_key_table[8];
+一条记录 = `data_len` 字节数据 + 4 字节提交字，**一次写完**：
 
-htd_flashkv_init(&m_kv, &m_cfg, m_key_table, ARRAY_COUNT(m_key_table));
-htd_flashkv_write(&m_kv, 0, &net_cfg, sizeof(net_cfg));       // key 0 存一份配置
-htd_flashkv_read(&m_kv, 0, &net_cfg, sizeof(net_cfg));
+```
+slot:  [ data (data_len) ][ commit 0x00000000 ]
+                ↑ 先落                ↑ 后落（NOR 从低地址往高地址编程）
 ```
 
-## 4. htd_flash_box 分区记录存储
+读取三态：
 
-按 `tag + index` 组织数据块，同一 tag 可顺序追加多条同格式数据，支持块截断与遍历，适合事件记录、参数快照。开关 `HTD_FLASH_BOX_ENABLE`。
+| 槽内容                       | 判定                              | 返回                                    |
+| ---------------------------- | --------------------------------- | --------------------------------------- |
+| 整槽全 `0xff`                | 空洞（从没写过 / 跳号跳过的位置） | `ERR_FLASH_SUCCESS`，数据填 `0xff`      |
+| 提交字 4 字节全 `0x00`       | 完整记录                          | `ERR_FLASH_SUCCESS`，数据有效           |
+| 其它（提交字有 `0xff` 残留） | 写一半掉电，撕裂                  | `ERR_FLASH_INVALID_DATA`，数据填 `0xff` |
 
-```c
-typedef struct {
-    uint32_t serials;               // 块序列号
-    uint16_t addr;                  // 块地址编码
-    uint16_t tag;                   // 标签
-    uint16_t eidx;                  // 结束序号（不含）
-    uint16_t sidx;                  // 起始序号
-} block_info_t;
+撕裂记录**不迁移、不重写**，调用方拿到 `0xff` 就当这条作废，接着往后写即可——这是"采集数据掉一条不影响整体"的核心约定。
 
-typedef struct {
-    const flash_handle_t* p_flash;
-    const flash_config_t* p_cfg;
-    uint32_t block_len;             // 每块字节数
-    uint32_t last_serials;          // 最大序列号，初始 0xFFFFFFFF
-    block_info_t* p_block;          // 块表，调用方提供
-    uint16_t init_flag;
-    uint16_t data_count;            // 每块可放多少条数据
-    uint8_t block_count;
-    uint8_t fixed_size_flag:1;      // 定长/变长
-    uint8_t data_len:7;             // 每条数据长度（≤64）
-    uint16_t user_data_len;         // 每块附带的用户数据区长度
-} flash_box_t;
+`eidx`（块内已写到第几条）不依赖 `user_flag`，而是**从块尾往前按 4 槽一批扫**，找到最后一个非全 `0xff` 的槽位：这样跳号写（`add`）留下的空洞不会让 `eidx` 算小，也就不会覆盖已有记录。
 
-FLASH_BOX_DEFAULT(p_ftl, block_len, data_len, fixed_size, user_data_len);
+### 6.4 flashbox：create 的两遍扫描
+
+```
+第 1 遍（求序号基线 last_serials）
+  按擦除单位逐页扫整个分区，每页读 16 字节头
+    magic == 0xa7b85d5a ?
+    addr  == (页地址 - start) / erase_unit ?      ← 首尾双验证，撕裂头必被拦
+    tag   <  0xfff0 ?
+  三条都过 → last_serials = max(last_serials, serials)
+
+第 2 遍（建块表）
+  同样三条过滤，通过的块按 serials 升序插入块表（最多 block_count 项）
+  每条插入后做 eidx_adjust（从尾部批扫）
+
+挂载过程只读 flash，不写任何东西：上电不会因为"修复"而丢数据。
 ```
 
-| 原型 | 返回 | 说明 |
-| ---- | ---- | ---- |
-| `int32_t htd_flashbox_init(flash_box_t* p_ftlb, const flash_config_t* p_cfg, block_info_t* p_block, uint8_t block_count)` | `ERR_FLASH_SUCCESS` / 负错误码 | 绑定分区与块表；块表由调用方提供（RAM） |
-| `int32_t htd_flashbox_uninit(flash_box_t* p_ftlb)` | `0` / `ERR_FLASH_INVALID_ARG` | 只清 RAM 状态 |
-| `bool htd_flashbox_is_inited(flash_box_t* p_ftlb)` | `true` 已初始化 | — |
-| `int32_t htd_flashbox_add(flash_box_t* p_ftlb, uint16_t tag, uint16_t index, const void* p_data)` | `ERR_FLASH_SUCCESS` / 负错误码 | **要求 `fixed_size_flag=true`**；`index < data_count`；`p_data` 不能全 `0xFF` |
-| `int32_t htd_flashbox_append(flash_box_t* p_ftlb, uint16_t tag, const void* p_data)` | `ERR_FLASH_SUCCESS` / 负错误码 | 追加到该 tag 的最后，块满自动开新块；`NO_MEM` 表示块表用尽 |
-| `int32_t htd_flashbox_block_add(flash_box_t* p_ftlb, uint16_t tag)` | `ERR_FLASH_SUCCESS` / `ERR_FLASH_NO_MEM` | 显式新开一个块 |
-| `bool htd_flashbox_append_lots(flash_box_t* p_ftlb, uint16_t tag, const void* p_data, uint16_t unit_len, uint8_t count)` | `true` 全部写入 | 批量追加；`unit_len ≤ data_len`，`data_len ≤ 64` |
-| `int32_t htd_flashbox_block_trunc(flash_box_t* p_ftlb, uint16_t tag, uint32_t index)` | `ERR_FLASH_SUCCESS` / `ERR_FLASH_INVALID_ARG` | 把块截到 `index`（该 index 之后作废） |
-| `int32_t htd_flashbox_get(flash_box_t* p_ftlb, uint16_t tag, uint16_t index, void* p_data)` | `ERR_FLASH_SUCCESS` / `ERR_FLASH_FAILED` | 块不存在返回 `FAILED`；`index` 越界时把输出填 `0xFF` 并返回成功 |
-| `int32_t htd_flashbox_last_get(flash_box_t* p_ftlb, uint16_t tag, void* p_data)` | `ERR_FLASH_SUCCESS` / 负错误码 | 读该 tag 最后一条 |
-| `uint16_t htd_flashbox_max_serials_get(flash_box_t* p_ftlb, uint16_t tag)` | 当前结束序号 `eidx` / `0` | 名字叫 serials，实际返回该 tag 的 `eidx`（已写条数）；0 表示无该 tag 或未初始化 |
-| `uint16_t htd_flashbox_tag_get(const flash_box_t* p_ftlb, uint16_t tag, bool is_forward)` | 相邻 tag / `0xFFFF` | `tag=0xFFFF` 取第一个（正向）或最后一个（反向） |
-| `uint16_t htd_flashbox_last_tag_get(const flash_box_t* p_ftlb)` | 最后一个 tag / `0xFFFF` | — |
-| `bool htd_flashbox_block_check(flash_box_t* p_ftlb, uint16_t tag)` | 是否存在 | — |
-| `bool htd_flashbox_block_serials_get(flash_box_t* p_ftlb, uint16_t tag, uint16_t* p_sidx, uint16_t* p_eidx)` | 是否存在 | 输出起止序号，指针可传 `NULL` |
-| `int32_t htd_flashbox_clear(flash_box_t* p_ftlb)` | `ERR_FLASH_SUCCESS` | 擦除全部块数据 |
-| `void htd_flashbox_block_clear(flash_box_t* p_ftlb, uint16_t tag)` | — | 擦一个 tag 的块 |
-| `bool flash_box_block_data_check(flash_box_t* p_ftlb, uint16_t tag, uint32_t data_bit_flag)` | 是否存在某类数据 | 位标记查询 |
-| `void flash_box_block_data_clear(flash_box_t* p_ftlb, uint16_t tag, uint32_t data_bit_flag)` | — | 按位标记清除 |
-| `int32_t htd_flashbox_user_data_read(flash_box_t* p_ftlb, uint16_t tag, uint32_t offset, void* p_data, uint16_t data_size)` | 实读长度 / `0`（块不存在） | 每块尾部用户数据区 |
-| `int32_t htd_flashbox_user_data_write(flash_box_t* p_ftlb, uint16_t tag, uint32_t offset, const void* p_data, uint16_t data_len)` | 写入长度 / `0`（块不存在或目标非空） | 目标区必须仍是 `0xFF`，否则整次跳过；每次调用会 `htd_malloc(user_data_len - offset)` 做读回检查，注意堆余量 |
-| `int32_t htd_flashbox_get_lots_continuity(flash_box_t* p_ftlb, uint16_t tag, uint32_t index, uint8_t* p_data, uint8_t pos, uint8_t len, uint32_t* p_count, bool* p_is_end)` | 实读字节数 / 负错误码 | 跨多条连续读；`pos/len` 为每条内的字节偏移与长度；`p_count` 返回条数，`p_is_end` 标记是否到块尾 |
-| `uint32_t htd_flashbox_block_size_get(uint32_t data_size, uint32_t user_size, uint32_t erase_unit)` | 对齐后的块大小 | 规划分区用 |
-| `void htd_flashbox_block_info_print(flash_box_t* p_ftlb)` | — | 打印所有块信息 |
+为什么 `addr` 要放在结构体最后：头部撕裂通常发生在**尾部字段没落地**，`addr` 在最后一位，它和"扫描时的物理地址"对不上就说明头没写完；而 `serials` 变成 `0x00FF00FF` 这种中间态是漏过"全 `0xff`"检查的，必须靠 `addr` 兜住。
 
-时间戳辅助（`htd_flash_box.h` 内联）：`timestamps2tag(ts)`（天）、`timestamps2index(ts)`（当天第几分钟，一分钟一条）、`timestamps_increase/decrease(ts)`（±60 秒）。
+### 6.5 flashbox：写路径
 
-## 5. htd_flash_log 数据流日志
+```
+append（顺序写）
+  ├─ eidx >= data_count ? → ERR_FLASH_INVALID_ARG（块满，换块由上层决定）
+  ├─ 目标槽所在页 != 上次写页 ? → erase(下一页) → 清 user_flag 对应位
+  └─ 写整槽（数据 + 提交字）→ eidx++
 
-把区域当成环形日志区：一直往后追加，写满后按页覆盖最旧数据。开关 `HTD_FLASH_LOG_ENABLE`。
-
-```c
-typedef struct {
-    uint16_t init_flag;
-    uint32_t rpos;                  // 最旧数据位置
-    uint32_t wpos;                  // 最新数据位置
-    uint32_t pidx;                  // 最后页序列号
-    const flash_config_t* p_cfg;
-    const flash_handle_t* p_flash;
-} flashlog_t;
+add（指定序号写，要求 fixed_size_flag=1）
+  ├─ index >= data_count 或 index < eidx ? → ERR_FLASH_INVALID_ARG
+  ├─ 从上次写页的下一页起，逐页擦到目标槽所在页（中间页擦成 0xff，读出来就是空洞）
+  └─ 写整槽 → eidx = index + 1
 ```
 
-| 原型 | 返回 | 说明 |
-| ---- | ---- | ---- |
-| `int32_t htd_flashlog_init(flashlog_t* p_rngbuf, const flash_config_t* p_cfg)` | `ERR_FLASH_SUCCESS` / 负错误码 | 扫描页头，找出最旧页（读指针）与最新页（写指针），并算出写断点 |
-| `int32_t htd_flashlog_uninit(flashlog_t* p_rngbuf)` | `0` | 只清 RAM 侧标志 |
-| `int32_t htd_flashlog_write(flashlog_t* p_rngbuf, const uint8_t* p_buff, uint32_t buff_len)` | 写入长度 | 长度可超过一页（内部按页拆分） |
-| `int32_t htd_flashlog_read(flashlog_t* p_rngbuf, uint32_t offset, uint8_t* p_buff, uint32_t buff_len)` | 实读长度 / `ERR_FLASH_FAILED` | 从最旧数据起按偏移读；`offset` 超过有效长度返回 `ERR_FLASH_FAILED` |
-| `void htd_flashlog_clear(flashlog_t* p_rngbuf)` | — | 所有页头写无效，再擦第一页重写页头 |
-| `uint32_t htd_flashlog_data_len(flashlog_t* p_rngbuf)` | 有效数据长度 | 已扣掉每页 8 字节页头 |
-| `int32_t htd_flashlog_line_print(flashlog_t* p_rngbuf, const char* fmt, ...)` | 写入长度 | printf 风格写一行；内部 320 字节缓冲，超长截断，不自动加 `\n` |
+`add` 的存在理由：设备断电一小时后重新上电，这段时间的采集点全空着；上层用时间反推出序号直接 `add`，比"补一堆假记录"干净。
 
-使用要点：
+### 6.6 flashbox：新建块与截断
 
-- `erase_unit` 必须是 2 的幂，区域至少 2 个擦除单位；
-- 每页开头 8 字节页头（页序号 `pidx` + magic + crc16），可用空间 `erase_unit - 8`；
-- 覆盖按页丢最旧数据，不是按字节；`read` 的 `offset=0` 永远指向最旧有效数据；
-- 日志是裸数据流，没有逐条校验和分隔：掉电后最后一条可能被截断，读端自己按格式（如行尾 `\n`）判断。
+```
+新建块（首次写某个 tag）
+  ① 找空槽位 → 算出地址（上一块之后 / 或复用被淘汰块的地址）
+  ② range_erase(head + user_data + 本次要写的数据)  ← 一次擦到位
+  ③ 写 16 字节头（magic 最后可见）
+  → 擦到一半掉电：head 页已被擦成 0xff，扫描不会认领这个块
 
-```c
-htd_flashlog_init(&m_log, &m_cfg);
-htd_flashlog_line_print(&m_log, "boot: %s, tick=%d\n", "ok", 100);
-uint8_t buff[256];
-int32_t len = htd_flashlog_read(&m_log, 0, buff, sizeof(buff));
-int32_t total = htd_flashlog_data_len(&m_log);
+trunc（把块截短到前 index 条）
+  ① 新开一块，一次擦好 head+user_data+前 index 条所需页数
+  ② 按槽整体拷贝前 index 条（连提交字一起拷，源/目的槽布局一致）
+  ③ 数据搬完才写新块头（user_flag 填实际用了几页）
+  ④ 旧块 magic 取反（= ~0xa7b85d5a），旧块从扫描视野里消失
+  → ②途中掉电：新块没 magic，被忽略；旧块完好
+  → ③之后掉电：两块同 tag，按 serials 取新的那块，内容正好是截断结果
 ```
 
-## 6. htd_flash_var 单变量存储
+### 6.7 flashkv：页交换 + 局部 GC
 
-只存“一个变量”（可为结构体），每次 set 覆盖更新，适合节点参数、校准值。开关 `HTD_FLASH_VAR_ENABLE`。
+```
+一页（erase_unit）内的记录：
+  +0  head 8B: checksum:8 | key:12 | len:12 | index:32
+  +8  data (len 按 8 字节向上对齐)
+  ...
 
-```c
-typedef struct {
-    uint32_t init_flag;
-    uint16_t index;
-    uint16_t var_len;               // 最后写入长度
-    uint32_t var_addr;              // 最后写入地址
-    uint32_t var_waddr;             // 下次可写地址
-    const flash_config_t* p_cfg;
-    const flash_handle_t* p_flash;
-} flashvar_t;
+交换页标记（每页第一个记录位）：
+  key=0xfff, checksum=0xff, len=4, index=swap_index, 数据 = 0xb5a6a7a5
 
-#ifndef FLASHVAR_MAX_SIZE
-    #define FLASHVAR_MAX_SIZE       256
-#endif
+写入时：
+  当前页放不下这条？
+    ├─ 本页剩余空间 >= 8B → 写一条"无效记录"把残尾封住（key=0xfff）
+    ├─ addr 跳到 swap_addr
+    ├─ flashkv_gc_section()：把 swap 页的下一页里仍有效的 key 搬进 swap 页
+    ├─ swap_addr 后移一页，擦除，写入 swap_index+1 的标记
+    └─ 新数据写在 swap 页里
 ```
 
-| 原型 | 返回 | 说明 |
-| ---- | ---- | ---- |
-| `int32_t htd_flashvar_init(flashvar_t* p_var, const flash_config_t* p_cfg)` | `ERR_FLASH_SUCCESS` / 负错误码 | 扫描区域找最新记录并定位写指针 |
-| `int32_t htd_flashvar_set(flashvar_t* p_var, const void* p_buff, uint16_t buff_len)` | 写入长度 / 负错误码 | `buff_len + 头长度 ≤ FLASHVAR_MAX_SIZE`（默认 256，即 payload 约 240 字节）；写满回绕 |
-| `int32_t htd_flashvar_get(flashvar_t* p_var, void* p_buff, uint16_t buff_size)` | 数据长度 / 负错误码 | 缓冲小于实际长度返回 `ERR_FLASH_INVALID_ARG`；无数据返回 `ERR_FLASH_NOT_FOUND` |
+`index` 是**每个 key 独立递增**的版本号（不是全局），读取时直接信 key 表指向的地址，`index` 只在回绕与 GC 校验时用。回绕上限 `0xfffffff8`，超过就从 1 重新开始。
 
-使用要点：
+`checksum` 是对值做 crc8，读的时候重算，不符就返回 `ERR_FLASH_INVALID_DATA`——这就是"写一半的那条无效"的判据。
 
-- 区域至少 2 个擦除单位、按擦除单位对齐；
-- 掉电语义（逐字节掉电注入 + 1/2/4 页回绕用例，4338 项检查 0 失败）：重启后只会读到“旧值”或“新值”，不会读到半条，也不会永久写不进去；
-- 同样有 crc8 撕裂 1/256 漏判的已知限制。
+### 6.8 flashlog：环形页
 
-```c
-htd_flashvar_init(&m_var, &m_cfg);
-htd_flashvar_set(&m_var, &cfg, sizeof(cfg));       // 掉电最多丢这一条，回退旧值
-htd_flashvar_get(&m_var, &cfg, sizeof(cfg));
+```
+一页： +0 pidx(u32) | +4 magic(u16=0xf3f3) | +6 crc(u16，前 6 字节 hash) | +8 数据...
+                                                        ↑ 有效数据 = erase_unit - 8
+
+写入：数据不够当前页（或正好写到页首）→ 擦页 → 写页头(pidx+1) → 写数据
+      绕回分区头时，最旧的一页被直接覆盖，rpos 前移
+      同一个写请求跨页时：先把当前页剩余空间写满，再擦新页、写页头、接着写
+      （顺序不能反：先擦页写头会让当前页尾部留下没写过的空白，重启后被当成有效数据读出来）
 ```
 
-## 7. 命令与开关
+`pidx` 单调递增（上限 `0xfffffff8`）。挂载时扫全部分区，只认 magic/crc/pidx 都合法的页：
+pidx 最大的那页对应 `wpos`，pidx 最小的对应 `rpos`；一页都认不出就按首次初始化重建
+（擦首页、pidx=1）。页头 crc 不过的页不参与这个选举，但读流是按地址连续走的——
+它若落在 `rpos..wpos` 之间，里面写了一半的内容仍会被读出来，表现就是"日志里夹一段残行"。
 
-- shell 命令：`flashkv_test`、`flashbox_test`、`flashvar_test`（`HTD_CONSOLE_SUPPORT_CMD` 打开时可用）；
-- 总开关 `HTD_FLASH_UTILITY_BOX_ENABLE` 默认 n，四种子开关默认 n，按需打开。
+`htd_flashlog_read(offset, buf, len)` 的 `offset` 是**从最旧数据算起**的逻辑偏移，跨页时自动跳过页头；`offset >= data_len` 直接返回 `ERR_FLASH_FAILED`。
+
+### 6.9 flashvar：追加 + 回绕
+
+```
+一条记录： +0 magic(u8=0x8a) | +1 crc(u8，crc8 覆盖数据) | +2 len(u16) | +4 index(u32) | +8 data
+                                                                    ↑ 整体按 8 字节向上对齐
+
+set()：整条（头+数据）一次写
+       当前页剩余不够 → 跳到下一页；如果跨到了新页 → 先擦这一页
+       （擦新页 = 丢弃该页里最旧的那条，等价于环形淘汰）
+index 到 0xfffffff8 → 在 create/set 里归 1，保证 index+1 永不越过上限
+```
+
+挂载时全片扫一遍：空白槽（`magic/len/crc/index` 全 `0xff`）跳过、头非法按 8 字节步长跳过、crc 不过整条越过，剩下的按"无符号差值小于半程"比较新旧，取最新的一条。
+
+---
+
+## 7. 掉电语义一览
+
+| 场景                        | 结果                                                                                                      | 依据                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------- |
+| flashbox 记录写一半         | 该条作废（读出 `0xff`），后续记录不受影响，位置不再复用                                                   | 槽尾提交字 ≠ 0        |
+| flashbox 建块擦一半         | 块不可见，下次重新建                                                                                      | 头部 magic 未落地     |
+| flashbox trunc 拷一半       | 新块不可见，旧块完好，重来一遍                                                                            | 新块头最后写          |
+| flashbox trunc 删旧块前掉电 | 两块同 tag，取 serials 大的（新块）                                                                       | `serials` 比较        |
+| flashbox 块头撕裂在尾部     | 整块丢弃                                                                                                  | `addr` 与物理地址互验 |
+| flashkv 记录写一半          | 该条 crc8 不过 → 读取报 `ERR_FLASH_INVALID_DATA`，同 key 的上一条仍有效                                   | 头部 checksum         |
+| flashkv 页交换中掉电        | 交换页标记的 `index` 递增，挂载时按"连续 index"选当前交换页                                               | 页首标记链            |
+| flashlog 页写一半           | 该页页头 crc 不过 → 不参与"最旧/最新页"选举；若它是分区里唯一写过的页，挂载按首次初始化重建，该页内容丢弃 | 页头 hash             |
+| flashvar 记录写一半         | crc8 不过 → 整条越过，退回上一条                                                                          | 头部 crc8             |
+
+已知概率性弱点（未修改 on-flash 格式，如实说明）：
+
+- `crc8` 对"撕裂后恰好算出同样校验值"的漏判概率约 1/256；`flashkv` 与 `flashvar` 都用 crc8（历史格式，改动需要迁移）。
+- `flashlog` 的页头 hash 是 16 位，漏判概率约 1/65536。
+- `flashbox` 的提交字是**确定性**判定（不是概率校验），写一半必然 ≠ 0。
+
+已知容量限制：
+
+- `flashlog` 的 `pidx` 到 `0xfffffff8` 后，新页头会被判非法（> `m_flashlog_pidx_max`），此后该页不再被认作有效页。按 4 KB 页、64 KB 分区算，要写满约 2.7 亿次整片才会到，实际项目碰不到；真到了调用一次 `htd_flashlog_clear()` 重建即可。
+
+---
+
+## 8. 对接方式（移植到新平台）
+
+### 8.1 必须实现
+
+`htd_flash_port.c` 依赖 MTD 的四个接口，通常不需要改：
+
+| MTD 接口                                        | 被谁用                          |
+| ----------------------------------------------- | ------------------------------- |
+| `htd_dev_mtd_find(start, len)`                  | `htd_flash_handle_init` 找设备  |
+| `htd_dev_mtd_page_size_get` / `erase_unit_get`  | 填充 `page_size` / `erase_unit` |
+| `htd_dev_mtd_read` / `write` / `erase` / `sync` | 三个 flash 回调 + sync          |
+
+自己的平台如果没有 MTD，把 `htd_flash_handle_init` 里"查设备 + 取 page_size / erase_unit + 挂 4 个回调"这几行换成直接读驱动参数即可，其余代码不用动。
+
+### 8.2 失败收敛
+
+**只有 port.c 判断驱动返回值**，三个函数各一句 ASSERT，上层完全不判错：
+
+```c
+static int32_t _flash_write(const flash_handle_t* p_fhandle, uint32_t addr, const uint8_t* p_buff, uint32_t buff_len)
+{
+    int32_t ret = htd_dev_mtd_write((htd_mtd_handle_t*)p_fhandle->p_user_data, addr, buff_len, p_buff);
+    ASSERT(ret == (int32_t)buff_len);
+    return ret;
+}
+```
+
+这样"擦除失败/写入失败/读取失败"不会散落成几十个 if 分支；驱动不能完成请求就说明驱动坏了，就地停住比带着脏数据继续跑安全。
+
+### 8.3 依赖组件
+
+- `device/htd_dev_mtd`（必须）
+- `common` 的 crc8（`htd_sfw_crc8`）、信号量锁（`htd_sem_lock_*`）、`htd_malloc/free`
+- 无 OS 时把 `htd_flash_port.h` 里的锁宏和 malloc 宏换成裸机实现即可
+
+---
+
+## 9. 对外接口速查
+
+```c
+// ---- 公共层 ----
+int32_t htd_flash_handle_init(flash_handle_t* p, uint32_t start_addr, uint32_t len);
+void    htd_flash_init(void);                       // 建全局锁，可重复调用
+int32_t htd_flash_erase(const flash_handle_t* p, uint32_t page_addr);   // 擦 1 个单位
+int32_t htd_flash_read(const flash_handle_t* p, uint32_t addr, void* dst, uint32_t len);
+int32_t htd_flash_write(const flash_handle_t* p, uint32_t addr, const void* src, uint32_t len);
+void    htd_flash_sync(const flash_handle_t* p);
+int32_t htd_flash_range_erase(const flash_handle_t* p, uint32_t page_addr, uint32_t page_count);
+void    htd_flash_range_read(const flash_handle_t* p, uint32_t addr, void* data, uint16_t len);
+void    htd_flash_range_write(const flash_handle_t* p, uint32_t addr, const void* data, uint32_t len);
+uint32_t htd_flash_prev_page_addr_get(const flash_handle_t* p, uint32_t addr);
+uint32_t htd_flash_next_page_addr_get(const flash_handle_t* p, uint32_t addr);
+uint32_t htd_flash_addr_distance(const flash_handle_t* p, uint32_t pos1, uint32_t pos2);
+bool     htd_flash_addr_in_range(const flash_handle_t* p, uint32_t start, uint32_t end, uint32_t addr);
+uint32_t htd_flash_next_addr_get(const flash_handle_t* p, uint32_t addr, uint32_t distance);
+bool     htd_flash_mem_allof(const uint8_t* dst, uint8_t val, uint16_t n);
+
+// ---- flashbox ----
+htd_flashbox_t* htd_flashbox_create(const flashbox_config_t* p_config);
+int32_t htd_flashbox_destroy(htd_flashbox_t* p);
+int32_t htd_flashbox_add(htd_flashbox_t* p, uint16_t tag, uint16_t index, const void* p_data);
+int32_t htd_flashbox_append(htd_flashbox_t* p, uint16_t tag, const void* p_data);
+bool    htd_flashbox_append_lots(htd_flashbox_t* p, uint16_t tag, const void* p_data, uint16_t unit_len, uint8_t count);
+int32_t htd_flashbox_block_add(htd_flashbox_t* p, uint16_t tag);
+int32_t htd_flashbox_block_trunc(htd_flashbox_t* p, uint16_t tag, uint32_t index);
+int32_t htd_flashbox_get(htd_flashbox_t* p, uint16_t tag, uint16_t index, void* p_data);
+int32_t htd_flashbox_last_get(htd_flashbox_t* p, uint16_t tag, void* p_data);
+uint16_t htd_flashbox_max_serials_get(htd_flashbox_t* p, uint16_t tag);
+uint16_t htd_flashbox_tag_get(const htd_flashbox_t* p, uint16_t tag, bool is_forward);
+uint16_t htd_flashbox_last_tag_get(const htd_flashbox_t* p);
+bool    htd_flashbox_block_check(htd_flashbox_t* p, uint16_t tag);
+bool    htd_flashbox_block_serials_get(htd_flashbox_t* p, uint16_t tag, uint16_t* p_eidx);
+int32_t htd_flashbox_get_lots_continuity(htd_flashbox_t* p, uint16_t tag, uint32_t index,
+                                         uint8_t* p_data, uint8_t pos, uint8_t len,
+                                         uint32_t* p_count, bool* p_is_end);
+int32_t htd_flashbox_get_lots(htd_flashbox_t* p, uint16_t tag, uint16_t index,
+                              uint8_t* p_data, uint32_t ftlb_info, uint32_t* p_count, bool* p_is_end);
+int32_t htd_flashbox_add_block_data(htd_flashbox_t* p, uint16_t tag, const void* p_data,
+                                    int32_t data_len, uint8_t pos, uint8_t len);
+int32_t htd_flashbox_fast_add_block_data(htd_flashbox_t* p, uint16_t tag, const void* p_data, int32_t data_len);
+uint32_t htd_flashbox_block_size_get(uint32_t data_size, uint32_t user_size, uint32_t erase_unit);
+int32_t htd_flashbox_user_data_read(htd_flashbox_t* p, uint16_t tag, uint32_t offset, void* p_data, uint16_t size);
+int32_t htd_flashbox_user_data_write(htd_flashbox_t* p, uint16_t tag, uint32_t offset, const void* p_data, uint16_t len);
+void    htd_flashbox_block_clear(htd_flashbox_t* p, uint16_t tag);
+int32_t htd_flashbox_clear(htd_flashbox_t* p);
+void    htd_flashbox_block_info_print(htd_flashbox_t* p);
+
+// ---- flashkv ----
+flashkv_t* htd_flashkv_create(uint32_t start_addr, uint32_t len, uint16_t key_count);
+int32_t htd_flashkv_destroy(flashkv_t* p);
+int32_t htd_flashkv_read(flashkv_t* p, uint16_t key, void* p_data, uint16_t dat_len);
+int32_t htd_flashkv_data_len_read(flashkv_t* p, uint16_t key);
+int32_t htd_flashkv_write(flashkv_t* p, uint16_t key, const void* p_data, uint16_t data_len);
+int32_t htd_flashkv_read_direct(flashkv_t* p, uint16_t key, void* p_data, uint16_t data_len);
+void*   htd_flashkv_data_addr_get(flashkv_t* p, uint16_t key);
+void    htd_flashkv_delete(flashkv_t* p, uint16_t key);
+void    htd_flashkv_clear(flashkv_t* p);
+
+// ---- flashlog ----
+flashlog_t* htd_flashlog_create(uint32_t start_addr, uint32_t len);
+int32_t htd_flashlog_destroy(flashlog_t* p);
+int32_t htd_flashlog_write(flashlog_t* p, const uint8_t* p_buff, uint32_t buff_len);
+int32_t htd_flashlog_read(flashlog_t* p, uint32_t offset, uint8_t* p_buff, uint32_t buff_len);
+uint32_t htd_flashlog_data_len(flashlog_t* p);
+void    htd_flashlog_clear(flashlog_t* p);
+int32_t htd_flashlog_line_print(flashlog_t* p, const char* fmt, ...);
+
+// ---- flashvar ----
+flashvar_t* htd_flashvar_create(uint32_t start_addr, uint32_t len);
+int32_t htd_flashvar_destroy(flashvar_t* p);
+int32_t htd_flashvar_get(flashvar_t* p, void* p_buff, uint16_t buff_size);
+int32_t htd_flashvar_set(flashvar_t* p, const void* p_buff, uint16_t buff_len);
+```
+
+错误码（`htd_flash_port.h`，全部负值）：`ERR_FLASH_SUCCESS`(0)、`FAILED`(-0x8001)、`NO_MEM`(-0x8002)、`INVALID_ARG`(-0x8003)、`NOT_FOUND`(-0x8004)、`INVALID_DATA`(-0x8005)、`BUSY`(-0x8006)、`NOT_SUPPORTED`(-0x8007)、`CHECKSUM_FAILED`(-0x8008)。
+
+返回值约定：`create` 成功返回对象指针、失败返回 `NULL`；读接口成功返回**读到的字节数**、失败返回负错误码；写接口成功返回**写入的字节数**、失败返回负错误码。
+
+---
+
+## 10. 测试
+
+主机回归（Windows，MSVC x64 + armclang Cortex-M4 双路）：
+
+```powershell
+cd tests\htd_mtd_host
+pwsh -File .\run.ps1
+```
+
+| 变体            | 断言数 | 覆盖内容                                                                                   |
+| --------------- | ------ | ------------------------------------------------------------------------------------------ |
+| `test_mtd`      | 79     | MTD 注册/查找/读写擦边界、ram 后端、core 层跨页与 range 回绕                               |
+| `test_modules`  | 83     | kv / log / var / box 的基本读写、覆盖、删除、容量打满                                      |
+| `test_power`    | 1018   | kv / log / var 的掉电注入（每一步写操作后断电重启再校验）                                  |
+| `test_box`      | 796    | flashbox 全量：20 组用例，含撕裂记录、跳号 add、块淘汰、trunc、addr 尾字段校验、tag 保留段 |
+| `test_ext`      | 25     | MTD 适配层移除保护                                                                         |
+| `test_vfs_nand` | 22     | VFS FatFs NAND 后端（回归面，非本组件）                                                    |
+
+- 合计 2023 条断言，全 0 失败；日志在 `build\host_test.log`，整体退出码 0。
+- 同一批源码再用 armclang（Cortex-M4，`-O2 -Wall`）逐文件编译，含 `dbg_` 调试实例与 vfs 变体，全部 0 error 0 warning。
+- 掉电模拟在 `sim_flash.c`：`sim_power_cut()` / `sim_power_cut_shape(n, torn_bytes, erase_percent)`，可以对"第 N 次操作"或"第 N 次写的第几个字节"精确断电，`torn` 只在触发那一次生效。
+
+---
+
+## 11. 常见问题
+
+**`create` 返回 NULL，日志是 `no mtd device covers addr=..., len=...`**：分区地址没被任何 MTD 设备覆盖。检查分区表与驱动注册范围是否包含 `[start, start+len)`。
+
+**`create` 返回 NULL，日志是 `end-start=...`**：分区太小，不满足模块最小擦除单位数（box 看块数、kv 3 个、log/var 2 个）。
+
+**kv 读出来是 0，或者 `ERR_FLASH_NOT_FOUND`**：这个 key 从没写过；写过但读到 `ERR_FLASH_INVALID_DATA` 说明该条 crc 不过，是掉电撕裂的记录。
+
+**flashbox 读某一条得到全 `0xff`**：三种可能——该序号从没写过（跳号空洞）、该条写一半掉电被作废、块本身已被淘汰。三者行为一致，调用方按"这条无效"处理即可。
+
+**flashbox 写入返回 `ERR_FLASH_INVALID_ARG`**：`index >= data_count`（序号超块容量）、`index < eidx`（不许回头覆盖）、或 `append` 时块已满。块满要换 tag（新块）而不是硬塞。
+
+**改了 `data_len` 之后老数据读不出来**：`data_len` 参与槽长计算，改了槽长整块布局就变了。分区里已有数据时不要改 `data_len` / `user_data_len`，要么清空分区要么换 tag。
+
+**`flash_var` 的值莫名变回上一条**：说明最后一条 crc8 不过（写一半掉电），读取退回了前一条有效记录。这是设计行为。
+
+**`flashlog` 里读到一段乱掉的残行**：那是写一半掉电的那一页。它的页头 crc 不过，不参与"最旧/最新页"选举，但读流是按地址连续走的，落在读区间里就会被读出来。按行解析时丢弃解析失败的那行即可。
+
+**为什么 `htd_flash_write` 不帮我擦**：擦除是 `erase_unit` 粒度的破坏性操作，由上层决定擦哪一页才安全（哪些数据可以丢）。common 层只提供 `erase` / `range_erase` 两个显式入口。
