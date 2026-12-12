@@ -13,7 +13,7 @@ import utils
 
 BuildOptions = {}
 Projects = []
-os_root = ''
+htd_root = ''
 Env = None
 
 # SCons PreProcessor patch
@@ -181,17 +181,17 @@ def PrepareBuilding(env, root_directory, tag='v'):
     global BuildOptions
     global Projects
     global Env
-    global os_root
+    global htd_root
 
     AddOptions()
     Env = env;
     Env['BSP_ROOT'] = Dir('#').abspath;
     
-    os_root = os.path.abspath(root_directory)
-    OS_ROOT = os_root
-    Export('OS_ROOT')
-    Env['OS_ROOT'] = os_root
-    sys.path = sys.path + [os.path.join(os_root, 'tools')]
+    htd_root = os.path.abspath(root_directory)
+    HTD_ROOT = htd_root
+    Export('HTD_ROOT')
+    Env['HTD_ROOT'] = htd_root
+    sys.path = sys.path + [os.path.join(htd_root, 'tools')]
     
     # {target_name:(CROSS_TOOL, PLATFORM)}
     tgt_dict = {'mdk4':('keil', 'armcc'),
@@ -347,7 +347,7 @@ def PrepareBuilding(env, root_directory, tag='v'):
 def PrepareModuleBuilding(env, root_directory, bsp_directory):
     global BuildOptions
     global Env
-    global os_root
+    global htd_root
 
     # patch for win32 spawn
     if env['PLATFORM'] == 'win32':
@@ -355,7 +355,7 @@ def PrepareModuleBuilding(env, root_directory, bsp_directory):
         win32_spawn.env = env
         env['SPAWN'] = win32_spawn.spawn
     Env = env
-    os_root = root_directory
+    htd_root = root_directory
 
     # parse bsp config.h to get used component
     PreProcessor = PatchedPreProcessor()
@@ -822,7 +822,7 @@ def EndBuilding(target, program = None):
     BSP_ROOT = Dir('#').abspath
     if GetOption('make-dist') and program != None:
         from mkdist import MkDist
-        MkDist(program, BSP_ROOT, os_root, Env)
+        MkDist(program, BSP_ROOT, htd_root, Env)
     if GetOption('cscope'):
         from cscope import CscopeDatabase
         CscopeDatabase(Projects)

@@ -43,8 +43,8 @@ def walk_children(child):
         for item in children:
             walk_children(item)
 
-def walk_kconfig(os_root, source_list):
-    for parent, dirnames, filenames in os.walk(os_root):
+def walk_kconfig(htd_root, source_list):
+    for parent, dirnames, filenames in os.walk(htd_root):
         if 'bsp' in parent:
             continue
         if '.git' in parent:
@@ -68,10 +68,10 @@ def bsp_update_sconstruct(dist_dir):
         data = f.readlines()
     with open(os.path.join(dist_dir, 'SConstruct'), 'w') as f:
         for line in data:
-            if line.find('OS_ROOT') != -1:
+            if line.find('HTD_ROOT') != -1:
                 if line.find('sys.path') != -1:
-                    f.write('# set OS_ROOT\n')
-                    f.write('if not os.getenv("OS_ROOT"): \n    OS_ROOT="rt-thread"\n\n')
+                    f.write('# set HTD_ROOT\n')
+                    f.write('if not os.getenv("HTD_ROOT"): \n    HTD_ROOT="rt-thread"\n\n')
             f.write(line)
 
 def bsp_update_kconfig_testcases(dist_dir):
@@ -86,7 +86,7 @@ def bsp_update_kconfig_testcases(dist_dir):
                 f.write(line)
 
 def bsp_update_kconfig(dist_dir):
-    # change OS_ROOT in Kconfig
+    # change HTD_ROOT in Kconfig
     if not os.path.isfile(os.path.join(dist_dir, 'Kconfig')):
         return
     with open(os.path.join(dist_dir, 'Kconfig'), 'r') as f:
@@ -94,7 +94,7 @@ def bsp_update_kconfig(dist_dir):
     with open(os.path.join(dist_dir, 'Kconfig'), 'w') as f:
         found = 0
         for line in data:
-            if line.find('OS_ROOT') != -1:
+            if line.find('HTD_ROOT') != -1:
                 found = 1
             if line.find('default') != -1 and found:
                 position = line.find('default')
@@ -103,7 +103,7 @@ def bsp_update_kconfig(dist_dir):
             f.write(line)
 
 def bsp_update_kconfig_library(dist_dir):
-    # change OS_ROOT in Kconfig
+    # change HTD_ROOT in Kconfig
     if not os.path.isfile(os.path.join(dist_dir, 'Kconfig')):
         return
     with open(os.path.join(dist_dir, 'Kconfig'), 'r') as f:
@@ -111,7 +111,7 @@ def bsp_update_kconfig_library(dist_dir):
     with open(os.path.join(dist_dir, 'Kconfig'), 'w') as f:
         found = 0
         for line in data:
-            if line.find('OS_ROOT') != -1:
+            if line.find('HTD_ROOT') != -1:
                 found = 1
             if line.find('../libraries') != -1 and found:
                 position = line.find('../libraries')
@@ -146,7 +146,7 @@ def bs_update_ide_project(bsp_root, rtt_root, tide = None):
         tgt_dict = {item:('gcc', 'gcc')}
 
     scons_env = os.environ.copy()
-    scons_env['OS_ROOT'] = rtt_root
+    scons_env['HTD_ROOT'] = rtt_root
     for item in tgt_dict:
         child = subprocess.Popen('scons --target=' + item, cwd=bsp_root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True)
         stdout, stderr = child.communicate()
@@ -165,7 +165,7 @@ def zip_dist(dist_dir, dist_name):
             zip.write(pathfile, arcname)
     zip.close()
 
-def MkDist_Strip(program, BSP_ROOT, os_root, Env):
+def MkDist_Strip(program, BSP_ROOT, htd_root, Env):
     global source_list
     print('make distribution and strip useless files....')
     dist_name = os.path.basename(BSP_ROOT)
@@ -195,9 +195,9 @@ def MkDist_Strip(program, BSP_ROOT, os_root, Env):
 
     # copy the source files without libcpu and components/libc in RT-Thread
     target_list = []
-    libcpu_dir = os.path.join(os_root, 'libcpu').lower()
-    libc_dir = os.path.join(os_root, 'components', 'libc', 'compilers').lower()
-    sal_dir = os.path.join(os_root, 'components', 'net', 'sal_socket').lower()
+    libcpu_dir = os.path.join(htd_root, 'libcpu').lower()
+    libc_dir = os.path.join(htd_root, 'components', 'libc', 'compilers').lower()
+    sal_dir = os.path.join(htd_root, 'components', 'net', 'sal_socket').lower()
     sources_include_sal = False
     for src in source_list:
         if src.lower().startswith(BSP_ROOT.lower()):
@@ -210,20 +210,20 @@ def MkDist_Strip(program, BSP_ROOT, os_root, Env):
         if src.lower().startswith(sal_dir):
             sources_include_sal = True
             continue
-        if src.lower().startswith(os_root.lower()):
+        if src.lower().startswith(htd_root.lower()):
             target_list.append(src)
     source_list = target_list
 
     # get source directory
     src_dir = []
     for src in source_list:
-        src = src.replace(os_root, '')
+        src = src.replace(htd_root, '')
         if src[0] == os.sep or src[0] == '/':
             src = src[1:]
 
         path = os.path.dirname(src)
         sub_path = path.split(os.sep)
-        full_path = os_root
+        full_path = htd_root
         for item in sub_path:
             full_path = os.path.join(full_path, item)
             if full_path not in src_dir:
@@ -234,12 +234,12 @@ def MkDist_Strip(program, BSP_ROOT, os_root, Env):
         source_list.append(os.path.join(item, 'SConscript'))
 
     # add all of Kconfig files
-    walk_kconfig(os_root, source_list)
+    walk_kconfig(htd_root, source_list)
 
     # copy all files to target directory
     source_list.sort()
     for src in source_list:
-        dst = src.replace(os_root, '')
+        dst = src.replace(htd_root, '')
         if dst[0] == os.sep or dst[0] == '/':
             dst = dst[1:]
 
@@ -249,31 +249,31 @@ def MkDist_Strip(program, BSP_ROOT, os_root, Env):
 
     # copy tools directory
     print('=> tools')
-    do_copy_folder(os.path.join(os_root, 'tools'), os.path.join(target_path, 'tools'), ignore_patterns('*.pyc'))
-    do_copy_file(os.path.join(os_root, 'Kconfig'), os.path.join(target_path, 'Kconfig'))
-    do_copy_file(os.path.join(os_root, 'AUTHORS'), os.path.join(target_path, 'AUTHORS'))
-    do_copy_file(os.path.join(os_root, 'COPYING'), os.path.join(target_path, 'COPYING'))
+    do_copy_folder(os.path.join(htd_root, 'tools'), os.path.join(target_path, 'tools'), ignore_patterns('*.pyc'))
+    do_copy_file(os.path.join(htd_root, 'Kconfig'), os.path.join(target_path, 'Kconfig'))
+    do_copy_file(os.path.join(htd_root, 'AUTHORS'), os.path.join(target_path, 'AUTHORS'))
+    do_copy_file(os.path.join(htd_root, 'COPYING'), os.path.join(target_path, 'COPYING'))
 
     print('=> %s' % os.path.join('components', 'libc', 'compilers'))
-    do_copy_folder(os.path.join(os_root, 'components', 'libc', 'compilers'), os.path.join(target_path, 'components', 'libc', 'compilers'))
+    do_copy_folder(os.path.join(htd_root, 'components', 'libc', 'compilers'), os.path.join(target_path, 'components', 'libc', 'compilers'))
     if sources_include_sal:
         print('=> %s' % os.path.join('components', 'net', 'sal_socket'))
-        do_copy_folder(os.path.join(os_root, 'components', 'net', 'sal_socket'), os.path.join(target_path, 'components', 'net', 'sal_socket'))
+        do_copy_folder(os.path.join(htd_root, 'components', 'net', 'sal_socket'), os.path.join(target_path, 'components', 'net', 'sal_socket'))
 
     # copy all libcpu/ARCH directory
     import config
     print('=> %s' % (os.path.join('libcpu', config.ARCH, config.CPU)))
-    do_copy_folder(os.path.join(os_root, 'libcpu', config.ARCH, config.CPU), os.path.join(target_path, 'libcpu', config.ARCH, config.CPU))
-    if os.path.exists(os.path.join(os_root, 'libcpu', config.ARCH, 'common')):
+    do_copy_folder(os.path.join(htd_root, 'libcpu', config.ARCH, config.CPU), os.path.join(target_path, 'libcpu', config.ARCH, config.CPU))
+    if os.path.exists(os.path.join(htd_root, 'libcpu', config.ARCH, 'common')):
         print('=> %s' % (os.path.join('libcpu', config.ARCH, 'common')))
-        do_copy_folder(os.path.join(os_root, 'libcpu', config.ARCH, 'common'), os.path.join(target_path, 'libcpu', config.ARCH, 'common'))
-    do_copy_file(os.path.join(os_root, 'libcpu', 'Kconfig'), os.path.join(target_path, 'libcpu', 'Kconfig'))
-    do_copy_file(os.path.join(os_root, 'libcpu', 'SConscript'), os.path.join(target_path, 'libcpu', 'SConscript'))
+        do_copy_folder(os.path.join(htd_root, 'libcpu', config.ARCH, 'common'), os.path.join(target_path, 'libcpu', config.ARCH, 'common'))
+    do_copy_file(os.path.join(htd_root, 'libcpu', 'Kconfig'), os.path.join(target_path, 'libcpu', 'Kconfig'))
+    do_copy_file(os.path.join(htd_root, 'libcpu', 'SConscript'), os.path.join(target_path, 'libcpu', 'SConscript'))
 
     print('Update configuration files...')
-    # change os_root in SConstruct
+    # change htd_root in SConstruct
     bsp_update_sconstruct(dist_dir)
-    # change os_root in Kconfig
+    # change htd_root in Kconfig
     bsp_update_kconfig(dist_dir)
     bsp_update_kconfig_library(dist_dir)
     # delete testcases in Kconfig
@@ -284,7 +284,7 @@ def MkDist_Strip(program, BSP_ROOT, os_root, Env):
     zip_dist(dist_dir, dist_name)
     print('done!')
 
-def MkDist(program, BSP_ROOT, os_root, Env, tide = None):
+def MkDist(program, BSP_ROOT, htd_root, Env, tide = None):
     print('make distribution....')
     dist_name = os.path.basename(BSP_ROOT)
     if tide == None:
@@ -305,37 +305,37 @@ def MkDist(program, BSP_ROOT, os_root, Env, tide = None):
 
     # copy tools directory
     print('=> components')
-    do_copy_folder(os.path.join(os_root, 'components'), os.path.join(target_path, 'components'))
+    do_copy_folder(os.path.join(htd_root, 'components'), os.path.join(target_path, 'components'))
 
     # skip documentation directory
     # skip examples
     # copy include directory
     print('=> include')
-    do_copy_folder(os.path.join(os_root, 'include'), os.path.join(target_path, 'include'))
+    do_copy_folder(os.path.join(htd_root, 'include'), os.path.join(target_path, 'include'))
 
     # copy all libcpu/ARCH directory
     print('=> libcpu')
     import config
-    do_copy_folder(os.path.join(os_root, 'libcpu', config.ARCH), os.path.join(target_path, 'libcpu', config.ARCH))
-    do_copy_file(os.path.join(os_root, 'libcpu', 'Kconfig'), os.path.join(target_path, 'libcpu', 'Kconfig'))
-    do_copy_file(os.path.join(os_root, 'libcpu', 'SConscript'), os.path.join(target_path, 'libcpu', 'SConscript'))
+    do_copy_folder(os.path.join(htd_root, 'libcpu', config.ARCH), os.path.join(target_path, 'libcpu', config.ARCH))
+    do_copy_file(os.path.join(htd_root, 'libcpu', 'Kconfig'), os.path.join(target_path, 'libcpu', 'Kconfig'))
+    do_copy_file(os.path.join(htd_root, 'libcpu', 'SConscript'), os.path.join(target_path, 'libcpu', 'SConscript'))
 
     # copy src directory
     print('=> src')
-    do_copy_folder(os.path.join(os_root, 'src'), os.path.join(target_path, 'src'))
+    do_copy_folder(os.path.join(htd_root, 'src'), os.path.join(target_path, 'src'))
     # copy tools directory
     print('=> tools')
-    do_copy_folder(os.path.join(os_root, 'tools'), os.path.join(target_path, 'tools'), ignore_patterns('*.pyc'))
-    do_copy_file(os.path.join(os_root, 'Kconfig'), os.path.join(target_path, 'Kconfig'))
-    do_copy_file(os.path.join(os_root, 'AUTHORS'), os.path.join(target_path, 'AUTHORS'))
-    do_copy_file(os.path.join(os_root, 'COPYING'), os.path.join(target_path, 'COPYING'))
-    do_copy_file(os.path.join(os_root, 'README.md'), os.path.join(target_path, 'README.md'))
-    do_copy_file(os.path.join(os_root, 'README_zh.md'), os.path.join(target_path, 'README_zh.md'))
+    do_copy_folder(os.path.join(htd_root, 'tools'), os.path.join(target_path, 'tools'), ignore_patterns('*.pyc'))
+    do_copy_file(os.path.join(htd_root, 'Kconfig'), os.path.join(target_path, 'Kconfig'))
+    do_copy_file(os.path.join(htd_root, 'AUTHORS'), os.path.join(target_path, 'AUTHORS'))
+    do_copy_file(os.path.join(htd_root, 'COPYING'), os.path.join(target_path, 'COPYING'))
+    do_copy_file(os.path.join(htd_root, 'README.md'), os.path.join(target_path, 'README.md'))
+    do_copy_file(os.path.join(htd_root, 'README_zh.md'), os.path.join(target_path, 'README_zh.md'))
 
     print('Update configuration files...')
-    # change os_root in SConstruct
+    # change htd_root in SConstruct
     bsp_update_sconstruct(dist_dir)
-    # change os_root in Kconfig
+    # change htd_root in Kconfig
     bsp_update_kconfig(dist_dir)
     bsp_update_kconfig_library(dist_dir)
     # delete testcases in Kconfig

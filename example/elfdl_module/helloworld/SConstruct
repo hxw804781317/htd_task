@@ -5,10 +5,10 @@ import sys
 BSP_ROOT = os.path.normpath(os.getcwd() + '/../../stm32xxx/stm32f411xx')
 
 # 根目录
-if os.getenv('OS_ROOT'):
-    OS_ROOT = os.getenv('OS_ROOT')
+if os.getenv('HTD_ROOT'):
+    HTD_ROOT = os.getenv('HTD_ROOT')
 else:
-    OS_ROOT = os.path.normpath(os.getcwd() + '/../../../')
+    HTD_ROOT = os.path.normpath(os.getcwd() + '/../../../')
 
 # 加载模块构建脚本
 sys.path = sys.path + [os.path.join(os.getcwd(), '..', 'tools')]

@@ -122,7 +122,7 @@ def TargetGetList(env, postfix):
 # 项目信息
 def ProjectInfo(env):
     project  = env['project']
-    os_root = env['OS_ROOT']
+    htd_root = env['HTD_ROOT']
     BSP_ROOT = env['BSP_ROOT']
 
     FILES       = []
@@ -166,7 +166,7 @@ def ProjectInfo(env):
                 paths.append(p)
         CPPPATH = []
         for path in paths:
-            if PrefixPath(os_root, path):
+            if PrefixPath(htd_root, path):
                 CPPPATH += [os.path.abspath(path).replace('\\', '/')]
             elif PrefixPath(BSP_ROOT, path):
                 CPPPATH += [os.path.abspath(path).replace('\\', '/')]

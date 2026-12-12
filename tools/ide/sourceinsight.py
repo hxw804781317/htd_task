@@ -10,10 +10,10 @@ def TargetSI(env):
     project = ProjectInfo(env)
     filelist = open("si_filelist.txt","w");
     BSP_ROOT = os.path.abspath(env['BSP_ROOT']);
-    OS_ROOT = os.path.abspath(env['OS_ROOT']);
+    HTD_ROOT = os.path.abspath(env['HTD_ROOT']);
 
     match_bsp = False;
-    if BSP_ROOT.startswith(OS_ROOT): 
+    if BSP_ROOT.startswith(HTD_ROOT): 
         match_bsp = True;
 
     Files = project['FILES'];
@@ -34,11 +34,11 @@ def TargetSI(env):
         if match_bsp:
             if fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '')
-            elif fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '')
+            elif fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '')
         else:
-            if fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '')
+            if fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '')
             elif fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '')
         CPPPATH.append(fn)
@@ -63,11 +63,11 @@ def TargetSI(env):
         if match_bsp:
             if fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '');
-            elif fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '');
+            elif fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '');
         else:
-            if fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '');
+            if fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '');
             elif fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '');
         Files.append(fn);

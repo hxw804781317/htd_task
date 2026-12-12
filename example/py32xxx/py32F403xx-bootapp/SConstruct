@@ -2,17 +2,17 @@ import os
 import sys
 import config
 
-if os.getenv('OS_ROOT'):
-    OS_ROOT = os.getenv('OS_ROOT');
+if os.getenv('HTD_ROOT'):
+    HTD_ROOT = os.getenv('HTD_ROOT');
 else:
-    OS_ROOT = os.path.normpath(os.getcwd() + '/../../../');
+    HTD_ROOT = os.path.normpath(os.getcwd() + '/../../../');
 
 # 加载编译脚本
-sys.path = sys.path + [os.path.join(OS_ROOT, 'tools')]
+sys.path = sys.path + [os.path.join(HTD_ROOT, 'tools')]
 try:
     from building import *
 except Exception as e:
-    print('Cannot found root directory, please check OS_ROOT');
+    print('Cannot found root directory, please check HTD_ROOT');
     print(f"真实异常：{type(e)} , {e}")
     import traceback
     traceback.print_exc()
@@ -51,11 +51,11 @@ if config.PLATFORM in ['iccarm']:
 # 当前目录的绝对路径
 BSP_ROOT = os.path.abspath('./');
 Export('BSP_ROOT');
-Export('OS_ROOT');
+Export('HTD_ROOT');
 Export('config');
 
 # 编译前准备
-PrepareBuilding(env, OS_ROOT);
+PrepareBuilding(env, HTD_ROOT);
 
 # 添加编译文件
 objs = SConscript('SConscript', variant_dir='build', duplicate=0);

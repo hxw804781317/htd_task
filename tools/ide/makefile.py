@@ -16,22 +16,22 @@ TARGET := firmware.elf
 include src.mk
 endif
 
-$(if $(strip $(OS_ROOT)),,$(error OS_ROOT not defined))
+$(if $(strip $(HTD_ROOT)),,$(error HTD_ROOT not defined))
 
-include $(OS_ROOT)/tools/firmware.mk
+include $(HTD_ROOT)/tools/firmware.mk
 '''
 
 def TargetMakefile(env):
     project = ProjectInfo(env)
     BSP_ROOT = os.path.abspath(env['BSP_ROOT'])
-    OS_ROOT = os.path.abspath(env['OS_ROOT'])
+    HTD_ROOT = os.path.abspath(env['HTD_ROOT'])
     match_bsp = False
-    if BSP_ROOT.startswith(OS_ROOT):
+    if BSP_ROOT.startswith(HTD_ROOT):
         match_bsp = True
 
     make = open('config.mk', 'w')
     make.write('BSP_ROOT ?= %s\n' % BSP_ROOT.replace('\\', '/'))
-    make.write('OS_ROOT ?= %s\n' % OS_ROOT.replace('\\', '/'))
+    make.write('HTD_ROOT ?= %s\n' % HTD_ROOT.replace('\\', '/'))
     make.write('\n')
 
     cross = os.path.abspath(config.EXEC_PATH)
@@ -68,11 +68,11 @@ def TargetMakefile(env):
         if match_bsp:
             if fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '')
-            elif fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '')
+            elif fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '')
         else:
-            if fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '')
+            if fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '')
             elif fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '')
         CPPPATH.append(fn)
@@ -103,11 +103,11 @@ def TargetMakefile(env):
         if match_bsp:
             if fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '')
-            elif fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '')
+            elif fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '')
         else:
-            if fn.startswith(OS_ROOT):
-                fn = '$(OS_ROOT)' + fn.replace(OS_ROOT, '')
+            if fn.startswith(HTD_ROOT):
+                fn = '$(HTD_ROOT)' + fn.replace(HTD_ROOT, '')
             elif fn.startswith(BSP_ROOT):
                 fn = '$(BSP_ROOT)' + fn.replace(BSP_ROOT, '')
         Files.append(fn)

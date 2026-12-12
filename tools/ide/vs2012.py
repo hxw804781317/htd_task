@@ -82,8 +82,8 @@ def VS2012_CreateFilter(script, project_path):
 # files: c/h list
 # project_path
 def VS_add_ItemGroup(parent, file_type, files, project_path):
-    from building import os_root
-    OS_ROOT = os.path.normpath(os_root)
+    from building import htd_root
+    HTD_ROOT = os.path.normpath(htd_root)
 
     file_dict = {'C':"ClCompile", 'H':'ClInclude'}
     item_tag = file_dict[file_type]
@@ -94,14 +94,14 @@ def VS_add_ItemGroup(parent, file_type, files, project_path):
         name = fn.name
         path = os.path.dirname(fn.abspath)
         objpath = path.lower()
-        if len(project_path) >= len(OS_ROOT) :
+        if len(project_path) >= len(HTD_ROOT) :
             if objpath.startswith(project_path.lower()) :
                 objpath = ''.join('bsp'+objpath[len(project_path):])
             else :
-                objpath = ''.join('kernel'+objpath[len(OS_ROOT):])
+                objpath = ''.join('kernel'+objpath[len(HTD_ROOT):])
         else :
-            if objpath.startswith(OS_ROOT.lower()) :
-                objpath = ''.join('kernel'+objpath[len(OS_ROOT):])
+            if objpath.startswith(HTD_ROOT.lower()) :
+                objpath = ''.join('kernel'+objpath[len(HTD_ROOT):])
             else :
                 objpath = ''.join('bsp'+objpath[len(project_path):])
         path = make_path_relative(project_path, path)

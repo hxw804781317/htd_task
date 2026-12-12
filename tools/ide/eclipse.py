@@ -302,10 +302,10 @@ def HandleToolOption(tools, env, project, reset):
 
 def UpdateProjectStructure(env, prj_name):
     bsp_root = env['BSP_ROOT']
-    os_root = env['OS_ROOT']
+    htd_root = env['HTD_ROOT']
     project = etree.parse('.project')
     root = project.getroot()
-    if os_root.startswith(bsp_root):
+    if htd_root.startswith(bsp_root):
         linkedResources = root.find('linkedResources')
         if linkedResources == None:
             linkedResources = SubElement(root, 'linkedResources')
@@ -329,7 +329,7 @@ def UpdateProjectStructure(env, prj_name):
 
 
 def GenExcluding(env, project):
-    os_root = os.path.abspath(env['OS_ROOT'])
+    htd_root = os.path.abspath(env['HTD_ROOT'])
     bsp_root = os.path.abspath(env['BSP_ROOT'])
     coll_dirs = CollectPaths(project['DIRS'])
     all_paths_temp = [OSPath(path) for path in coll_dirs]
@@ -337,12 +337,12 @@ def GenExcluding(env, project):
 
     # add used path
     for path in all_paths_temp:
-        if path.startswith(os_root) or path.startswith(bsp_root):
+        if path.startswith(htd_root) or path.startswith(bsp_root):
             all_paths.append(path)
-    if bsp_root.startswith(os_root):
+    if bsp_root.startswith(htd_root):
         # bsp folder is in the RT-Thread root folder, such as the RT-Thread source code on GitHub
-        exclude_paths = ExcludePaths(os_root, all_paths)
-    elif os_root.startswith(bsp_root):
+        exclude_paths = ExcludePaths(htd_root, all_paths)
+    elif htd_root.startswith(bsp_root):
         # RT-Thread root folder is in the bsp folder, such as project folder which generate by 'scons --dist' cmd
         check_path = []
         exclude_paths = []
@@ -356,7 +356,7 @@ def GenExcluding(env, project):
         for path in check_path:
             exclude_paths += ExcludePaths(bsp_root + path, all_paths)
     else:
-        exclude_paths = ExcludePaths(os_root, all_paths)
+        exclude_paths = ExcludePaths(htd_root, all_paths)
         exclude_paths += ExcludePaths(bsp_root, all_paths)
 
     paths = exclude_paths
@@ -384,11 +384,11 @@ def GenExcluding(env, project):
 
 def RelativeProjectPath(env, path):
     project_root = os.path.abspath(env['BSP_ROOT'])
-    os_root = os.path.abspath(env['OS_ROOT'])
+    htd_root = os.path.abspath(env['HTD_ROOT'])
     if path.startswith(project_root):
         return make_path_relative(project_root, path)
-    if path.startswith(os_root):
-        return 'rt-thread/' + make_path_relative(os_root, path)
+    if path.startswith(htd_root):
+        return 'rt-thread/' + make_path_relative(htd_root, path)
     # TODO add others folder
     print('ERROR: the ' + path + ' not support')
     return path
