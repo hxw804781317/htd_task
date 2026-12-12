@@ -1,0 +1,9 @@
+.venv
+.conemu
+/*.rar
+/scripts/build
+/scripts/env.egg-info
+
+# Python 字节码缓存（每次运行都会变，不纳入版本管理）
+__pycache__/
+*.pyc
