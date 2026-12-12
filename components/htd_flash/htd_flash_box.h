@@ -24,7 +24,7 @@ typedef struct {
     void* lock;
     flash_handle_t flash;
     uint32_t block_len;
-    uint32_t last_serials;      // 最大值0xffffffff
+    uint32_t last_serials;      // 最大值0xfffffff8
     flashbox_block_t* p_block;
     
     uint32_t data_count;        // 总共多少条数据

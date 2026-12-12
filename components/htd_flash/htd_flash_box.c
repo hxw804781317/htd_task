@@ -15,13 +15,15 @@
 #endif
 typedef struct {
     uint32_t magic;             // 0xf1f25b5c
-    uint32_t serials;         
+    uint32_t serials;           // 序列号, 最大 0xfffffff8; 0 表示未分配
     uint32_t user_flag;         // 页数，一个block最多32页
     uint16_t tag;               // 该片区的标签
     uint16_t addr;              // 该片区的起始地址(按擦除单位编码), 放最后
                                 // 头部撕裂时尾部先丢, 用这个字段和物理扫描地址互验
 } block_head_t;
 const static uint32_t m_flashbox_default_magic = 0xa7b85d5a;
+// 序列号上限, 留出 0xfffffff9..0xffffffff 作为非法值(头部撕裂时读到全 0xff 必须被丢弃)
+const static uint32_t m_flashbox_serials_max = 0xfffffff8;
 
 // 每条记录尾部 4 字节提交字: 用户数据写完后再写 0, 写到一半掉电时该字段必不为 0
 #define FLASHBOX_COMMIT_WORD        0x00000000u
@@ -425,6 +427,17 @@ void flashbox_new_block_create(htd_flashbox_t* p_fbx, flashbox_block_t* p_block)
     }
 }
 
+// @brief 取下一个序列号
+// 到顶归 1 后重新递增. 0xfffffff8 次建块实际不可达, 这里只是不让越界值写进块头,
+// 否则下次上电扫描会把它当成撕裂头, 整块数据被静默丢弃
+static uint32_t flashbox_serials_next(htd_flashbox_t* p_fbx)
+{
+    if (p_fbx->last_serials >= m_flashbox_serials_max) {
+        p_fbx->last_serials = 0;
+    }
+    return ++p_fbx->last_serials;
+}
+
 // @brief 获取新的片区
 // 块的起始序号恒为 0: 序号是"当天第几条"的绝对位置, 前面没采到的位置留作空洞(0xff),
 // 不预留反而会在时间回拨/补采时丢失可写空间, 也不占额外容量
@@ -450,7 +463,7 @@ static flashbox_block_t* flashbox_new_block_get(htd_flashbox_t* p_fbx, uint16_t 
             } else {
                 p_block->addr = flashbox_block_addr_get(p_fbx, &p_fbx->p_block[i-1]);
             }
-            p_block->serials = ++p_fbx->last_serials;
+            p_block->serials = flashbox_serials_next(p_fbx);
             p_block->tag = tag;
             p_block->eidx = 0;
             flashbox_new_block_create(p_fbx, p_block);
@@ -466,7 +479,7 @@ static flashbox_block_t* flashbox_new_block_get(htd_flashbox_t* p_fbx, uint16_t 
     p_block->addr = flashbox_block_addr_get(p_fbx, &p_fbx->p_block[i-1]);
     p_block->tag = tag;
     p_block->eidx = 0;
-    p_block->serials = ++p_fbx->last_serials;
+    p_block->serials = flashbox_serials_next(p_fbx);
     flashbox_new_block_create(p_fbx, p_block);
     return p_block;
 }
@@ -556,7 +569,7 @@ htd_flashbox_t* htd_flashbox_create(const flashbox_config_t* p_config)
         if (head.addr != flashbox_addr_encode(p_flash, addr)) {
             continue;
         }
-        if (head.serials == 0xffffffff || head.tag >= FLASHBOX_TAG_RESERVED) {
+        if (head.serials > m_flashbox_serials_max || head.tag >= FLASHBOX_TAG_RESERVED) {
             continue;
         }
         if (head.serials > p_fbx->last_serials) {
@@ -581,7 +594,7 @@ htd_flashbox_t* htd_flashbox_create(const flashbox_config_t* p_config)
             print_warning("head addr mismatch, block dropped. addr=%08x, head.addr=%04x", addr, head.addr);
             continue;
         }
-        if (head.serials == 0xffffffff || head.tag >= FLASHBOX_TAG_RESERVED) {
+        if (head.serials > m_flashbox_serials_max || head.tag >= FLASHBOX_TAG_RESERVED) {
             // 头没写完的块不可能有数据(头在数据之前写), 直接丢掉:
             // 不建表、不补序号、不写 flash, 地址空间由后续新建块落到该地址时擦除回收
             print_warning("torn head, block dropped. addr=%08x, tag=%04x", addr, head.tag);
@@ -763,8 +776,7 @@ static flashbox_block_t* flashbox_block_take(htd_flashbox_t* p_fbx, uint16_t tag
     p_block->addr = flashbox_addr_encode(p_flash, addr);
     p_block->tag = tag;
     p_block->eidx = 0;
-    p_fbx->last_serials++;
-    p_block->serials = p_fbx->last_serials;
+    p_block->serials = flashbox_serials_next(p_fbx);
 
     flashbox_remove_same_start_addr_block(p_fbx, tag, addr);
     // 一次擦到位: head + user_data + 待写入的数据. 从低地址往高地址擦,
