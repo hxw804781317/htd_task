@@ -1,8 +1,6 @@
 #ifndef _HTD_CONFIG_PROJECT_H__
 #define _HTD_CONFIG_PROJECT_H__
 
-#include "version.h"
-
 #if defined(_MSC_VER)
 #define _CRT_ERRNO_DEFINED  /* errno macro redefinition */
 #define _CRT_DECLARE_NONSTDC_NAMES 0 /* avoid to conflict with the inherent STDC in VS */

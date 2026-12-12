@@ -63,9 +63,7 @@
 #define HTD_LIB_USE_MICRO_ECC 1
 /* HTD_LIB_USE_QUICKLZ is not set */
 #define HTD_LIB_USE_FASTLZ 1
-/* HTD_LIB_USE_SDL2 is not set */
 #define HTD_LIB_USE_SEGGER_RTT 1
-/* HTD_LIB_USE_FREERTOS is not set */
 /* end of external config */
 
 /* On-chip Peripheral Drivers */

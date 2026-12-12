@@ -120,7 +120,7 @@ flash_map.xlsx ──┬─▶ flash 按分区名取地址 ──▶ openocd / J
 
 改了 xlsx 要重新生成 bin 并**重烧 `partition` 这一项**，否则芯片跑的还是旧表（`flash` 发现 bin 比 xlsx 旧会打 `[WARN]`）；`flash.json` 的完整字段、批量列表与 OpenOCD 参数见 [`env/scripts/README_flash.md`](env/scripts/README_flash.md)。
 
-PC 仿真：用 VS2022 打开 `example/simulate/vs_sdl2_simulate/project.sln`，SDL2 在 `external/SDL2-2.0.7`。
+PC 仿真：用 VS2022 打开 `example/simulate/vs_sdl2_simulate/project.sln`，SDL2 在 `task/external_lib/SDL2-2.0.7`。
 
 ---
 

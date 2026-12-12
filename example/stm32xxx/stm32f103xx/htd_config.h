@@ -5,11 +5,11 @@
 #define SOC_SERIES_STM32F1 1
 #define SOC_SERIES_STM32F103XX 1
 #define SOC_STM32F103XB 1
-
-/* HTD-TASK */
 #define HTD_TASK_ENABLE 1
 #define HTD_TLV_ENABLE 1
 #define HTD_PARTITION_ENABLE 1
+
+/* HTD-TASK */
 #define HTD_TASK_NONOS 1
 /* HTD_TASK_FREERTOS is not set */
 #define HTD_MEMHEAP_FF_ENABLE 1
@@ -74,9 +74,7 @@
 /* HTD_LIB_USE_MICRO_ECC is not set */
 /* HTD_LIB_USE_QUICKLZ is not set */
 /* HTD_LIB_USE_FASTLZ is not set */
-/* HTD_LIB_USE_SDL2 is not set */
 #define HTD_LIB_USE_SEGGER_RTT 1
-/* HTD_LIB_USE_FREERTOS is not set */
 /* end of external config */
 
 /* On-chip Peripheral Drivers */

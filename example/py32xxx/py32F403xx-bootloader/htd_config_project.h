@@ -10,13 +10,6 @@ extern "C" {
 // 默认使用 sdk 自带的功能模块
 #define xUSE_SDK_SEGGER_RTT                     1
 
-// 选择 FreeRTOS 的版本
-#ifdef BSP_USING_FREERTOS
-    //#define USE_FREERTOS_V1031                  1
-    //#define USE_FREERTOS_V1046                  1
-    #define USE_FREERTOS_V1051                  1
-#endif
-
 // 选择休眠模式
 #ifdef BSP_USING_PM
     //#define PM_USING_IDLE_MODE                  1

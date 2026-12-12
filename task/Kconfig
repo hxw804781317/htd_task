@@ -1,29 +1,40 @@
+config HTD_TASK_ENABLE
+    bool
+    default y
+    
+config HTD_TLV_ENABLE
+    bool 
+    default y
+    
+config HTD_PARTITION_ENABLE
+    bool 
+    default y
+    
+config HTD_TASK_WIN32_SDL2
+    depends on SOC_SIMULATOR
+    bool 
+    default y
+
 menu "HTD-TASK"
-    config HTD_TASK_ENABLE
-        bool
-        default y
-    config HTD_TLV_ENABLE
-        bool 
-        default y
-    config HTD_PARTITION_ENABLE
-        bool 
-        default y
-    config HTD_TASK_WIN32_SDL2
-        depends on SOC_SIMULATOR
-        bool 
-        default y
-        select HTD_LIB_USE_SDL2
     choice
         depends on !HTD_TASK_WIN32_SDL2
         prompt "Select RTOS"
-        default HTD_TASK_NONOS
+            default HTD_TASK_NONOS
         config HTD_TASK_NONOS
             bool "No RTOS"
             select HTD_LIB_USE_SEGGER_RTT
         config HTD_TASK_FREERTOS
-            select HTD_LIB_USE_FREERTOS
             bool "FreeRTOS" 
             select HTD_LIB_USE_SEGGER_RTT           
+    endchoice
+    choice 
+        depends on HTD_TASK_FREERTOS
+        prompt "Select FreeRTOS Version"
+        default CONFIG_USE_FREERTOS_V1051
+        config CONFIG_USE_FREERTOS_V1051
+            bool "FreeRTOS V10.5.1"
+        config CONFIG_USE_FREERTOS_V1120
+            bool "FreeRTOS V11.2.0"
     endchoice
     config HTD_TASK_THREAD_PRIORITY
         depends on !HTD_TASK_NONOS

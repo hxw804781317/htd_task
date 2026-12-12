@@ -120,9 +120,7 @@
 #define HTD_LIB_USE_MICRO_ECC 1
 /* HTD_LIB_USE_QUICKLZ is not set */
 /* HTD_LIB_USE_FASTLZ is not set */
-#define HTD_LIB_USE_SDL2 1
 /* HTD_LIB_USE_SEGGER_RTT is not set */
-/* HTD_LIB_USE_FREERTOS is not set */
 /* end of external config */
 
 #include "htd_partition_table.h"

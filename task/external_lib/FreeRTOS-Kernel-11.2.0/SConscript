@@ -1,0 +1,24 @@
+# https://github.com/FreeRTOS/FreeRTOS-Kernel
+import os
+from building import *
+
+# get current dir path
+cwd = GetCurrentDir()
+objs = []
+
+# init src and inc vars
+src = []
+inc = [cwd]
+
+if GetDepend('HTD_TASK_FREERTOS') and GetDepend('CONFIG_USE_FREERTOS_V1120'):
+    src += Glob('./*.c')
+    inc += [cwd + '/include']
+    objs = DefineGroup('FreeRTOS', src, depend = [''], CPPPATH = inc, LOCAL_CCFLAGS = '')
+    list = os.listdir(cwd)
+    for d in list:
+        path = os.path.join(cwd, d)
+        if os.path.isfile(os.path.join(path, 'SConscript')):
+            objs = objs + SConscript(os.path.join(d, 'SConscript'))              
+Return('objs')
+
+

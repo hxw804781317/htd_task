@@ -12,14 +12,8 @@ menu "external config"
     config HTD_LIB_USE_FASTLZ
         bool "fastlz enable"
         default n
-        
-    config HTD_LIB_USE_SDL2
-        bool "sdl2 enable"
-        default n
+
     config HTD_LIB_USE_SEGGER_RTT
         bool "SEGGER-RTT enable"
         default n  
-    config HTD_LIB_USE_FREERTOS
-        bool "FreeRTOS enable"
-        default n
 endmenu
