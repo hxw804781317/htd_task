@@ -90,6 +90,8 @@
 /* HTD_LIB_USE_FREERTOS is not set */
 /* end of external config */
 
+#define BSP_USING_UART_DMA 1
+
 /* On-chip Peripheral Drivers */
 #define BSP_USING_UART 1
 #define BSP_USING_UART0 1

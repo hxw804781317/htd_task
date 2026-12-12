@@ -7,4 +7,4 @@ config BSP_USING_PC_SIMULATOR
     bool
     default y
 
-rsource "../../../Kconfig"
+rsource "$(HTD_ROOT)/Kconfig"

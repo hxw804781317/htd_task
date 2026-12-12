@@ -18,6 +18,6 @@ config SOC_STM32F730X8
     select ARCH_ARM_CORTEX_FPU
     default y
 
-rsource "../../../Kconfig"
-rsource "../../../mcu_sdk/stm32fxxx/stm32f730.Kconfig"
+rsource "$(HTD_ROOT)/Kconfig"
+rsource "$(HTD_ROOT)/mcu_sdk/stm32fxxx/stm32f730.Kconfig"
 

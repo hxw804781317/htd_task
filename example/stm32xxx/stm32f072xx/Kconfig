@@ -17,6 +17,6 @@ config SOC_STM32F072XB
     select ARCH_ARM_CORTEX_M0
     default y
 
-rsource "../../../Kconfig"
-rsource "../../../mcu_sdk/stm32fxxx/stm32f072.Kconfig"
+rsource "$(HTD_ROOT)/Kconfig"
+rsource "$(HTD_ROOT)/mcu_sdk/stm32fxxx/stm32f072.Kconfig"
 
